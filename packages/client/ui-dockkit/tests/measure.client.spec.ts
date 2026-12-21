@@ -53,6 +53,19 @@ function surface(): HTMLElement {
 afterEach(() => { document.body.replaceChildren() })
 
 describe('measurePaneFits', () => {
+  it('counts only the strip clearance a narrower pane still needs after reflow', () => {
+    const root = surface()
+    const host = pane('caption', 588, 290)
+    root.append(host)
+    const canSplit = () => measurePaneFits(root).get(asPane('caption'))?.row
+    expect(canSplit()).toBe(false)
+    const strip = host.querySelector<HTMLElement>('[data-dockkit-strip]')!
+    strip.style.setProperty('--dsh-dockkit-strip-reflow-width', '152px')
+    expect(canSplit()).toBe(true)
+    strip.style.setProperty('--dsh-dockkit-strip-reflow-width', '40px')
+    expect(canSplit()).toBe(false)
+  })
+
   it('keys every pane by the id it carries, and reads an unlaid pane as fitting', () => {
     const root = surface()
     const bare = document.createElement('section')

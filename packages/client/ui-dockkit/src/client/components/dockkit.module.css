@@ -282,6 +282,12 @@
   initial-value: 0px;
 }
 
+@property --dsh-dockkit-strip-reflow-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The start edge's fade deepens from 0px to 24px over the first 24px of
    travel. The end edge's fade relaxes from 24px to 0px over the last 24px of
    travel, as the chips it was hiding come into reach. Between those ranges

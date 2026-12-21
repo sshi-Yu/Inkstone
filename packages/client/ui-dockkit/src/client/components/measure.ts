@@ -91,11 +91,13 @@ export function measurePaneFits(root: HTMLElement, splitHiddenWhenBlocked = fals
   const minimums: SplitMinimums = { divider: dividerSize(root), chip: chipMinimum(root), body: SPLIT_MINIMUMS.body }
   const fits = new Map<PaneId, HalvesFit>()
   for (const [paneId, pane] of paneElements(root)) {
+    const strip = pane.querySelector('[data-dockkit-strip]')
+    const reflowWidth = strip === null ? 0 : px(getComputedStyle(strip).getPropertyValue('--dsh-dockkit-strip-reflow-width'))
     fits.set(paneId, halvesFit({
       pane: rectOf(pane),
-      strip: rectOf(pane.querySelector('[data-dockkit-strip]')),
+      strip: rectOf(strip),
       chipsWidth: rectOf(pane.querySelector('[data-dockkit-strip-tabs]')).width,
-      fillWidth: rectOf(pane.querySelector('[data-dockkit-strip-fill]')).width,
+      fillWidth: rectOf(pane.querySelector('[data-dockkit-strip-fill]')).width + reflowWidth,
       splitControlWidth: splitHiddenWhenBlocked ? splitControlFootprint(pane) : 0,
     }, minimums))
   }
