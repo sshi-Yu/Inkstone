@@ -10,14 +10,14 @@
   ],
   "columns": [
     280,
-    644,
-    756
+    812,
+    588
   ],
   "columnTransition": "all",
   "expanded": true,
   "mode": "push",
-  "panelContentWidth": 756,
-  "panelOuterWidth": 756,
+  "panelContentWidth": 588,
+  "panelOuterWidth": 588,
   "coversViewport": false,
   "resizeHandleWidth": 8,
   "expandedDirectories": [],
@@ -58,8 +58,8 @@
   ],
   "columns": [
     280,
-    644,
-    756
+    812,
+    588
   ],
   "columnTransition": "none",
   "expanded": true,
@@ -191,8 +191,8 @@
   ],
   "columns": [
     280,
-    644,
-    756
+    812,
+    588
   ],
   "columnTransition": "none",
   "expanded": true,
@@ -239,14 +239,14 @@
   ],
   "columns": [
     280,
-    644,
-    756
+    812,
+    588
   ],
   "columnTransition": "all",
   "expanded": true,
   "mode": "push",
-  "panelContentWidth": 756,
-  "panelOuterWidth": 756,
+  "panelContentWidth": 588,
+  "panelOuterWidth": 588,
   "coversViewport": false,
   "resizeHandleWidth": 8,
   "expandedDirectories": [
@@ -276,14 +276,14 @@
   ],
   "columns": [
     280,
-    644,
-    756
+    812,
+    588
   ],
   "columnTransition": "none",
   "expanded": true,
   "mode": "push",
-  "panelContentWidth": 756,
-  "panelOuterWidth": 756,
+  "panelContentWidth": 588,
+  "panelOuterWidth": 588,
   "coversViewport": false,
   "resizeHandleWidth": 8,
   "expandedDirectories": [],

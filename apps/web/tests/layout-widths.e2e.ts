@@ -57,11 +57,10 @@ it('restores dragged sidebar and right panel widths after a reload', async () =>
       await drag(page, 'sidebar', 80)
       await expect.poll(async () => (await widths(page)).sidebar).toBe(360)
       await openRightPanel(page)
-      // The first opening takes 45% of the 1680px frame.
-      await expect.poll(async () => (await widths(page)).rightbar).toBe(756)
+      await expect.poll(async () => (await widths(page)).rightbar).toBe(588)
       // The handle sits on the panel's left edge, so widening drags left.
       await drag(page, 'rightbar', -100)
-      await expect.poll(async () => (await widths(page)).rightbar).toBe(856)
+      await expect.poll(async () => (await widths(page)).rightbar).toBe(688)
 
       const warningStart = console.warnings.length
       await page.reload({ waitUntil: 'load' })
@@ -69,7 +68,7 @@ it('restores dragged sidebar and right panel widths after a reload', async () =>
       // The reload reopens the current Session with its right panel expanded.
       await page.locator('[data-side="rightbar"]').waitFor()
       await expect.poll(async () => (await widths(page)).sidebar).toBe(360)
-      await expect.poll(async () => (await widths(page)).rightbar).toBe(856)
+      await expect.poll(async () => (await widths(page)).rightbar).toBe(688)
       expect(console.pageErrors).toEqual([])
       expect(console.warnings).toEqual([])
     } finally { await browser.close() }

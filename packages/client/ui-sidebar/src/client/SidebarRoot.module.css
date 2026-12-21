@@ -13,9 +13,12 @@
   --dsh-sidebar-paint-inset: 3px;
   display: flex;
   flex-direction: column;
+  max-width: var(--dsh-sidebar-card-width, none);
   height: 100%;
   padding: 6px var(--dsh-sidebar-inline-padding);
   box-sizing: border-box;
+  border-radius: var(--dsh-sidebar-card-radius, 0);
+  box-shadow: var(--dsh-sidebar-card-shadow, none);
   background: var(--dsw-specific-sidebar-fill);
   color: var(--dsw-alias-label-primary);
   font-size: 14px;

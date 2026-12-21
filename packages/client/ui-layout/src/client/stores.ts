@@ -102,7 +102,7 @@ function restoreWidths(saved: unknown): LayoutWidths {
 /**
  * Create the layout panel store handle. For the sidebar the preference IS the
  * width, so closing it forgets its drag width — reopening restores the contract
- * default. The right panel initializes at 45% of the frame on first opening
+ * default. The right panel initializes at 35% of the frame on first opening
  * and keeps that px preference across resizes and close. Drag writes clamp to
  * the current frame's range. Narrow sidebar toggles change only the expansion
  * override; opening the right panel clears that override.
@@ -187,7 +187,7 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
 /**
  * Write a layout instance's sidebar and right panel widths whenever either
  * changes, including on every frame of a drag. The right panel's first-open
- * default (45% of the frame) stays unsaved, so a later reload computes it from
+ * default stays unsaved, so a later reload computes it from
  * the frame at that time; only widths the panel takes after that are saved.
  * @param instance - the live layout store instance.
  * @param target - persisted store that receives `{ sidebar, rightbar }`.

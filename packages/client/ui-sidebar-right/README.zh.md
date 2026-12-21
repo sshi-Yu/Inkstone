@@ -58,7 +58,7 @@ kind: "package-reference"
 
 面板隐藏时，会话 header 角落席位里的一个按钮（`conversation.session.header.corner`，在工具组右缘之外，与 Session 日志控件齐平）是回去的路。它的图形是左侧 sidebar 折叠图标的镜像。它使用公共紧凑 Button，与相邻更多操作按钮共用圆角和 hover 底色。它与面板共用一个存储（slot 运行时允许两个同作用域席位共用一个 handle）。在标准 prop [`useMobile`](../ui-responsive/README.zh.md) 报告的移动设备上，面板展开时按钮保持挂载、隐藏并禁用，保留 header 占位，使标题与工具组在覆盖层滑动时不发生位移。在桌面设备上，面板显示时按钮不渲染，角落席位随之收起，不受窗口宽度或手动全屏模式影响。于是折叠的 Sidebar 不花会话区任何代价：没有轨条、没有宽度，转录的滚动条留在列的边缘。没有会话就没有按钮也没有面板。
 
-面板取会话区的底色与正文字号，而不是自成一层浮起的表面：它是页面的一列，不是压在页面上的卡片。
+推挤模式下面板主体是列内留白的圆角卡片，调整宽度的手柄仍位于列边缘。全屏面板和浮窗保留各自的布局。
 
 root 作用域的 `rightbar` 入口通过独立的 `rightbar.session` 子树渲染选中的 Session，以及拥有已初始化 `keepMounted` 正文的后台 Session。每个 View 拥有自身的 Session reference。只有前台子树上报框架列宽；其他子树保持隐藏，不删除 tab 状态。
 
