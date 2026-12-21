@@ -169,6 +169,7 @@ export function SidebarRoot({
     return () => { window.clearTimeout(timer) }
   }, [collapsed, drawer])
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
+  const brandMenu = document.documentElement.hasAttribute('data-windows-dev-menu')
   const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
   const [scrollHandoff] = useState(createScrollHandoff)
   const sectionHookContext = useMemo<SidebarSectionHookContext>(
@@ -179,9 +180,6 @@ export function SidebarRoot({
     trackEntryClick({ menu_name: 'new_session', position: windowsTitlebar && collapsed ? 'titlebar' : 'sidebar' })
     startSession()
   }
-  // The Windows caption menus occupy the strip to the right of these controls
-  // (that is what --dsh-windows-menu-start reserves), so a right-side bubble
-  // lands under their text. Below the caption is the only clear side.
   const captionTooltipSide = windowsTitlebar ? 'bottom' : 'right'
   // Freeze the content at its expanded width while it fades out (collapsed
   // && wide): the sliding column then clips it instead of reflowing it. The
@@ -250,6 +248,7 @@ export function SidebarRoot({
     <Tooltip label={toggleLabel} shortcutKeys={shortcut?.keys} delayMs={500} side={captionTooltipSide} portal={drawer}>
       <button
         data-sidebar-toggle
+        data-with-new-session={(windowsTitlebar && !wide && canStartSession) || undefined}
         data-modal-autofocus={drawer || undefined}
         type="button"
         className={clsx(css.iconButton, css.toggle)}
@@ -282,7 +281,7 @@ export function SidebarRoot({
         css.root, !wide && css.collapsed, !wide && animateRail.current && css.railIn,
         !drawer && collapsed && wide && css.fading, !pointerInside && css.quietBars,
       )}
-      style={wide ? { width: !drawer && collapsed ? lastWideWidth.current : width } : undefined}
+      style={wide ? { width: `calc(${!drawer && collapsed ? lastWideWidth.current : width}px - var(--dsh-sidebar-card-inset, 0px))` } : undefined}
       data-sidebar-animating={animating || undefined}
       onPointerEnter={trackPointer}
       onPointerMove={trackPointer}
@@ -292,15 +291,9 @@ export function SidebarRoot({
           traffic lights and keeps the toggle at the sidebar's top-right. */}
       {darwinDesktop && <div className={css.topStrip} data-window-drag={!collapsed || drawer || undefined}>{toggle}</div>}
       <div className={css.logoRow} data-window-drag>
-        {/* Expanded, the brand doubles as a New Session shortcut while the
-            access snapshot allows `session/create` — except on
-            macOS, where it stays part of the logo row's window-drag surface
-            (the drag-row controls rule would subtract a button);
-            the collapsed rail's logo is the expand toggle below instead.
-            Mouse clicks on the local-build fallbacks copy the version instead. */}
         {wide && (() => {
           const identity = (
-            <span className={css.brandIdentity} aria-hidden="true">
+            <span className={css.brandIdentity} aria-hidden={!brandMenu || undefined}>
               <span className={css.brandMark}>
                 {renderSlot('sidebar.brand.mark', { size: 24 }, {
                   fallback: buildVersion === undefined
@@ -322,16 +315,18 @@ export function SidebarRoot({
               </span>
             </span>
           )
-          return darwinDesktop || !canStartSession
+          return darwinDesktop || (!canStartSession && !brandMenu)
             ? <span className={clsx(css.brand, css.wide)}>{identity}</span>
             : (
               <button
                 type="button"
                 className={clsx(css.brand, css.wide)}
-                aria-label={t('session.new.label')}
-                aria-keyshortcuts={newShortcut?.aria}
+                data-sidebar-brand={brandMenu || undefined}
+                aria-haspopup={brandMenu ? 'menu' : undefined}
+                aria-label={brandMenu ? undefined : t('session.new.label')}
+                aria-keyshortcuts={brandMenu ? undefined : newShortcut?.aria}
                 onClick={(event) => {
-                  if ((event.target as Element).closest('[data-copy-version]') !== null) return
+                  if (brandMenu || (event.target as Element).closest('[data-copy-version]') !== null) return
                   openNewSession()
                 }}
               >

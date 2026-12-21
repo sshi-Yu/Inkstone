@@ -1,5 +1,5 @@
 .frame {
-  --dsh-workbench-inset: 10px;
+  --dsh-workbench-inset: 6px;
   position: relative; /* anchors the drag handles, which straddle column borders */
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -122,12 +122,11 @@
 }
 
 :global(html:not([data-platform='darwin'])) .frame:not([data-sidebar-drawer], [data-sidebar-collapsed]) .sidebarCol {
-  --dsw-specific-sidebar-fill: var(--dsw-alias-bg-layer-1);
-  --dsh-sidebar-card-width: 100%;
-  --dsh-sidebar-card-radius: var(--dsw-radius-lg);
-  --dsh-sidebar-card-shadow: var(--dsw-elevation-panel);
+  --dsh-sidebar-card-inset: var(--dsh-workbench-inset);
+  --dsh-sidebar-card-radius: var(--dsw-radius-md);
+  --dsh-sidebar-card-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
   box-sizing: border-box;
-  padding: var(--dsh-sidebar-top, var(--dsh-workbench-inset)) 0 var(--dsh-workbench-inset) var(--dsh-workbench-inset);
+  padding: var(--dsh-sidebar-top, var(--dsh-workbench-inset)) 0 var(--dsh-workbench-inset) var(--dsh-sidebar-card-inset);
   background: transparent;
   border-right: none;
 }

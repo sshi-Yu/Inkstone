@@ -18,6 +18,7 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
         aria-label="Open sidebar"
         class="iconButton toggle"
         data-sidebar-toggle="true"
+        data-with-new-session="true"
         type="button"
       >
         <svg
@@ -121,7 +122,7 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
 >
   <div
     class="root quietBars"
-    style="width: 300px;"
+    style="width: calc(300px - var(--dsh-sidebar-card-inset, 0px));"
   >
     <div
       class="logoRow"
@@ -426,7 +427,7 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
 >
   <div
     class="root quietBars"
-    style="width: 300px;"
+    style="width: calc(300px - var(--dsh-sidebar-card-inset, 0px));"
   >
     <div
       class="logoRow"
@@ -599,7 +600,7 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
 >
   <div
     class="root quietBars"
-    style="width: 300px;"
+    style="width: calc(300px - var(--dsh-sidebar-card-inset, 0px));"
   >
     <div
       class="logoRow"

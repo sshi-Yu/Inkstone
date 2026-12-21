@@ -11,7 +11,7 @@ describe('clampWidth', () => {
 
 describe('computeColumns', () => {
   it('gives each edge column its preference when the center has enough room', () => {
-    expect(computeColumns(1920, 280, 864)).toEqual({ sidebar: 280, center: 776, rightbar: 864 })
+    expect(computeColumns(1920, 240, 864)).toEqual({ sidebar: 240, center: 816, rightbar: 864 })
   })
 
   it('keeps only the left rail when both panels are closed', () => {
@@ -25,7 +25,7 @@ describe('computeColumns', () => {
 
   it('clamps sidebar preferences and limits the right panel to 70% of the frame', () => {
     expect(computeColumns(3000, 9999, 9999)).toEqual({ sidebar: 420, center: 480, rightbar: 2100 })
-    expect(computeColumns(1920, 1, 1)).toEqual({ sidebar: 264, center: 1356, rightbar: 300 })
+    expect(computeColumns(1920, 1, 1)).toEqual({ sidebar: 216, center: 1404, rightbar: 300 })
   })
 
   it.each([

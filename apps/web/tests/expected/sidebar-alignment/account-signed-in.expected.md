@@ -1,7 +1,7 @@
 {
   "wide": {
     "height": 44,
-    "width": 260,
+    "width": 214,
     "footerCenterOffset": 0,
     "leftOffset": -2,
     "rightOffset": 2,

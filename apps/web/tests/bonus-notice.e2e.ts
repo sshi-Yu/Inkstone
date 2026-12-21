@@ -669,17 +669,18 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     const secondNode = await second.elementHandle()
     const frontBox = await cards.first().boundingBox()
     const backBox = await second.boundingBox()
-    expect(frontBox!.x).toBeCloseTo(10, 0)
-    expect(frontBox!.width).toBeCloseTo(260, 0)
-    expect(frontBox!.x + frontBox!.width).toBeCloseTo(270, 0)
-    expect(backBox!.width).toBeCloseTo(252, 0)
+    expect(frontBox!.x).toBeCloseTo(16, 0)
+    expect(frontBox!.width).toBeCloseTo(214, 0)
+    expect(frontBox!.x + frontBox!.width).toBeCloseTo(230, 0)
+    expect(backBox!.width).toBeCloseTo(frontBox!.width * 252 / 260, 1)
     expect(backBox!.y).toBeCloseTo(frontBox!.y - 4, 0)
     const transition = await second.evaluate((element) => {
       const style = getComputedStyle(element)
       return `${style.transitionDuration} ${style.transitionTimingFunction}`
     })
     expect(transition).toBe('0.25s ease-out')
-    observations.push(`stack.initial cards=3 acks=stack-first widths=260,252 inset=10 offset=-4 transition=${transition}`)
+    const widths = [frontBox, backBox].map(box => Math.round(box!.width)).join(',')
+    observations.push(`stack.initial cards=3 acks=stack-first widths=${widths} inset=16 offset=-4 transition=${transition}`)
     // A Desktop update status shares the account row and leaves the card row at full width.
     const publishUpdate = (state: { phase: string; version?: string }) => stackPage.evaluate((value) => {
       (globalThis as typeof globalThis & { __bonusPublishUpdate: (next: typeof value) => void }).__bonusPublishUpdate(value)
@@ -693,18 +694,23 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     const taggedBox = await cards.first().boundingBox()
     const tagBox = await updateTag.boundingBox()
     const accountBox = await stackPage.getByRole('button', { name: '账号菜单', exact: true }).boundingBox()
-    expect(taggedBox!.x).toBeCloseTo(10, 0)
-    expect(taggedBox!.width).toBeCloseTo(260, 0)
+    expect(taggedBox!.x).toBeCloseTo(16, 0)
+    expect(taggedBox!.width).toBeCloseTo(214, 0)
     expect(taggedBox!.y + taggedBox!.height).toBeLessThanOrEqual(accountBox!.y)
     expect(tagBox!.y).toBeGreaterThanOrEqual(accountBox!.y)
     expect(tagBox!.y + tagBox!.height).toBeLessThanOrEqual(accountBox!.y + accountBox!.height)
-    // The card floats over the session list: the list still reaches down to the card's bottom edge.
-    const listBottom = await stackPage.locator('[class*="scrollRegion"]').first().evaluate(element => element.getBoundingClientRect().bottom)
-    expect(listBottom).toBeGreaterThanOrEqual(taggedBox!.y + taggedBox!.height - 1)
-    observations.push('stack.update-tag card=260 left-inset=10 card-above-account-row=true tag-in-account-row=true floats-over-list=true')
+    const listBottom = await stackPage.locator('[data-sidebar-scrollport]')
+      .evaluate(element => element.parentElement!.getBoundingClientRect().bottom)
+    const footerGap = await stackPage.locator('[class*="footArea"]').evaluate((element) => {
+      const style = getComputedStyle(element)
+      return parseFloat(style.marginTop) + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop)
+    })
+    expect(listBottom).toBeGreaterThan(taggedBox!.y)
+    expect(listBottom + footerGap).toBeCloseTo(taggedBox!.y + taggedBox!.height, 0)
+    observations.push('stack.update-tag card=214 left-inset=16 card-above-account-row=true tag-in-account-row=true floats-over-list=true')
     await publishUpdate({ phase: 'idle' })
     await updateTag.waitFor({ state: 'detached' })
-    for (const [delta, width, edge] of [[80, 280, 360], [-80, 260, 280]] as const) {
+    for (const [delta, width, edge] of [[120, 280, 360], [-120, 214, 240]] as const) {
       const handle = await stackPage.locator('[data-side="sidebar"]').boundingBox()
       const x = handle!.x + handle!.width / 2
       const y = handle!.y + handle!.height / 2
@@ -716,9 +722,9 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
       const movedHandle = await stackPage.locator('[data-side="sidebar"]').boundingBox()
       expect(movedHandle!.x + movedHandle!.width / 2).toBeCloseTo(edge, 0)
       const resized = await cards.first().boundingBox()
-      expect(resized!.x).toBeCloseTo(10, 0)
-      expect(resized!.x + resized!.width).toBeCloseTo(10 + width, 0)
-      observations.push(`stack.resized sidebar=${edge} card=${width} left-inset=10`)
+      expect(resized!.x).toBeCloseTo(16, 0)
+      expect(resized!.x + resized!.width).toBeCloseTo(16 + width, 0)
+      observations.push(`stack.resized sidebar=${edge} card=${width} left-inset=16`)
     }
     const beforeCollapseAcks = platform.acks.length
     const beforeCollapseDismissals = platform.dismissals.length
@@ -765,12 +771,12 @@ describe.skipIf(MODE === 'record')('web e2e: bonus notice', () => {
     expect(promotion.middle.y).toBeLessThan(promotion.start.y)
     expect(promotion.middle.y).toBeGreaterThan(promotion.end.y)
     await expect.poll(() => cards.count()).toBe(2)
-    await expect.poll(async () => Math.round((await second.boundingBox())!.width)).toBe(260)
+    await expect.poll(async () => Math.round((await second.boundingBox())!.width)).toBe(214)
     expect(await second.evaluate((element, previous) => element === previous, secondNode)).toBe(true)
     expect(await second.getAttribute('data-front')).toBe('true')
     await expect.poll(() => platform.acks.length).toBe(ackStart + 2)
     expect(platform.acks.slice(ackStart).map(ack => ack.orderId)).toEqual(['a1111111-1111-4111-8111-111111111111', 'a2222222-2222-4222-8222-222222222222'])
-    observations.push('stack.promoted cards=2 acks=stack-first,stack-second width=260 same-node=true')
+    observations.push('stack.promoted cards=2 acks=stack-first,stack-second width=214 same-node=true')
     // In a short window the long card scrolls its copy instead of pushing the account row out of view.
     await stackPage.setViewportSize({ width: 1440, height: 390 })
     const shortAccount = await stackPage.getByRole('button', { name: '账号菜单', exact: true }).boundingBox()

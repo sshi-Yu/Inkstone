@@ -111,11 +111,11 @@ describe('ui-layout client apply', () => {
       repeat: false, composing: false, defaultPrevented: false }
     const context = { region: 'editable' as const, target: null, modal: 'settings' }
     expect(registry.dispatch(gesture, context, vi.fn()).status).toBe('pass')
-    expect(width()).toBe(280)
+    expect(width()).toBe(240)
     expect(registry.dispatch(gesture, { ...context, modal: null }, vi.fn()).status).toBe('handled')
     expect(width()).toBe(0)
     expect(registry.dispatch(gesture, { ...context, modal: 'sidebar' }, vi.fn()).status).toBe('handled')
-    expect(width()).toBe(280)
+    expect(width()).toBe(240)
   })
 
   it('shares a pre-created instance between service actions, root rendering, and panelInfo', async () => {
@@ -169,7 +169,7 @@ describe('ui-layout client apply', () => {
     const reloaded = ctx.plugin({ inject: [...inject], apply })
     await reloaded.await()
     const restored = (slots.entries('root')[0]!.store as ReturnType<typeof createLayoutStore>).create()
-    expect(restored.getSnapshot().layoutInfo).toMatchObject({ sidebar: 280, rightbar: 820 })
+    expect(restored.getSnapshot().layoutInfo).toMatchObject({ sidebar: 240, rightbar: 820 })
   })
 
   it('theme presenter applies the initial snapshot, follows theme/change, and unwinds on dispose', async () => {

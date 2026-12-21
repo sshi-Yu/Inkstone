@@ -22,7 +22,9 @@
 }
 
 .sessionRow.selected {
-  background-color: var(--dsw-alias-interactive-bg-hover);
+  background-color: var(--dsw-specific-sidebar-nav-item-active);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
 }
 
 .dragPreview {
@@ -113,6 +115,7 @@
   height: 32px;
   align-items: center;
   box-sizing: border-box;
+  font-weight: 500;
 }
 
 .projectRow .rowActions {
@@ -183,7 +186,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 20px;
 }
 
