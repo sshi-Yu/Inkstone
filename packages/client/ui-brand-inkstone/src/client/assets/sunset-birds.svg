@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="224" viewBox="0 0 320 112" role="img" aria-labelledby="title description">
   <title id="title">Inkstone · 落日飞鸟</title>
   <desc id="description">三只飞鸟掠过山间的落日，近岸松林下，一叶小舟泊在湖面。</desc>
-  <style>#night:target { color: #d3ddd4; --sun: #f08064; }</style>
+  <style>#night:target { color: #cbd5cc; --sun: #e0765a; }</style>
   <g id="night" color="#293734">
     <defs>
       <path id="pine" d="M0 -12l1.6 5h-.8l2 3.5h-1L3.4 0H-3l1.5-4h-1l2-3H-1.8Z"/>

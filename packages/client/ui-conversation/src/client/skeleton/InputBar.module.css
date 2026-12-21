@@ -61,15 +61,14 @@
   gap: 12px;
   width: 100%;
   max-width: var(--dsh-composer-card-max-width);
-  padding-top: 8px;
-  /* Input stroke: the light neutral (l2, one step above the menus' l1),
-     drawn as the elevation hairline so it costs no layout; the shadow is the
-     soft elevation tier. Fill: the input surface token (elevated in dark). */
+  padding-top: 10px;
+  /* Input stroke: crisp mineral hairline at rest, subtle accent hairline on focus. */
   border: 0;
-  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-panel);
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-specific-input-major);
   box-shadow: var(--dsw-elevation-soft);
+  transition: box-shadow 140ms ease;
   /* The draft text follows the Settings font-size preference (the textarea,
      mirror, and backdrop all inherit from here, so the three layers stay in
      step); the line height keeps the default 10px leading via the shared px
@@ -91,6 +90,10 @@
   }
 }
 
+.card:focus-within:not(.cardWorkspaceTrigger) {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-selected);
+}
+
 /* No-workspace trigger state: an inset 1px dashed outline marks the card as a
    workspace picker rather than a live composer. Keeping the complete stroke
    inside the rounded box prevents clipped corner pixels from reading heavier. */
@@ -105,7 +108,7 @@
   inset: 0;
   box-sizing: border-box;
   border: 1px dashed currentColor;
-  border-radius: var(--dsw-radius-panel);
+  border-radius: var(--dsw-radius-lg);
   color: var(--dsw-alias-border-l4);
   transition: color 100ms ease;
   pointer-events: none;
@@ -185,10 +188,8 @@
    bar inset. */
 .input {
   box-sizing: border-box;
-  /* Docked floor: one 24px line + 4px top pad = 28 content height; 36 leaves
-     an 8px breath below the line (the hero keeps its own 52px floor below). */
   min-height: 36px;
-  padding: 4px 8px 0 14px;
+  padding: 4px 12px 0 18px;
   font-family: var(--dsw-font-family);
   font-size: inherit;
   line-height: inherit;
@@ -228,13 +229,12 @@
   visibility: hidden;
 }
 
-/* figma 34:10434: #ADB2B8 light / #81858C dark — the caption pair exactly.
-   Insets mirror .input's pads (the other right 4px sits on .scroll). One
+/* Insets mirror .input's pads (the other right 4px sits on .scroll). One
    ellipsized line: a wrapped second line would clip against the docked
    36px floor. */
 .placeholder {
   position: absolute;
-  inset: 4px 8px auto 14px;
+  inset: 4px 12px auto 18px;
   color: var(--dsw-alias-label-caption);
   white-space: nowrap;
   overflow: hidden;
@@ -276,7 +276,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 8px 8px;
+  padding: 4px 10px 10px 12px;
   min-width: 0;
   /* Size container so the chips inside can collapse to icon-only when the
      card runs out of row width (PermissionSelect @container rule). Anonymous
@@ -400,11 +400,13 @@
   border-radius: 999px;
   corner-shape: round;
   background: var(--dsw-alias-button-info-fill);
-  /* On-color ink, not the foreground token: the arrow stays white on the blue
-     fill in both themes (design 34:10465). */
   color: var(--dsw-alias-label-on-color);
   cursor: pointer;
-  transition: background-color 100ms ease;
+  transition: background-color 120ms ease, transform 80ms ease;
+}
+
+.primary:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 /* Solid artwork uses a smaller footprint than the thin send arrow. */
@@ -419,7 +421,7 @@
 }
 
 .primary:disabled {
-  opacity: 0.4;
+  opacity: 0.48;
   cursor: default;
 }
 
@@ -435,6 +437,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .card, .primary { transition: none; }
+  .primary:active:not(:disabled) { transform: none; }
   .sendingSpinner {
     animation-duration: 2400ms;
   }
