@@ -190,12 +190,21 @@
 .panel[data-sidebar-right-panel='push'] .panelBody {
   --dsw-alias-bg-base: var(--dsw-alias-bg-layer-1);
   margin: var(--dsh-workbench-inset) var(--dsh-workbench-inset) var(--dsh-workbench-inset) 0;
-  border-radius: var(--dsw-radius-lg);
+  border-radius: var(--dsw-radius-md);
   overflow: clip;
 }
 
 .panel[data-sidebar-right-panel='push'][data-sidebar-right-open] .panelBody {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
   box-shadow: var(--dsw-elevation-panel);
+}
+
+.panel :global([data-dockkit-tab]) {
+  --dsh-file-type-icon-color: var(--dsw-alias-label-tertiary);
+}
+
+.panel :global([data-dockkit-tab][aria-selected='true']) {
+  --dsh-file-type-icon-color: var(--dsw-alias-label-secondary);
 }
 
 .panel[data-sidebar-right-panel='push'] :global([data-dockkit-host='dock'][data-dockkit-column='0'] > [data-dockkit-pane]) {
@@ -203,8 +212,141 @@
 }
 
 :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] .panelBody {
-  margin: 0 0 var(--dsh-workbench-inset);
-  border-top-right-radius: 0;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'][data-sidebar-right-open] .panelBody {
+  box-shadow: none;
+}
+
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-host='dock'] > [data-dockkit-pane]),
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-empty]) {
+  background: transparent;
+  border-left: none;
+}
+
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-pane-body]) {
+  margin: 0 var(--dsh-workbench-inset) var(--dsh-workbench-inset) 0;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+  overflow: hidden;
+}
+
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true']) {
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-add-tab]) {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--dsw-radius-xs);
+  color: var(--dsw-alias-label-tertiary);
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-split-button]),
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) .iconButton {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border-radius: var(--dsw-radius-xs);
+  color: var(--dsw-alias-label-tertiary);
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]):hover {
+    background: var(--dsw-alias-bg-layer-1);
+    box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+    color: var(--dsw-alias-label-primary);
+  }
+  :global([data-windows-caption]) .panel :global([data-dockkit-split-button]):hover:not(:disabled),
+  :global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) .iconButton:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-add-tab]):active,
+:global([data-windows-caption]) .panel :global([data-dockkit-split-button]):active:not(:disabled),
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) .iconButton:active {
+  transform: scale(0.92);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-split-control]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-split-control]:has(+ [data-dockkit-strip-chrome])) {
+  margin-left: 4px;
+  margin-right: -4px;
+  padding-right: 3px;
+  border-right: none;
+  border-radius: var(--dsw-radius-sm) 0 0 var(--dsw-radius-sm);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-split-control]:has(+ [data-dockkit-strip-chrome]))::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 0;
+  bottom: 7px;
+  width: 0.5px;
+  background: var(--dsw-alias-border-l2);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) {
+  position: relative;
+  gap: 2px;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 3px 0 2px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-right-width: var(--dsh-chrome-border, 0px);
+  border-radius: var(--dsw-radius-sm) var(--dsh-chrome-end, 0px) var(--dsh-chrome-end, 0px) var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-split-control] + [data-dockkit-strip-chrome]) {
+  margin-left: 0;
+  padding: 0 3px;
+  border-left: none;
+  border-radius: 0 var(--dsh-chrome-end, 0px) var(--dsh-chrome-end, 0px) 0;
+}
+
+@starting-style {
+  :global([data-windows-caption]) .panel :global([data-dockkit-split-control]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) {
+    opacity: 0;
+    transform: translateX(6px) scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-split-button]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-split-control]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]) .iconButton {
+    transition: none;
+  }
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-host='dock']),
@@ -214,30 +356,46 @@
 
 :global([data-windows-caption]) .panel :global([data-dockkit-strip]) {
   padding-block: max(0px, calc((var(--dsh-windows-caption-height) - 28px) / 2));
-  padding-left: max(10px, var(--dsh-preview-caption-start));
+  padding-left: max(6px, var(--dsh-preview-caption-start));
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-column='1'] [data-dockkit-strip]) {
-  padding-left: 10px;
+  padding-left: 6px;
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-strip]:has(> [data-dockkit-strip-chrome])) {
-  --dsh-dockkit-strip-reflow-width: calc(max(0px, var(--dsh-preview-caption-start) - 10px) + var(--dsh-caption-end) + 6px);
-  padding-right: calc(12px + var(--dsh-caption-end));
+  --dsh-dockkit-strip-reflow-width: calc(max(0px, var(--dsh-preview-caption-start) - 6px) + max(0px, var(--dsh-caption-end) - 6px));
+  padding-right: var(--dsh-caption-end);
 }
 
-@container (width < 416px) {
+:global([data-fullscreen] [data-windows-caption]) .panel :global([data-dockkit-strip]) {
+  --dsh-chrome-border: 0.5px;
+  --dsh-chrome-end: var(--dsw-radius-sm);
+  padding-right: 6px;
+}
+
+@container (width < 352px) {
   :global([data-windows-caption]) .panel :global([data-dockkit-strip]:has(> [data-dockkit-strip-chrome])) {
+    --dsh-caption-detached: 1;
+    --dsh-chrome-border: 0.5px;
+    --dsh-chrome-end: var(--dsw-radius-sm);
     --dsh-dockkit-strip-reflow-width: 0px;
-    padding: var(--dsh-windows-caption-height) 6px 0 10px;
+    padding: var(--dsh-windows-caption-height) 6px 0 6px;
   }
 }
 
-@container (width < 720px) {
+@container (width < 600px) {
   :global([data-windows-caption][data-sidebar-collapsed]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-strip]) {
+    --dsh-caption-detached: 1;
+    --dsh-chrome-border: 0.5px;
+    --dsh-chrome-end: var(--dsw-radius-sm);
     --dsh-dockkit-strip-reflow-width: 0px;
-    padding: var(--dsh-windows-titlebar-height) 6px 0 10px;
+    padding: var(--dsh-windows-titlebar-height) 6px 0 6px;
   }
+}
+
+:global([data-windows-caption][data-preview-strip-reflow]) .panel :global([data-dockkit-strip]:not(:has(> [data-dockkit-strip-chrome]))) {
+  padding: var(--dsh-windows-caption-height) 6px 0 6px;
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-strip-tabs]),

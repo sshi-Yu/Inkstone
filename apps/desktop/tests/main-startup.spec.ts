@@ -1,9 +1,9 @@
 import { parsePluginOperationRecord } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 import type { DesktopHostProcessOptions } from '../src/host-process.ts'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
-import { WINDOWS_TITLEBAR_HEIGHT } from '../src/windows-layout.ts'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import type { IpcMainInvokeEvent } from 'electron'
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { WINDOWS_DEV_MENU } from '../src/windows-layout.ts'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -119,7 +119,6 @@ const harness = await vi.hoisted(async () => {
     readonly setSize = vi.fn()
     readonly getBounds = vi.fn(() => ({ x: 0, y: 0, width: 800, height: 700 }))
     readonly setMinimumSize = vi.fn()
-    readonly setTitleBarOverlay = vi.fn()
     readonly setVibrancy = vi.fn()
     readonly setBackgroundColor = vi.fn()
     constructor(readonly options: { show: boolean; modal?: boolean }) {
@@ -1261,7 +1260,8 @@ describe('desktop main startup', () => {
     if (platform === 'darwin') {
       expect(window.options).toMatchObject({ titleBarStyle: 'hiddenInset', vibrancy: 'sidebar', backgroundColor: '#00000000', acceptFirstMouse: true })
     } else if (platform === 'win32') {
-      expect(window.options).toMatchObject({ titleBarStyle: 'hidden', titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT } })
+      expect(window.options).toMatchObject({ titleBarStyle: 'hidden' })
+      expect(window.options).not.toHaveProperty('titleBarOverlay')
       expect(window.options).not.toHaveProperty('vibrancy')
       expect(harness.menu.mock.calls[0]![0]).toEqual([
         { role: 'toggleDevTools', visible: false },
@@ -1375,8 +1375,9 @@ describe('desktop main startup', () => {
     expect(sent()).toHaveLength(relayed)
   })
 
-  it('restores the Linux window outline state on reload and unmaximize', async () => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  it.each(['linux', 'win32'] as const)('restores %s maximized state on reload and unmaximize', async (platform) => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
+    const maximized = platform === 'linux' ? DESKTOP_IPC.linuxMaximized : DESKTOP_IPC.windowsMaximized
     await import('../src/main.ts')
     await harness.preparing.promise
     const window = harness.windows[0]!
@@ -1387,10 +1388,8 @@ describe('desktop main startup', () => {
     window.emit('unmaximize')
     window.destroyed = true
     window.emit('maximize')
-    expect(window.webContents.send.mock.calls.filter(([channel]) => channel === DESKTOP_IPC.linuxMaximized)).toEqual([
-      [DESKTOP_IPC.linuxMaximized, true],
-      [DESKTOP_IPC.linuxMaximized, true],
-      [DESKTOP_IPC.linuxMaximized, false],
+    expect(window.webContents.send.mock.calls.filter(([channel]) => channel === maximized)).toEqual([
+      [maximized, true], [maximized, true], [maximized, false],
     ])
   })
 
@@ -1436,46 +1435,61 @@ describe('desktop main startup', () => {
     expect(window.setBackgroundColor).not.toHaveBeenCalled()
   })
 
-  it('follows confirmed language and primary document palette without trusting other frames', async () => {
+  it.each([false, true])('enables the Windows brand menu only in development (packaged: %s)', async (packaged) => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    harness.app.isPackaged = packaged
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    const { options } = harness.windows[0]!
+    if (packaged) expect(options).not.toHaveProperty('webPreferences.additionalArguments')
+    else expect(options).toHaveProperty('webPreferences.additionalArguments', [WINDOWS_DEV_MENU])
+  })
+
+  it('handles Windows caption commands only from the workspace and releases the listener on close', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    const host = await readyWorkspace()
+    const window = harness.windows[0]!
+    const listener = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.windowsCaption)![1]
+    const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
+    listener({ ...event, sender: {} }, 'close')
+    listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, 'close')
+    listener(event, 'quit')
+    expect(window.hide).not.toHaveBeenCalled()
+    listener(event, 'minimize')
+    expect(window.minimize).toHaveBeenCalledOnce()
+    listener(event, 'maximize')
+    expect(window.isMaximized()).toBe(true)
+    listener(event, 'maximize')
+    expect(window.isMaximized()).toBe(false)
+    listener(event, 'close')
+    expect(window.hide).toHaveBeenCalledOnce()
+    expect(host.stop).not.toHaveBeenCalled()
+    window.destroy()
+    expect(ipcMain.removeListener).toHaveBeenCalledWith(DESKTOP_IPC.windowsCaption, listener)
+  })
+
+  it('follows the confirmed language for Windows context menus', async () => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     await import('../src/main.ts')
     await harness.preparing.promise
     const window = harness.windows[0]!
-    const listener = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.windowsAppearance)![1]
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
-    listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, '#ffffff', '#000000')
-    expect(window.setTitleBarOverlay).not.toHaveBeenCalled()
     harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.localeChanged)![1](event, 'zh')
-    listener(event, 'rgb(249, 250, 251)', '#0f1115')
-    expect(window.setTitleBarOverlay).toHaveBeenCalledWith({ color: 'rgb(249, 250, 251)', symbolColor: '#0f1115' })
     window.webContents.emit('context-menu', {}, { isEditable: false, selectionText: 'text', editFlags: { canCopy: true } })
     expect(harness.menu.buildFromTemplate).toHaveBeenLastCalledWith([{ role: 'copy', enabled: true, label: '复制', accelerator: '' }])
     harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.localeChanged)![1](event, 'en')
-    listener(event, '#1b1b1c', '#f9fafb')
     window.webContents.emit('context-menu', {}, { isEditable: false, selectionText: 'text', editFlags: { canCopy: true } })
     expect(harness.menu.buildFromTemplate).toHaveBeenLastCalledWith([{ role: 'copy', enabled: true, label: 'Copy', accelerator: '' }])
-    window.setTitleBarOverlay.mockClear()
-    listener(event, 'url(file:///bad)', '#fff')
-    expect(window.setTitleBarOverlay).not.toHaveBeenCalled()
-    listener(event, '#fff', '#000')
-    expect(window.setTitleBarOverlay).toHaveBeenLastCalledWith({ color: '#fff', symbolColor: '#000' })
-    window.setTitleBarOverlay.mockClear()
-    window.webContents.mainFrame.url = 'dsh-app://unowned/index.html'
-    listener(event, '#fff', '#000')
-    expect(window.setTitleBarOverlay).not.toHaveBeenCalled()
     expect(harness.menu.setApplicationMenu).toHaveBeenCalledTimes(3)
   })
 
-  it('retains cached Chinese for a Host startup crash after the loading page reports English', async () => {
+  it('retains cached Chinese for a Host startup crash before locale confirmation', async () => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     const directory = join(harness.app.getPath('userData'), 'desktop')
     mkdirSync(directory, { recursive: true })
     writeFileSync(join(directory, 'locale-cache'), 'zh-CN\n')
     await import('../src/main.ts')
     await harness.preparing.promise
-    const window = harness.windows[0]!
-    const appearance = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.windowsAppearance)![1]
-    appearance({ sender: window.webContents, senderFrame: window.webContents.mainFrame }, '#fff', '#000')
     harness.prepared.resolve()
     await harness.hostStarted.promise
     const host = harness.hosts[0]!
@@ -1495,9 +1509,7 @@ describe('desktop main startup', () => {
     await harness.preparing.promise
     const window = harness.windows[0]!
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
-    const appearance = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.windowsAppearance)?.[1]
     harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.localeChanged)![1](event, 'zh')
-    if (platform === 'win32') appearance!(event, '#fff', '#000')
     const handler = harness.handlers.get(DESKTOP_IPC.windowsMenu)!
     const foreignEvent = { ...event, sender: {} }
     expect(() => handler(foreignEvent, 'application', 48, 34)).toThrow('rejected sender')

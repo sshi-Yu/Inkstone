@@ -25,7 +25,7 @@
 }
 
 :global([data-windows-titlebar]) .frame {
-  --dsh-windows-content-radius: 16px;
+  --dsh-windows-content-radius: 12px;
   box-sizing: border-box;
   padding-top: var(--dsh-windows-titlebar-height);
   background: var(--dsw-alias-bg-base);
@@ -50,8 +50,10 @@
 
 :global(html[data-platform='win32'][data-windows-titlebar]) {
   --dsh-windows-caption-fill: transparent;
-  --dsh-windows-controls-width: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 144px))));
-  --dsh-windows-caption-height: max(var(--dsh-windows-titlebar-height), env(titlebar-area-height, 0px));
+  --dsh-windows-controls-size: 94px;
+  --dsh-windows-controls-inset: 12px;
+  --dsh-windows-controls-width: calc(var(--dsh-windows-controls-size) + var(--dsh-windows-controls-inset));
+  --dsh-windows-caption-height: var(--dsh-windows-titlebar-height);
 }
 
 :global(html[data-platform='win32'][data-fullscreen]) {
@@ -65,12 +67,8 @@
   --dsh-caption-end: var(--dsh-windows-controls-width);
 }
 
-.frame[data-windows-caption][data-sidebar-collapsed] {
-  --dsh-caption-start: calc(var(--dsh-windows-menu-start, 84px) + 236px);
-}
-
-:global([data-fullscreen]) .frame[data-windows-caption][data-sidebar-collapsed] {
-  --dsh-caption-start: 84px;
+:global([data-windows-titlebar]) .frame[data-windows-caption][data-sidebar-collapsed] {
+  --dsh-caption-start: 80px;
 }
 
 .frame[data-windows-caption]::before {
@@ -87,7 +85,7 @@
   container-type: inline-size;
   --dsh-chat-caption-start: var(--dsh-caption-start);
   --dsh-chat-caption-end: 0px;
-  --dsh-chat-caption-top: max(0px, calc((var(--dsh-windows-caption-height) - 30px) / 2));
+  --dsh-chat-caption-top: max(0px, calc((var(--dsh-windows-caption-height) - 28px) / 2));
 }
 
 .frame[data-windows-caption='chat'] .mainPanel:not([data-global-panel]) {
@@ -133,6 +131,10 @@
 
 .frame[data-windows-caption] .sidebarCol {
   --dsh-sidebar-top: max(var(--dsh-windows-caption-height), var(--dsh-windows-titlebar-height));
+}
+
+:global(html[data-platform='win32']) .frame[data-windows-caption] .sidebarCol {
+  --dsh-sidebar-top: var(--dsh-workbench-inset);
 }
 
 .centerCol {

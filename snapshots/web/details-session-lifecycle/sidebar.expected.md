@@ -9,8 +9,8 @@
     1000
   ],
   "columns": [
-    280,
-    812,
+    240,
+    852,
     588
   ],
   "columnTransition": "all",
@@ -57,8 +57,8 @@
     1000
   ],
   "columns": [
-    280,
-    812,
+    240,
+    852,
     588
   ],
   "columnTransition": "none",
@@ -105,8 +105,8 @@
     1000
   ],
   "columns": [
-    280,
-    1400,
+    240,
+    1440,
     0
   ],
   "columnTransition": "none",
@@ -153,8 +153,8 @@
     1000
   ],
   "columns": [
-    280,
-    1400,
+    240,
+    1440,
     0
   ],
   "columnTransition": "all",
@@ -190,8 +190,8 @@
     1000
   ],
   "columns": [
-    280,
-    812,
+    240,
+    852,
     588
   ],
   "columnTransition": "none",
@@ -238,8 +238,8 @@
     1000
   ],
   "columns": [
-    280,
-    812,
+    240,
+    852,
     588
   ],
   "columnTransition": "all",
@@ -275,8 +275,8 @@
     1000
   ],
   "columns": [
-    280,
-    812,
+    240,
+    852,
     588
   ],
   "columnTransition": "none",
@@ -508,28 +508,28 @@
 
 ## Windows: A closed
 
-chat · inline · 164px trailing clearance
+chat · inline · 109px trailing clearance
 
 ## Windows: A split
 
-preview · below · 6px trailing clearance
+preview · below · 10px trailing clearance
 
 ## Windows: A expanded split
 
-preview · inline · 164px trailing clearance
+preview · inline · 109px trailing clearance
 
 ## Windows: B Files
 
-preview · inline · 164px trailing clearance
+preview · inline · 109px trailing clearance
 
 ## Windows: B Files without system controls
 
-preview · fullscreen · 12px trailing clearance
+preview · fullscreen · 10px trailing clearance
 
 ## Windows: B narrow preview
 
-preview · below · 6px trailing clearance
+preview · below · 10px trailing clearance
 
 ## Windows: B narrow chat
 
-chat · below · 12px trailing clearance
+chat · below · 32px trailing clearance

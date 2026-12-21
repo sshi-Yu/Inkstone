@@ -1,21 +1,40 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_IPC } from '../src/ipc.ts'
+import { WINDOWS_DEV_MENU } from '../src/windows-layout.ts'
 import { installWorkspaceCaption } from '../src/preload-caption.ts'
 
 const send = vi.hoisted(() => vi.fn())
-vi.mock('electron', () => ({ ipcRenderer: { send, on: vi.fn(), off: vi.fn() } }))
+const listen = vi.hoisted(() => vi.fn<(channel: string, handler: (event: object, value: boolean) => void) => void>())
+const off = vi.hoisted(() => vi.fn())
+const invoke = vi.hoisted(() => vi.fn())
+vi.mock('electron', () => ({ ipcRenderer: { send, invoke, on: listen, off } }))
 const linuxControls = vi.hoisted(() => vi.fn())
 vi.mock('../src/linux-caption.ts', () => ({ installLinuxCaption: linuxControls }))
 
+let resized: () => void
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resized = callback }
+    observe = vi.fn()
+    unobserve = vi.fn()
+    disconnect = vi.fn()
+  })
+})
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   window.dispatchEvent(new Event('pagehide'))
   document.documentElement.removeAttribute('data-windows-titlebar')
+  document.documentElement.removeAttribute('data-windows-dev-menu')
   document.documentElement.style.removeProperty('--dsh-windows-titlebar-height')
   document.documentElement.lang = 'en'
   document.body.removeAttribute('data-ds-dark-theme')
   vi.restoreAllMocks()
   send.mockClear()
+  listen.mockClear()
+  off.mockClear()
+  invoke.mockReset()
   linuxControls.mockClear()
   document.body.replaceChildren()
 })
@@ -37,6 +56,7 @@ it('shares the workspace menu on Linux without sending native overlay colors', a
   const labels = (): string[] => Array.from(document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll('button'), button => button.textContent)
   expect(labels()).toEqual(['Application', 'Edit'])
   expect(linuxControls).toHaveBeenCalledOnce()
+  expect(invoke).not.toHaveBeenCalled()
   document.documentElement.lang = 'zh-CN'
   await vi.waitFor(() => { expect(labels()).toEqual(['应用', '编辑']) })
   expect(send).not.toHaveBeenCalled()
@@ -44,36 +64,131 @@ it('shares the workspace menu on Linux without sending native overlay colors', a
   expect(document.querySelector('[data-windows-menu]')).toBeNull()
 })
 
-it('synchronizes live language and palette changes and stops observing a closed document', async () => {
+it('opens the application menu from the Windows brand button only in development', async () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
-  vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
-  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => ({
-    backgroundColor: document.body.hasAttribute('data-ds-dark-theme') ? 'oklch(0.2 0 0)' : 'hsl(0 0% 100%)',
-    color: 'black',
-  }) as CSSStyleDeclaration)
-  const context = {
-    fillStyle: '', clearRect: vi.fn(), fillRect: vi.fn(),
-    getImageData: () => ({ data: new Uint8ClampedArray(context.fillStyle === 'black'
-      ? [0, 0, 0, 255] : context.fillStyle.startsWith('oklch') ? [27, 27, 28, 255] : [255, 255, 255, 255]) }),
-  }
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
-  document.documentElement.lang = 'en'
+  const brand = document.createElement('button')
+  brand.dataset.sidebarBrand = ''
+  brand.getBoundingClientRect = () => ({
+    top: 10, left: 14, right: 120, bottom: 42, width: 106, height: 32, x: 14, y: 10, toJSON: () => ({}),
+  })
+  const innerClick = vi.fn()
+  brand.addEventListener('click', innerClick)
+  document.body.append(brand)
+  vi.spyOn(process, 'argv', 'get').mockReturnValue([WINDOWS_DEV_MENU])
+  invoke.mockResolvedValue(undefined)
   installWorkspaceCaption()
-  expect(send).not.toHaveBeenCalled()
-  expect(document.documentElement.hasAttribute('data-windows-titlebar')).toBe(true)
-  window.dispatchEvent(new Event('DOMContentLoaded'))
-  expect(document.documentElement.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('40px')
-  expect(linuxControls).not.toHaveBeenCalled()
-  expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'rgba(255, 255, 255, 1)', 'rgba(0, 0, 0, 1)')
-  send.mockClear()
-  document.documentElement.lang = 'zh-CN'
+  await vi.waitFor(() => {
+    expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(true)
+  })
+  expect(document.querySelector('[data-window-controls]')).not.toBeNull()
+  expect(document.querySelector('[data-windows-menu]')).toBeNull()
+  brand.click()
   await Promise.resolve()
-  expect(send).not.toHaveBeenCalled()
-  document.body.setAttribute('data-ds-dark-theme', '')
-  await vi.waitFor(() => { expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'rgba(27, 27, 28, 1)', 'rgba(0, 0, 0, 1)') })
+  expect(invoke).toHaveBeenCalledWith(DESKTOP_IPC.windowsMenu, 'application', 14, 46)
+  expect(innerClick).not.toHaveBeenCalled()
+  brand.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  await vi.waitFor(() => { expect(invoke).toHaveBeenCalledTimes(2) })
+  const copy = document.createElement('span')
+  copy.dataset.copyVersion = ''
+  brand.append(copy)
+  copy.click()
+  expect(innerClick).toHaveBeenCalledOnce()
   window.dispatchEvent(new Event('pagehide'))
-  send.mockClear()
-  document.documentElement.lang = 'en'
-  await new Promise<void>((resolve) => { queueMicrotask(resolve) })
-  expect(send).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-window-controls]')).toBeNull()
+  expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(false)
+})
+
+it('keeps the Windows brand menu disabled in packaged production builds', async () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  const brand = document.createElement('button')
+  brand.dataset.sidebarBrand = ''
+  const innerClick = vi.fn()
+  brand.addEventListener('click', innerClick)
+  document.body.append(brand)
+  installWorkspaceCaption()
+  expect(invoke).not.toHaveBeenCalled()
+  expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(false)
+  brand.click()
+  expect(innerClick).toHaveBeenCalledOnce()
+})
+
+it('localizes Windows caption buttons, toggles restore and detaches the IPC listener', async () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  installWorkspaceCaption()
+  const host = document.querySelector('[data-window-controls]')!
+  const controls = [...host.shadowRoot!.querySelectorAll('button')]
+  for (const control of controls) control.click()
+  expect(send.mock.calls).toEqual(['minimize', 'maximize', 'close'].map(action => [DESKTOP_IPC.windowsCaption, action]))
+  const maximize = controls[1]!
+  const icon = maximize.innerHTML
+  const title = maximize.title
+  const handler = listen.mock.calls.find(([channel]) => channel === DESKTOP_IPC.windowsMaximized)![1]
+  handler({}, true)
+  expect(maximize.innerHTML).not.toBe(icon)
+  handler({}, false)
+  expect(maximize.innerHTML).toBe(icon)
+  document.documentElement.lang = 'zh-CN'
+  await vi.waitFor(() => { expect(maximize.title).not.toBe(title) })
+  expect(maximize.getAttribute('aria-label')).toBe(maximize.title)
+  window.dispatchEvent(new Event('pagehide'))
+  expect(off).toHaveBeenCalledWith(DESKTOP_IPC.windowsMaximized, handler)
+  expect(host.isConnected).toBe(false)
+})
+
+it('fuses the Windows caption capsule using visible controls and synchronizes narrow split reflow', async () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  const frame = document.createElement('div')
+  frame.dataset.windowsCaption = 'chat'
+  const hiddenExpand = document.createElement('button')
+  hiddenExpand.dataset.sidebarRightExpand = ''
+  const expand = document.createElement('button')
+  expand.dataset.sidebarRightExpand = ''
+  vi.spyOn(expand, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 8, 24, 22))
+  frame.append(hiddenExpand, expand)
+  document.body.append(frame)
+  installWorkspaceCaption()
+  const controls = document.querySelector('[data-window-controls]')!
+  await vi.waitFor(() => { expect(controls.hasAttribute('data-fused-left')).toBe(true) })
+
+  vi.mocked(expand.getBoundingClientRect).mockClear()
+  const message = document.createElement('p')
+  frame.append(message)
+  message.textContent = 'stream'
+  message.style.color = 'red'
+  await new Promise<void>((resolve) => { requestAnimationFrame(() => { resolve() }) })
+  expect(expand.getBoundingClientRect).not.toHaveBeenCalled()
+
+  const pane = document.createElement('div')
+  pane.dataset.dockkitHost = 'dock'
+  const chrome = document.createElement('div')
+  chrome.dataset.dockkitStripChrome = ''
+  vi.spyOn(chrome, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 6, 52, 28))
+  pane.append(chrome)
+  frame.dataset.windowsCaption = 'preview'
+  hiddenExpand.remove()
+  expand.remove()
+  frame.append(pane)
+  await vi.waitFor(() => {
+    expect(controls.hasAttribute('data-fused-left')).toBe(true)
+    expect(frame.hasAttribute('data-preview-strip-reflow')).toBe(false)
+  })
+
+  chrome.style.setProperty('--dsh-caption-detached', '1')
+  resized()
+  await vi.waitFor(() => {
+    expect(controls.hasAttribute('data-fused-left')).toBe(false)
+    expect(frame.hasAttribute('data-preview-strip-reflow')).toBe(true)
+  })
+  chrome.style.removeProperty('--dsh-caption-detached')
+  resized()
+  await vi.waitFor(() => {
+    expect(controls.hasAttribute('data-fused-left')).toBe(true)
+    expect(frame.hasAttribute('data-preview-strip-reflow')).toBe(false)
+  })
+  document.documentElement.dataset.fullscreen = ''
+  try {
+    await vi.waitFor(() => { expect(controls.hasAttribute('data-fused-left')).toBe(false) })
+  } finally {
+    delete document.documentElement.dataset.fullscreen
+  }
 })

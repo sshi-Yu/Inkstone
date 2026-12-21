@@ -6,7 +6,7 @@ import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-
 import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update-settings.ts'
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
-import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
+import { WINDOWS_DEV_MENU } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
@@ -256,11 +256,7 @@ function developmentHostInspectPort(enabled: boolean): number | undefined {
 }
 
 /**
- * Opaque chrome fallback matching the built-in sidebar palette (the resolved
- * `--dsw-static-neutral-bluish-900` / `-50` tokens). An approximation for
- * custom themes: Windows captions use the renderer's measured palette over
- * windowsAppearance IPC. The Windows workspace base stays opaque and follows
- * the effective light/dark theme; macOS uses it only while minimized or hidden.
+ * Opaque fallback for the Windows workspace and minimized or hidden macOS windows.
  * @returns the sidebar fill hex for the effective application color scheme.
  */
 function chromeFallbackFill(): string {
@@ -292,8 +288,6 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
       titleBarStyle: 'hidden' as const,
-      titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT, color: chromeFallbackFill(),
-        symbolColor: nativeTheme.shouldUseDarkColors ? '#f9fafb' : '#0f1115' },
     } : {}),
     // hiddenInset places traffic lights inside the sidebar; sidebar vibrancy
     // needs a transparent window background to show through the page.
@@ -311,6 +305,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     } : {}),
     webPreferences: {
       preload,
+      ...(primary && process.platform === 'win32' && !app.isPackaged ? { additionalArguments: [WINDOWS_DEV_MENU] } : {}),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -334,9 +329,10 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     // current state so a fullscreen reload does not fall back to windowed CSS.
     window.webContents.on('did-finish-load', sendFullscreen)
   }
-  if (process.platform === 'linux' && primary) {
+  if (primary && (process.platform === 'linux' || process.platform === 'win32')) {
+    const channel = process.platform === 'win32' ? DESKTOP_IPC.windowsMaximized : DESKTOP_IPC.linuxMaximized
     const sendMaximized = (): void => {
-      if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.linuxMaximized, window.isMaximized())
+      if (!window.isDestroyed()) window.webContents.send(channel, window.isMaximized())
     }
     window.on('maximize', sendMaximized)
     window.on('unmaximize', sendMaximized)
@@ -347,7 +343,23 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       if (!window.isDestroyed()) window.setBackgroundColor(chromeFallbackFill())
     }
     nativeTheme.on('updated', updateBackground)
-    window.once('closed', () => { nativeTheme.removeListener('updated', updateBackground) })
+    const onCaption = (event: Electron.IpcMainEvent, action: unknown): void => {
+      if (window.isDestroyed() || event.sender !== window.webContents
+        || event.senderFrame !== window.webContents.mainFrame
+        || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
+      if (action === 'minimize') { window.minimize(); return }
+      if (action === 'maximize') {
+        if (window.isMaximized()) window.unmaximize()
+        else window.maximize()
+        return
+      }
+      if (action === 'close') window.close()
+    }
+    ipcMain.on(DESKTOP_IPC.windowsCaption, onCaption)
+    window.once('closed', () => {
+      nativeTheme.removeListener('updated', updateBackground)
+      ipcMain.removeListener(DESKTOP_IPC.windowsCaption, onCaption)
+    })
   }
   if (process.platform === 'darwin') {
     // Deminiaturize reattaches the NSVisualEffectView material late
@@ -1450,18 +1462,6 @@ async function main(): Promise<void> {
       return new Promise<void>((resolve) => {
         Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve })
       })
-    })
-  }
-  if (process.platform === 'win32') {
-    ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, color: unknown, symbolColor: unknown) => {
-      if (mainWindow === undefined || event.sender !== mainWindow.webContents
-        || event.senderFrame !== mainWindow.webContents.mainFrame) return
-      if (!event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
-      // Document lang starts as English before Host locale bootstrap; only localeChanged owns shell language.
-      // Empty colors precede client stylesheet installation; only CSS color values cross IPC.
-      const validColor = (value: unknown): value is string => typeof value === 'string'
-        && /^(?:#[\da-f]{3,8}|rgba?\([\d.,%\s]+\))$/iu.test(value)
-      if (validColor(color) && validColor(symbolColor)) mainWindow.setTitleBarOverlay({ color, symbolColor })
     })
   }
 

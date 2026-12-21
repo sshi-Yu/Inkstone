@@ -229,7 +229,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     } finally {
       await page.setViewportSize(blankViewport)
     }
-    await expect.poll(() => columns(page)).toEqual([280, blankViewport.width - 280, 0])
+    await expect.poll(() => columns(page)).toEqual([240, blankViewport.width - 240, 0])
     await page.locator('[data-sidebar-right-expand]').click()
     await blankColumn.locator('[data-dockkit-add-tab]').click()
     await blankColumn.locator('[data-sidebar-right-guide-entry="terminal"]')
@@ -330,7 +330,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     const panel = column.locator('[data-sidebar-right-panel]')
     const panes = column.locator('[data-dockkit-pane]')
     const normalWidth = Math.round(viewport.width * 0.35)
-    const normalColumns = [280, viewport.width - 280 - normalWidth, normalWidth]
+    const normalColumns = [240, viewport.width - 240 - normalWidth, normalWidth]
     const checkpoints: string[] = ['# Recorded-session Sidebar states']
     const checkpoint = async (label: string): Promise<void> => {
       checkpoints.push(`## ${label}\n\n\`\`\`json\n${JSON.stringify(await sidebarSnapshot(page), null, 2)}\n\`\`\``)
@@ -442,7 +442,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     try {
       await page.setViewportSize({ width: 1024, height: viewport.height })
       // Frame measurement and the grid transition can finish after setViewportSize returns.
-      await expect.poll(() => columns(page), { timeout: 5_000 }).toEqual([280, 400, 344])
+      await expect.poll(() => columns(page), { timeout: 5_000 }).toEqual([240, 400, 384])
       await dragSidebar(page, 420)
       await expect.poll(() => columns(page)).toEqual([420, 604, 0])
       expect(await column.locator('[data-sidebar-right-open]').count()).toBe(0)
@@ -477,9 +477,8 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       root.dataset.platform = 'win32'
       root.dataset.windowsTitlebar = ''
       root.style.setProperty('--dsh-windows-titlebar-height', '40px')
-      root.style.setProperty('--dsh-windows-controls-width', '152px')
     })
-    await dragSidebar(page, 280)
+    await dragSidebar(page, 240)
     const caption = async (label: string, owner: 'chat' | 'preview', placement: 'inline' | 'below' | 'fullscreen'): Promise<void> => {
       await expect.poll(() => appFrame(page).getAttribute('data-windows-caption')).toBe(owner)
       const action = owner === 'chat' ? page.locator('[data-sidebar-right-expand]') : column.locator('[data-sidebar-right-toggle]')
@@ -512,7 +511,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       else {
         expect(geometry.actionTop, label).toBeLessThan(40)
         if (placement === 'fullscreen') expect(geometry.end, label).toBeLessThan(40)
-        else expect(geometry.end, label).toBeGreaterThanOrEqual(152)
+        else expect(geometry.end, label).toBeGreaterThanOrEqual(106)
       }
       checkpoints.push(`## Windows: ${label}\n\n${owner} · ${placement} · ${String(Math.round(geometry.end))}px trailing clearance`)
     }
@@ -529,13 +528,11 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     await expect.poll(() => column.locator('[data-dockkit-split-button]').isEnabled()).toBe(true)
     await page.screenshot({ path: join(SHOT_DIR, `windows-preview-${MODE}-${process.pid}.png`), animations: 'disabled' })
     await page.evaluate(() => {
-      document.documentElement.style.removeProperty('--dsh-windows-controls-width')
       document.documentElement.dataset.fullscreen = ''
     })
     await caption('B Files without system controls', 'preview', 'fullscreen')
     await page.evaluate(() => {
       delete document.documentElement.dataset.fullscreen
-      document.documentElement.style.setProperty('--dsh-windows-controls-width', '152px')
     })
     await page.setViewportSize({ width: 520, height: 720 })
     await expect.poll(() => appFrame(page).getAttribute('data-rightbar-fullscreen')).toBe('true')
