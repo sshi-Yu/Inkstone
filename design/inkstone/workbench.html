@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkstone · 三栏工作台设计稿</title>
+  <link rel="icon" href="files/mark-v2.svg">
+  <link rel="stylesheet" href="files/workbench.css">
+  <script defer src="files/workbench.js"></script>
+</head>
+<body>
+  <div id="window">
+    <button id="shade" aria-label="收起导航层" data-do="sidebar" hidden></button>
+    <aside class="paper" id="sidebar" aria-label="项目与会话">
+      <header class="bar">
+        <button class="identity" data-do="brand" aria-label="打开品牌手册" title="品牌手册">
+          <img class="mark" src="files/mark-v2.svg" width="31" height="31" alt="">
+          <span class="word">Inkstone</span>
+        </button>
+        <button class="icon" data-do="sidebar" data-symbol="left" aria-label="收起侧栏" title="收起侧栏 · Ctrl B"></button>
+      </header>
+      <nav aria-label="快捷操作">
+        <button data-do="new" data-symbol="new" aria-label="新对话" title="新对话"><span>新对话</span></button>
+        <button data-do="search" data-symbol="search" aria-label="搜索" title="搜索 · Ctrl K"><span>搜索</span><kbd>Ctrl K</kbd></button>
+        <button class="railOnly" data-do="sidebar" data-symbol="folder" aria-label="展开项目" title="展开项目 · Ctrl B"></button>
+        <button class="railOnly" data-do="history" data-symbol="clock" aria-label="最近对话" title="最近对话"></button>
+      </nav>
+      <div class="shelf scroll">
+        <div class="section"><h2>项目</h2><button class="icon" data-symbol="folderPlus" data-do="create" title="新建示例项目" aria-label="新建示例项目"></button></div>
+        <div id="projects"></div>
+        <div class="section"><h2>最近对话</h2></div>
+        <div id="histories"></div>
+      </div>
+      <footer>
+        <div class="avatar">M</div><span>Max</span>
+        <button data-do="theme" class="icon" aria-label="切换深浅色" title="切换深浅色"></button>
+        <button data-do="settings" data-symbol="settings" class="icon" aria-label="偏好设置" title="偏好设置"></button>
+      </footer>
+    </aside>
+    <main id="chat">
+      <header class="bar">
+        <button class="icon" id="navToggle" data-do="sidebar" data-symbol="left" aria-label="展开导航" title="展开导航 · Ctrl B"></button>
+        <button id="projectName" class="cut" data-do="projectMenu" aria-label="切换项目"></button>
+        <span class="slashes">/</span><span class="cut" id="threadTitle">新对话</span>
+        <div class="spacer"></div>
+        <button id="openPreview" data-do="preview" data-symbol="right" aria-label="展开预览" title="展开预览"><span>预览</span></button>
+        <div id="chatCaption"></div>
+      </header>
+      <div id="conversation" class="empty">
+        <div id="welcome" class="reading">
+          <img class="mountains" alt="落日飞鸟" src="files/sunset-birds.svg" width="224" height="78">
+          <h1>今天想从哪里开始？</h1>
+        </div>
+        <div id="messages" class="scroll" hidden><div id="turns" class="reading" aria-live="polite"></div></div>
+        <div id="composerArea" class="reading">
+          <form id="composer">
+            <div id="references" hidden></div>
+            <textarea rows="1" placeholder="把想法交给 Inkstone…" id="draft" aria-label="给 Inkstone 发消息" autocomplete="off"></textarea>
+            <div class="tools">
+              <button type="button" class="icon add" data-do="attachments" data-symbol="plus" aria-label="引用文件" title="引用文件"></button>
+              <button type="button" id="think" data-do="think" data-symbol="think" aria-label="深度思考" aria-pressed="false" title="深度思考"><span>深度思考</span></button>
+              <div class="spacer"></div>
+              <button type="button" id="model" data-do="model" aria-label="模型选择"></button>
+              <button class="icon" id="send" type="submit" data-symbol="up" aria-label="发送示例消息" title="发送示例消息 · Enter" disabled></button>
+            </div>
+          </form>
+          <div id="prompts">
+            <button data-symbol="pen" data-do="prompt" data-key="writing">起草文案</button>
+            <button data-symbol="review" data-do="prompt" data-key="review">审查变更</button>
+            <button data-symbol="list" data-do="prompt" data-key="brief">整理要点</button>
+          </div>
+        </div>
+      </div>
+      <footer id="simulation">交互原型 · 使用示例数据</footer>
+    </main>
+    <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整预览宽度" title="拖动调整预览宽度 · 双击还原"></div>
+    <aside id="preview" class="paper" aria-label="预览区">
+      <header class="bar">
+        <div id="tabs" role="tablist" aria-label="打开的标签页"></div>
+        <button class="icon" data-do="allTabs" data-symbol="down" id="allTabs" aria-label="所有标签页" title="所有标签页"></button>
+        <button class="icon" data-do="addTab" data-symbol="plus" aria-label="新建标签页" title="新建标签页"></button>
+        <div id="previewCaption">
+          <div id="caption" role="group" aria-label="Windows 窗口操作（模拟）">
+            <button data-do="minimize" data-symbol="min" aria-label="最小化窗口" title="最小化窗口（模拟）"></button>
+            <button data-do="maximize" aria-label="最大化窗口" title="最大化窗口（模拟）"></button>
+            <button data-do="close" data-symbol="close" aria-label="关闭到托盘" title="关闭到托盘（模拟）"></button>
+          </div>
+        </div>
+      </header>
+      <div class="docTools">
+        <button data-do="tree" data-symbol="fileTree" aria-label="文件树" aria-expanded="false" title="文件树"><span>文件树</span></button>
+        <span class="rule"></span><span class="cut" id="path"></span><div class="spacer"></div>
+        <button class="icon" data-do="cite" data-symbol="reference" aria-label="引用到对话" title="引用到对话"></button>
+        <button class="icon" data-do="expand" aria-label="放大预览" title="放大预览"></button>
+        <button class="icon" data-do="preview" data-symbol="right" aria-label="收起预览" title="收起预览，保留标签"></button>
+      </div>
+      <div class="inspector">
+        <button id="treeShade" aria-label="收起文件树" data-do="tree" hidden></button>
+        <nav id="tree" class="scroll" aria-label="文件工作树" hidden></nav>
+        <div id="sheets"></div>
+      </div>
+    </aside>
+  </div>
+  <div id="rest" hidden>
+    <img class="mark" src="files/mark-v2.svg" width="54" height="54" alt="">
+    <h2 id="restTitle"></h2><p>这是窗口操作预览，当前对话和标签都已保留。</p>
+    <button data-do="restore" class="inkButton">恢复窗口</button>
+  </div>
+  <div id="menu" class="paper scroll" popover></div>
+  <dialog id="finder" class="paper">
+    <form id="finderForm">
+      <label data-symbol="search"><input id="query" placeholder="搜索项目、对话和文件" autocomplete="off" aria-label="搜索项目、对话和文件"></label>
+      <button class="icon" data-do="dismiss" data-symbol="close" type="button" aria-label="取消"></button>
+    </form>
+    <div id="matches"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

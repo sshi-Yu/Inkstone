@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="224" viewBox="0 0 320 112" role="img" aria-labelledby="title description">
+  <title id="title">Inkstone · 落日飞鸟</title>
+  <desc id="description">三只飞鸟掠过山间的落日，近岸松林下，一叶小舟泊在湖面。</desc>
+  <style>#night:target { color: #d3ddd4; --sun: #f08064; }</style>
+  <g id="night" color="#293734">
+    <defs>
+      <path id="pine" d="M0 -12l1.6 5h-.8l2 3.5h-1L3.4 0H-3l1.5-4h-1l2-3H-1.8Z"/>
+      <linearGradient id="haze" x1="0" x2="0" y2="1" y1="0"><stop stop-color="currentColor"/><stop offset=".6" stop-color="currentColor" stop-opacity=".72"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+      <linearGradient id="ridge" x1="0" x2=".25" y1="0" y2="1"><stop stop-color="currentColor"/><stop offset=".65" stop-color="currentColor" stop-opacity=".86"/><stop offset="1" stop-color="currentColor" stop-opacity=".28"/></linearGradient>
+      <filter id="grain" x="-5%" y="-10%" width="110%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".26" numOctaves="3" seed="26" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="B"/></filter>
+    </defs>
+    <circle cx="199" cy="31" r="14.5" fill="var(--sun, #bd4932)" opacity=".9"/>
+    <g filter="url(#grain)">
+      <path fill="url(#haze)" opacity=".28" d="M17 81Q39 69 66 60L77 52 92 48Q102 45 108 41L123 39 138 30 149 37Q155 37 163 47L177 53Q187 43 196 47L221 55 234 51 248 57 260 64 303 80Z"/>
+      <path fill="url(#haze)" opacity=".56" d="M7 82L33 76 45 65 60 59 77 45 86 44 98 33 110 26 116 19 126 23Q132 32 138 34L148 46 162 47 173 54 184 55 193 65Q219 72 238 83Z"/>
+      <path fill="url(#haze)" opacity=".55" d="M99 84L145 69 173 66 182 61 194 60 204 55Q219 43 224 45L235 40 246 44 273 66 308 83Z"/>
+      <path fill="url(#ridge)" opacity=".94" d="M4 82L29 76 45 69 56 61 68 60 87 48Q94 43 101 46L115 51 123 59 130 61Q147 74 177 79L125 82 105 79 61 85Z"/>
+      <path fill="url(#ridge)" opacity=".75" d="M180 80Q202 77 220 65L228 62 237 57 245 56 259 64 267 65 278 71 318 83 266 82 247 85Z"/>
+    </g>
+    <g fill="currentColor">
+      <rect x="204.5044" y="84.0167" width="10.6366" height="0.6179" rx="1" opacity="0.3099"/>
+      <rect x="158.7275" y="89.2589" width="25.0968" height="0.8796" rx="1" opacity="0.2426"/>
+      <rect x="124.6984" y="88.3934" width="18.6946" height="0.5298" rx="1" opacity="0.1643"/>
+      <rect x="81.908" y="92.3802" width="22.4148" height="0.4244" rx="1" opacity="0.1771"/>
+      <rect x="164.0277" y="94.9151" width="6.3991" height="0.464" rx="1" opacity="0.0986"/>
+      <rect x="233.1116" y="86.466" width="14.1836" height="0.5288" rx="1" opacity="0.1451"/>
+      <rect x="223.0835" y="90.6247" width="14.9065" height="0.6926" rx="1" opacity="0.1819"/>
+      <rect x="134.5544" y="102.4518" width="12.6672" height="0.3849" rx="1" opacity="0.0671"/>
+      <rect x="132.7974" y="105.181" width="5.5495" height="0.3491" rx="1" opacity="0.0308"/>
+      <rect x="97.423" y="85.1117" width="24.2314" height="0.5944" rx="1" opacity="0.2219"/>
+      <rect x="120.1007" y="91.6999" width="4.6671" height="0.7329" rx="1" opacity="0.2411"/>
+      <rect x="85.8326" y="87.3264" width="4.8892" height="0.4256" rx="1" opacity="0.3072"/>
+      <rect x="193.6326" y="100.5297" width="5.0883" height="0.915" rx="1" opacity="0.1071"/>
+      <rect x="172.5899" y="104.1462" width="23.8284" height="0.9065" rx="1" opacity="0.0373"/>
+      <rect x="114.9754" y="96.5089" width="25.8003" height="0.7162" rx="1" opacity="0.122"/>
+      <rect x="98.8375" y="85.1274" width="25.3118" height="0.8635" rx="1" opacity="0.3029"/>
+      <rect x="87.2156" y="90.5621" width="17.0183" height="0.8071" rx="1" opacity="0.1527"/>
+      <rect x="128.7312" y="85.4457" width="12.4891" height="0.9158" rx="1" opacity="0.189"/>
+      <rect x="173.9795" y="97.6379" width="4.2605" height="0.8119" rx="1" opacity="0.1061"/>
+      <rect x="247.3722" y="85.3246" width="19.2898" height="0.3805" rx="1" opacity="0.2116"/>
+      <rect x="124.1765" y="86.6067" width="25.3496" height="0.4936" rx="1" opacity="0.3246"/>
+      <rect x="197.8769" y="93.9114" width="8.3616" height="0.8471" rx="1" opacity="0.1429"/>
+      <rect x="157.027" y="98.7399" width="23.6605" height="0.561" rx="1" opacity="0.121"/>
+      <rect x="146.7001" y="98.9125" width="19.5593" height="0.5125" rx="1" opacity="0.1227"/>
+      <rect x="159.8009" y="102.1734" width="10.565" height="0.4212" rx="1" opacity="0.0803"/>
+      <rect x="190.1838" y="102.755" width="10.055" height="0.6555" rx="1" opacity="0.0844"/>
+      <rect x="92.9002" y="84.8381" width="18.145" height="0.3589" rx="1" opacity="0.2444"/>
+      <rect x="143.7807" y="97.4059" width="11.0782" height="0.9221" rx="1" opacity="0.0752"/>
+      <rect x="179.304" y="89.2918" width="27.6006" height="0.541" rx="1" opacity="0.1917"/>
+      <rect x="178.2549" y="98.3081" width="23.6745" height="0.5966" rx="1" opacity="0.1045"/>
+      <rect x="86.6849" y="84.2411" width="8.8497" height="0.5447" rx="1" opacity="0.3715"/>
+      <rect x="101.8779" y="84.8604" width="7.4619" height="0.494" rx="1" opacity="0.3472"/>
+      <rect x="85.2736" y="84.8943" width="22.8503" height="0.7649" rx="1" opacity="0.3151"/>
+      <rect x="127.4334" y="94.1712" width="23.177" height="0.889" rx="1" opacity="0.2002"/>
+      <rect x="191.9928" y="99.9563" width="27.4619" height="0.7766" rx="1" opacity="0.1297"/>
+      <rect x="154.1972" y="93.6335" width="5.7458" height="0.9278" rx="1" opacity="0.1196"/>
+      <rect x="177.8971" y="103.8845" width="15.1582" height="0.5421" rx="1" opacity="0.0419"/>
+      <rect x="183.4201" y="103.3401" width="7.301" height="0.4704" rx="1" opacity="0.0613"/>
+      <rect x="99.585" y="99.6738" width="9.193" height="0.4973" rx="1" opacity="0.0853"/>
+      <rect x="126.7891" y="102.4308" width="12.767" height="0.6998" rx="1" opacity="0.1003"/>
+      <rect x="110.719" y="102.2853" width="22.581" height="0.6759" rx="1" opacity="0.0769"/>
+      <rect x="68.551" y="85.4008" width="26.4042" height="0.3215" rx="1" opacity="0.1828"/>
+      <rect x="110.5661" y="104.7133" width="20.7775" height="0.8106" rx="1" opacity="0.0393"/>
+      <rect x="173.7947" y="93.1807" width="16.8825" height="0.9152" rx="1" opacity="0.221"/>
+      <rect x="179.4051" y="104.7904" width="27.4999" height="0.5105" rx="1" opacity="0.0342"/>
+      <rect x="188.3639" y="93.4047" width="7.1279" height="0.5319" rx="1" opacity="0.2265"/>
+      <rect x="135.3202" y="105.7936" width="22.8376" height="0.6262" rx="1" opacity="0.0399"/>
+      <rect x="176.6425" y="105.2996" width="9.8711" height="0.7069" rx="1" opacity="0.054"/>
+      <rect x="169.1007" y="95.1298" width="12.1152" height="0.4593" rx="1" opacity="0.1399"/>
+      <rect x="205.9694" y="95.3815" width="26.3905" height="0.4023" rx="1" opacity="0.1821"/>
+      <rect x="58.6149" y="85.2698" width="3.3938" height="0.6585" rx="1" opacity="0.3546"/>
+      <rect x="104.6627" y="95.4224" width="3.3773" height="0.8918" rx="1" opacity="0.1018"/>
+      <rect x="134.9892" y="100.8366" width="7.4521" height="0.9036" rx="1" opacity="0.0594"/>
+      <rect x="198.5236" y="85.5063" width="21.565" height="0.8609" rx="1" opacity="0.2994"/>
+      <rect x="215.6337" y="91.9087" width="24.2107" height="0.374" rx="1" opacity="0.1293"/>
+      <rect x="127.2577" y="96.1308" width="3.908" height="0.9361" rx="1" opacity="0.1238"/>
+      <rect x="108.17" y="101.9266" width="18.7797" height="0.543" rx="1" opacity="0.0874"/>
+      <rect x="109.2845" y="95.2955" width="19.1184" height="0.4937" rx="1" opacity="0.1058"/>
+      <rect x="113.3799" y="91.709" width="24.5771" height="0.9145" rx="1" opacity="0.2115"/>
+      <rect x="127.5112" y="102.8942" width="17.7574" height="0.6333" rx="1" opacity="0.0436"/>
+      <rect x="82.1516" y="95.7822" width="27.5311" height="0.5878" rx="1" opacity="0.1397"/>
+      <rect x="42.3822" y="84.5943" width="26.9578" height="0.8746" rx="1" opacity="0.2397"/>
+      <rect x="113.1101" y="105.3259" width="21.9644" height="0.3227" rx="1" opacity="0.0555"/>
+      <rect x="219.3543" y="88.1794" width="20.7764" height="0.3498" rx="1" opacity="0.214"/>
+      <rect x="105.3983" y="103.509" width="20.7494" height="0.7243" rx="1" opacity="0.0409"/>
+      <rect x="82.305" y="89.922" width="4.2364" height="0.4652" rx="1" opacity="0.2562"/>
+      <rect x="231.6171" y="86.3704" width="6.1904" height="0.5249" rx="1" opacity="0.1755"/>
+      <rect x="95.2838" y="97.6318" width="18.3798" height="0.8622" rx="1" opacity="0.1361"/>
+      <rect x="165.7007" y="87.5874" width="25.1475" height="0.7388" rx="1" opacity="0.3111"/>
+      <rect x="170.1329" y="98.1025" width="8.0914" height="0.4244" rx="1" opacity="0.1336"/>
+      <rect x="78.3829" y="87.5881" width="28.4226" height="0.7856" rx="1" opacity="0.268"/>
+      <rect x="212.6482" y="96.9406" width="12.1079" height="0.6548" rx="1" opacity="0.1533"/>
+      <rect x="139.2902" y="93.5954" width="18.5569" height="0.5398" rx="1" opacity="0.2323"/>
+      <rect x="225.5128" y="84.687" width="5.5586" height="0.9065" rx="1" opacity="0.3426"/>
+      <rect x="96.5626" y="91.0465" width="9.7296" height="0.3924" rx="1" opacity="0.2089"/>
+      <rect x="168.2597" y="96.6312" width="12.2022" height="0.6217" rx="1" opacity="0.1799"/>
+      <rect x="143.2811" y="87.9315" width="5.9286" height="0.381" rx="1" opacity="0.2473"/>
+      <rect x="80.7713" y="93.0779" width="22.5504" height="0.8323" rx="1" opacity="0.1892"/>
+      <rect x="141.5428" y="104.9049" width="11.6656" height="0.6998" rx="1" opacity="0.0525"/>
+      <rect x="144.2441" y="90.433" width="23.0253" height="0.8226" rx="1" opacity="0.2732"/>
+      <rect x="195.0868" y="93.232" width="27.1325" height="0.8226" rx="1" opacity="0.1348"/>
+      <rect x="78.5505" y="88.1366" width="4.9562" height="0.6587" rx="1" opacity="0.1477"/>
+      <rect x="111.4453" y="103.9476" width="16.8613" height="0.4693" rx="1" opacity="0.0503"/>
+      <rect x="205.449" y="91.9649" width="17.2108" height="0.4333" rx="1" opacity="0.2317"/>
+      <rect x="134.4405" y="103.9859" width="11.9623" height="0.5853" rx="1" opacity="0.0456"/>
+      <rect x="178.3591" y="96.7648" width="25.5463" height="0.6099" rx="1" opacity="0.082"/>
+      <rect x="67.7461" y="85.605" width="17.9526" height="0.773" rx="1" opacity="0.2763"/>
+      <rect x="58.3762" y="87.5369" width="25.0345" height="0.7046" rx="1" opacity="0.2311"/>
+      <rect x="162.2377" y="103.5531" width="26.2758" height="0.3116" rx="1" opacity="0.0565"/>
+      <rect x="139.7334" y="103.4297" width="9.8316" height="0.3506" rx="1" opacity="0.0637"/>
+      <rect x="124.95" y="104.6429" width="19.3183" height="0.6515" rx="1" opacity="0.0518"/>
+      <rect x="147.437" y="90.5089" width="6.2338" height="0.5588" rx="1" opacity="0.1432"/>
+      <rect x="111.3188" y="103.0445" width="21.8464" height="0.8069" rx="1" opacity="0.059"/>
+      <rect x="153.7069" y="102.2505" width="17.3997" height="0.4998" rx="1" opacity="0.0624"/>
+      <rect x="50.3685" y="84.5839" width="18.3322" height="0.3452" rx="1" opacity="0.1841"/>
+      <use href="#pine" opacity="0.7439" transform="translate(112.9789 76.1145) scale(0.1667)"/>
+      <use href="#pine" opacity="0.9258" transform="translate(70.8365 77.4771) scale(0.1803)"/>
+      <use href="#pine" opacity="0.8107" transform="translate(71.654 77.4087) scale(0.9954)"/>
+      <use href="#pine" opacity="0.6986" transform="translate(116.9887 76.2382) scale(0.6041)"/>
+      <use href="#pine" opacity="0.7004" transform="translate(58.7953 78.6243) scale(1.0186)"/>
+      <use href="#pine" opacity="0.4513" transform="translate(78.6274 76.8832) scale(0.6638)"/>
+      <use href="#pine" opacity="0.656" transform="translate(46.4559 80.0001) scale(0.3459)"/>
+      <use href="#pine" opacity="0.682" transform="translate(67.4307 77.7761) scale(0.4394)"/>
+      <use href="#pine" opacity="0.3687" transform="translate(62.1721 78.2786) scale(0.8796)"/>
+      <use href="#pine" opacity="0.5484" transform="translate(105.2916 76.0025) scale(0.6502)"/>
+      <use href="#pine" opacity="0.638" transform="translate(44.1675 80.2684) scale(0.201)"/>
+      <use href="#pine" opacity="0.4194" transform="translate(89.4012 76.2979) scale(0.216)"/>
+      <use href="#pine" opacity="0.49" transform="translate(41.8689 80.5401) scale(1.1765)"/>
+      <use href="#pine" opacity="0.6829" transform="translate(92.7964 76.176) scale(0.7609)"/>
+      <use href="#pine" opacity="0.4708" transform="translate(37.8532 81.0175) scale(0.1974)"/>
+      <use href="#pine" opacity="0.8596" transform="translate(108.0992 76.0241) scale(0.307)"/>
+      <use href="#pine" opacity="0.8062" transform="translate(65.202 77.9834) scale(1.1457)"/>
+      <use href="#pine" opacity="0.498" transform="translate(67.8984 77.7338) scale(1.0805)"/>
+      <use href="#pine" opacity="0.7118" transform="translate(44.3913 80.2421) scale(1.0798)"/>
+      <use href="#pine" opacity="0.6925" transform="translate(47.5599 79.8717) scale(0.1921)"/>
+      <use href="#pine" opacity="0.3577" transform="translate(98.8553 76.0371) scale(0.8996)"/>
+      <use href="#pine" opacity="0.4762" transform="translate(40.7103 80.6776) scale(0.4688)"/>
+      <use href="#pine" opacity="0.7853" transform="translate(53.4519 79.2017) scale(0.6006)"/>
+      <use href="#pine" opacity="0.4741" transform="translate(46.0943 80.0423) scale(0.7616)"/>
+      <use href="#pine" opacity="0.6689" transform="translate(117.4642 76.2557) scale(0.5221)"/>
+      <use href="#pine" opacity="0.7785" transform="translate(48.8991 79.717) scale(1.0051)"/>
+      <use href="#pine" opacity="0.4208" transform="translate(97.7854 76.0542) scale(0.7654)"/>
+      <use href="#pine" opacity="0.9092" transform="translate(64.548 78.0458) scale(0.1885)"/>
+      <use href="#pine" opacity="0.868" transform="translate(63.7545 78.1226) scale(0.1705)"/>
+      <use href="#pine" opacity="0.4556" transform="translate(106.5935 76.0097) scale(0.1792)"/>
+      <use href="#pine" opacity="0.4437" transform="translate(121.0933 76.4097) scale(0.8528)"/>
+      <use href="#pine" opacity="0.7234" transform="translate(111.2994 76.0759) scale(0.8146)"/>
+      <use href="#pine" opacity="0.4275" transform="translate(37.8706 81.0154) scale(0.5252)"/>
+      <use href="#pine" opacity="0.6911" transform="translate(109.748 76.0472) scale(0.5528)"/>
+      <use href="#pine" opacity="0.5317" transform="translate(48.8315 79.7248) scale(0.639)"/>
+      <use href="#pine" opacity="0.4913" transform="translate(105.966 76.0056) scale(0.4109)"/>
+      <use href="#pine" opacity="0.351" transform="translate(46.492 79.9959) scale(0.393)"/>
+      <use href="#pine" opacity="0.6992" transform="translate(53.0279 79.2489) scale(0.8029)"/>
+      <use href="#pine" opacity="0.7599" transform="translate(103.2628 76.0007) scale(0.2053)"/>
+      <use href="#pine" opacity="0.4116" transform="translate(67.768 77.7455) scale(0.3734)"/>
+      <use href="#pine" opacity="0.904" transform="translate(116.0514 76.2053) scale(0.4009)"/>
+      <use href="#pine" opacity="0.5809" transform="translate(104.9877 76.0015) scale(0.2522)"/>
+      <use href="#pine" opacity="0.5851" transform="translate(37.5293 81.056) scale(0.9896)"/>
+      <use href="#pine" opacity="0.424" transform="translate(120.9632 76.4035) scale(0.3169)"/>
+      <use href="#pine" opacity="0.7167" transform="translate(69.5406 77.5883) scale(0.9358)"/>
+      <use href="#pine" opacity="0.9179" transform="translate(110.8222 76.0663) scale(0.4672)"/>
+      <use href="#pine" opacity="0.7569" transform="translate(69.7564 77.5695) scale(0.1672)"/>
+      <use href="#pine" opacity="0.5248" transform="translate(75.7767 77.0851) scale(0.51)"/>
+      <use href="#pine" opacity="0.8094" transform="translate(82.5564 76.6361) scale(0.477)"/>
+      <use href="#pine" opacity="0.8174" transform="translate(46.1792 80.0324) scale(0.2787)"/>
+      <use href="#pine" opacity="0.5728" transform="translate(41.9308 80.5327) scale(0.1703)"/>
+      <use href="#pine" opacity="0.6467" transform="translate(106.557 76.0095) scale(1.1842)"/>
+      <use href="#pine" opacity="0.4355" transform="translate(39.7188 80.7954) scale(0.809)"/>
+      <use href="#pine" opacity="0.6409" transform="translate(102.263 76.0041) scale(0.8432)"/>
+      <use href="#pine" opacity="0.5784" transform="translate(48.8037 79.728) scale(0.2219)"/>
+      <use href="#pine" opacity="0.5839" transform="translate(101.9674 76.0057) scale(0.1679)"/>
+      <use href="#pine" opacity="0.4048" transform="translate(70.0326 77.5457) scale(0.1667)"/>
+      <use href="#pine" opacity="0.6075" transform="translate(81.482 76.7) scale(0.5091)"/>
+      <use href="#pine" opacity="0.3936" transform="translate(95.2778 76.1068) scale(0.6521)"/>
+      <use href="#pine" opacity="0.7397" transform="translate(120.6457 76.3888) scale(0.285)"/>
+      <use href="#pine" opacity="0.4505" transform="translate(67.3223 77.786) scale(0.2783)"/>
+      <use href="#pine" opacity="0.4313" transform="translate(75.8972 77.0762) scale(0.1815)"/>
+      <use href="#pine" opacity="0.7854" transform="translate(72.8853 77.3083) scale(0.444)"/>
+    </g>
+    <g stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="1.4"><path d="M148 16q4-2 7 1.7 1-4 5.6-5M161 24q2-1 5 1 1-3 4-4M171 12q2 0 4 1 1-2 3-3"/></g>
+    <path fill="currentColor" d="M166 94q13 2 28-1l-6 3-17 .6Z M178 94q-1-3 3-5l4 5Z"/>
+  </g>
+</svg>
