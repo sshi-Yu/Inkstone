@@ -144,7 +144,10 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
   beforeAll(async () => {
     const fixture = await readFile(FIXTURE, 'utf8')
     expect(fixtureUserPrompts(fixture)).toEqual([PROMPT])
-    scaffold = await launchWebScaffold({ replayFixture: FIXTURE, paceMs: 5, compareReplaySession: false })
+    scaffold = await launchWebScaffold({
+      replayFixture: FIXTURE, paceMs: 5, compareReplaySession: false,
+      extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)),
+    })
     await seedSession(scaffold, await readFile(SEED_FIXTURE, 'utf8'), 'details-session-lifecycle-seed')
     scaffold.ctx.on('session/event', (_session, event) => { sessionEvents.push(event.type) })
     browser = await chromium.launch()
@@ -173,15 +176,31 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     const workspace = join(scaffold.workspaceCwd, 'workspace')
     await writeFile(join(workspace, 'before-chat.md'), '# Before the first message\n\nWorkspace preview is available.\n')
     await page.locator('[data-sidebar-right-expand]').waitFor({ state: 'visible' })
+    const welcome = page.locator('[data-inkstone-welcome]')
+    const mark = page.locator('[data-slot="sidebar.brand.mark"] img').first()
+    for (const image of [mark, welcome]) {
+      await image.waitFor({ state: 'visible' })
+      await image.evaluate((node: HTMLImageElement) => node.decode())
+    }
+    const input = page.locator('[data-composer-input]').first()
+    await input.fill(PROMPT)
     await page.screenshot({ path: join(SHOT_DIR, `blank-collapsed-${MODE}-${process.pid}.png`), fullPage: true })
     await page.locator('[data-sidebar-right-expand]').click()
     await blankColumn.locator('[data-sidebar-right-guide-entry="files"]').click()
     await blankColumn.locator('[data-files-entry="file"]').getByRole('button', { name: 'before-chat.md', exact: true }).click()
     await blankColumn.getByText('Workspace preview is available.', { exact: true }).waitFor()
     await page.getByText('Into the Unknown', { exact: false }).waitFor()
+    expect(await input.textContent()).toBe(PROMPT)
     const blankPanes = await paneSnapshot(page)
     expect(blankPanes.map(pane => pane.tabs.map(tab => tab.title))).toEqual([['Files', 'before-chat.md']])
     await page.screenshot({ path: join(SHOT_DIR, `blank-preview-${MODE}-${process.pid}.png`), fullPage: true })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    for (const image of [mark, welcome]) {
+      await expect.poll(() => image.getAttribute('src')).toMatch(/#night$/)
+    }
+    await page.screenshot({ path: join(SHOT_DIR, `blank-dark-${MODE}-${process.pid}.png`), animations: 'disabled' })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect.poll(() => welcome.getAttribute('src')).not.toMatch(/#night$/)
 
     const blankViewport = page.viewportSize()!
     try {
@@ -244,11 +263,11 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
     ].join('\n'), MODE)
 
     const settled = scaffold.whenTurnSettled()
-    const input = page.locator('[data-composer-input]').first()
-    await input.fill(PROMPT)
+    expect(await input.textContent()).toBe(PROMPT)
     await input.press('Enter')
     await settled
     await page.getByText('LIGHTHOUSE', { exact: true }).waitFor({ timeout: 15_000 })
+    expect(await welcome.count()).toBe(0)
     expect(await paneSnapshot(page)).toEqual(blankPanes)
     await blankColumn.getByText('Workspace preview is available.', { exact: true }).waitFor()
     for (const title of ['before-chat.md', 'Files']) {

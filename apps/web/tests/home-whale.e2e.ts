@@ -1,4 +1,4 @@
-/** Keyless real-profile checks for the default official-home decoration and native input isolation. */
+/** Keyless real-profile checks for the optional official-home decoration and native input isolation. */
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,7 @@ import { ZH_BROWSER_LOCALE } from './support.ts'
 
 const artifacts = fileURLToPath(new URL('../../../.artifacts/home-whale/', import.meta.url))
 
-describe('official home whale in the default web profile', () => {
+describe('official home whale in the official brand composition', () => {
   let scaffold: WebScaffold
   let browser: Browser
   let page: Page
@@ -19,7 +19,7 @@ describe('official home whale in the default web profile', () => {
   beforeAll(async () => {
     await mkdir(artifacts, { recursive: true })
     captureDir = await mkdtemp(join(artifacts, 'run-'))
-    scaffold = await launchWebScaffold({ firstUse: true })
+    scaffold = await launchWebScaffold({ firstUse: true, extraOverlayPath: fileURLToPath(new URL('./official-brand.overlay.yml', import.meta.url)) })
     browser = await chromium.launch()
     page = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: ZH_BROWSER_LOCALE })
     consoleState = watchConsole(page)

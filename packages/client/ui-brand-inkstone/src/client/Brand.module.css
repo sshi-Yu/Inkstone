@@ -1,0 +1,19 @@
+.art,
+.landscape {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.name {
+  font-family: var(--dsw-font-family-brand);
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+
+.landscape {
+  width: min(280px, 36vh, 100%);
+  height: auto;
+}

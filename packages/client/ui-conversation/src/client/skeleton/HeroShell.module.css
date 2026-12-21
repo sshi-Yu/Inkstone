@@ -84,6 +84,11 @@
   justify-content: center;
 }
 
+.headline[data-standalone] .fishHitbox:not(:has(.fish)) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
 /* The swim morph's curves poke slightly past the viewBox edges, so clipping
    would slice the tail mid-wag. The hero mark stays in the same primary ink
    as its headline. */

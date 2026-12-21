@@ -763,6 +763,8 @@ export interface HeroFrameOwnerProps {
 
 /** Brand-mark presentation selected by the blank home. */
 export interface HeroBrandMarkOwnerProps {
+  /** Standalone homes reserve a separate row for the artwork. */
+  standalone: boolean
   /** Requested square edge in pixels. */
   size: number
 }
