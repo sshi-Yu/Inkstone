@@ -11,7 +11,7 @@
 }
 
 .path[data-path-clipped] {
-  mask-image: linear-gradient(to right, transparent, black 28px);
+  mask-image: linear-gradient(to right, transparent, black 36px);
 }
 
 .text {

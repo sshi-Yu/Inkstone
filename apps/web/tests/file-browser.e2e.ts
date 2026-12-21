@@ -151,14 +151,14 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   expect(repeat.mark).toBe(first === 'odd' ? 'even' : 'odd')
   expect(repeat.lasted).toBeGreaterThan(450)
 
-  // In a wide row the tree is a card beside the preview: the body narrows by the card and its 8px margins, and still scrolls.
   await column.locator('[data-files-navigator-mode="push"]:visible').waitFor()
   const wideRow = await body.locator('..').boundingBox()
   const wideBody = await body.boundingBox()
   const wideTree = await navigator.boundingBox()
   if (wideRow === null || wideBody === null || wideTree === null) throw new Error('preview row is not rendered')
-  expect(Math.abs(wideBody.width - (wideRow.width - wideTree.width - 16))).toBeLessThanOrEqual(1)
-  expect(wideTree.x).toBeGreaterThanOrEqual(wideBody.x + wideBody.width + 7)
+  expect(Math.abs(wideBody.width - (wideRow.width - wideTree.width))).toBeLessThanOrEqual(1)
+  expect(Math.abs(wideTree.x - wideBody.x - wideBody.width)).toBeLessThanOrEqual(1)
+  expect(wideBody.width).toBeGreaterThanOrEqual(320)
   await expect.poll(() => body.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true)
   await page.mouse.move(wideBody.x + 40, wideBody.y + 80)
   await page.mouse.wheel(0, 400)
@@ -168,10 +168,12 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   expect(await toggle.getAttribute('aria-expanded')).toBe('true')
 
   await toggle.focus()
-  // In dark mode the card is raised by a lighter background layer than the filled tree, and its soft shadow stays black.
   const theme = await page.locator('body').getAttribute('data-ds-dark-theme')
   try {
     await page.evaluate(() => { document.body.setAttribute('data-ds-dark-theme', '') })
+    expect(await navigator.evaluate(node => getComputedStyle(node).boxShadow)).toBe('none')
+    await layout.evaluate((node) => { node.textContent = '[data-sidebar-right-panel] { width: 460px !important; }' })
+    await column.locator('[data-files-navigator-mode="overlay"]:visible').waitFor()
     const cardPaint = await navigator.evaluate(node => ({
       background: getComputedStyle(node).backgroundColor,
       shadow: getComputedStyle(node).boxShadow,
@@ -179,7 +181,8 @@ it('browses workspace files in tabs that share one pane tree', async () => {
     expect(cardPaint.shadow).toContain('rgba(0, 0, 0, 0.04) 0px 3px 8px 0px')
     await layout.evaluate((node) => { node.textContent = '[data-sidebar-right-panel] { width: 360px !important; }' })
     await column.locator('[data-files-navigator-mode="fill"]:visible').waitFor()
-    expect(await navigator.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe(cardPaint.background)
+    expect(cardPaint.background).not.toBe('rgba(0, 0, 0, 0)')
+    expect(await navigator.evaluate(node => getComputedStyle(node).boxShadow)).toBe('none')
     await layout.evaluate((node) => { node.textContent = '[data-sidebar-right-panel] { width: 960px !important; }' })
     await navigator.getByRole('separator').waitFor()
   } finally {

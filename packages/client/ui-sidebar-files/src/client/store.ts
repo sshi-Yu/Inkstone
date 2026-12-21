@@ -25,13 +25,11 @@ const ROW_REMAINDER = 120
 export const PUSH_FROM = 560
 /** The body width a navigator that takes its width from the body leaves. */
 const PREVIEW_MINIMUM = 320
-/** The navigator card's left plus right margin in that layout (FilesBody.module.css `.push`). */
-const PUSH_MARGINS = 16
 
 /**
  * Fit the navigator to the row it shares with the preview. In a row at least
  * `PUSH_FROM` wide the navigator sits beside the body, so it is at most the
- * row less its card's margins and `PREVIEW_MINIMUM`; in a narrower row it
+ * row less `PREVIEW_MINIMUM`; in a narrower row it
  * floats over the body and is at most the row less `ROW_REMAINDER`.
  * @param available - the row's width in CSS pixels; `undefined` before it is measured.
  * @param width - the pane's width preference.
@@ -47,7 +45,7 @@ export function navigatorGeometry(available: number | undefined, width: number):
     const drawn = Math.max(NAVIGATOR_MINIMUM, width)
     return { minimum: NAVIGATOR_MINIMUM, maximum: drawn, width: drawn }
   }
-  const maximum = Math.max(0, available - (available >= PUSH_FROM ? PUSH_MARGINS + PREVIEW_MINIMUM : ROW_REMAINDER))
+  const maximum = Math.max(0, available - (available >= PUSH_FROM ? PREVIEW_MINIMUM : ROW_REMAINDER))
   const minimum = Math.min(NAVIGATOR_MINIMUM, maximum)
   return { minimum, maximum, width: Math.min(Math.max(minimum, width), maximum) }
 }

@@ -268,8 +268,8 @@ describe('FileNavigator beside a preview', () => {
   it('sits beside the preview from a 560px row, floats over it from a 400px row, and Escape anywhere in the row closes it, handing focus to the toggle', async () => {
     const aside = (): HTMLElement | null => h.view.container.querySelector<HTMLElement>('[data-files-navigator]')
     const h = mountNavigator(A)
-    // A 560px row leaves room for a 224px card beside a 320px body.
-    for (const [width, mode, drawn] of [[900, 'push', 260], [560, 'push', 224], [559, 'overlay', 260], [400, 'overlay', 260]] as const) {
+    // A 560px row leaves room for a 240px tree beside a 320px body.
+    for (const [width, mode, drawn] of [[900, 'push', 260], [560, 'push', 240], [559, 'overlay', 260], [400, 'overlay', 260]] as const) {
       h.row.width = width
       act(() => { h.instance.actions.shown(PANE, true) })
       await act(() => h.script.watches.ready(ROOT))
@@ -593,14 +593,14 @@ describe('FileNavigator beside a preview', () => {
     const width = (): number | undefined => h.instance.getSnapshot().byPane[PANE]?.width
     expect(edge.getAttribute('aria-valuenow')).toBe(String(DEFAULT_NAVIGATOR_WIDTH))
     expect(edge.getAttribute('aria-valuemin')).toBe('180')
-    expect(edge.getAttribute('aria-valuemax')).toBe('564')
+    expect(edge.getAttribute('aria-valuemax')).toBe('580')
     fireEvent.keyDown(edge, { key: 'ArrowLeft' })
     expect(width()).toBe(DEFAULT_NAVIGATOR_WIDTH + 20)
     fireEvent.keyDown(edge, { key: 'ArrowRight' })
     fireEvent.keyDown(edge, { key: 'Enter' })
     expect(width()).toBe(DEFAULT_NAVIGATOR_WIDTH)
     fireEvent.keyDown(edge, { key: 'End' })
-    expect(width()).toBe(564)
+    expect(width()).toBe(580)
     fireEvent.keyDown(edge, { key: 'Home' })
     expect(width()).toBe(180)
     act(() => { h.instance.actions.resized(PANE, DEFAULT_NAVIGATOR_WIDTH) })
@@ -621,7 +621,7 @@ describe('FileNavigator beside a preview', () => {
     fireEvent.pointerMove(edge, { clientX: 400 })
     expect(width()).toBe(DEFAULT_NAVIGATOR_WIDTH + 100)
     fireEvent.pointerMove(edge, { clientX: -1000 })
-    expect(width()).toBe(564)
+    expect(width()).toBe(580)
     fireEvent.pointerUp(edge, { pointerId: 1 })
     expect(release).toHaveBeenCalledWith(1)
     fireEvent(edge, new Event('lostpointercapture', { bubbles: true }))
@@ -823,13 +823,13 @@ describe('FileNavigator beside a preview', () => {
 })
 
 describe('navigatorGeometry', () => {
-  it('beside the body from a 560px row, leaves its 16px of card margins and 320px of body', () => {
-    expect(navigatorGeometry(560, 260)).toEqual({ minimum: 180, maximum: 224, width: 224 })
-    expect(navigatorGeometry(800, 260)).toEqual({ minimum: 180, maximum: 464, width: 260 })
-    expect(navigatorGeometry(1200, 260)).toEqual({ minimum: 180, maximum: 864, width: 260 })
+  it('beside the body from a 560px row, reserves at least 320px for the preview', () => {
+    expect(navigatorGeometry(560, 260)).toEqual({ minimum: 180, maximum: 240, width: 240 })
+    expect(navigatorGeometry(800, 260)).toEqual({ minimum: 180, maximum: 480, width: 260 })
+    expect(navigatorGeometry(1200, 260)).toEqual({ minimum: 180, maximum: 880, width: 260 })
     expect(navigatorGeometry(900, 100)).toMatchObject({ width: 180 })
     // A preference wider than the row allows draws at the bound, so dragging never narrows the body past 320px.
-    for (const row of [560, 800, 1200]) expect(row - 16 - navigatorGeometry(row, 10_000).width).toBe(320)
+    for (const row of [560, 800, 1200]) expect(row - navigatorGeometry(row, 10_000).width).toBe(320)
   })
 
   it('floating over the body below a 560px row, leaves 120px of it uncovered', () => {
