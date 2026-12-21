@@ -472,6 +472,77 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       await page.setViewportSize(viewport)
     }
 
+    await page.evaluate(() => {
+      const root = document.documentElement
+      root.dataset.platform = 'win32'
+      root.dataset.windowsTitlebar = ''
+      root.style.setProperty('--dsh-windows-titlebar-height', '40px')
+      root.style.setProperty('--dsh-windows-controls-width', '152px')
+    })
+    await dragSidebar(page, 280)
+    const caption = async (label: string, owner: 'chat' | 'preview', placement: 'inline' | 'below' | 'fullscreen'): Promise<void> => {
+      await expect.poll(() => appFrame(page).getAttribute('data-windows-caption')).toBe(owner)
+      const action = owner === 'chat' ? page.locator('[data-sidebar-right-expand]') : column.locator('[data-sidebar-right-toggle]')
+      await action.waitFor({ state: 'visible' })
+      await expect.poll(() => appFrame(page).evaluate(frame => frame.hasAttribute('data-animating'))).toBe(false)
+      if (owner === 'preview') {
+        await expect.poll(() => action.evaluate(element =>
+          getComputedStyle(element.closest('[data-dockkit-host]')!).transform)).toBe('none')
+      }
+      const geometry = await action.evaluate((element) => {
+        const row = element.closest('header, [data-dockkit-strip]')!
+        const bounds = element.getBoundingClientRect()
+        const frame = element.closest('[data-windows-caption]')!
+        const point = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+        const control = element.closest('[data-dockkit-strip-chrome], [data-conversation-header-corner]')!
+        return {
+          rowTop: row.getBoundingClientRect().top,
+          actionTop: bounds.top,
+          end: window.innerWidth - bounds.right,
+          clickable: point !== null && element.contains(point),
+          drag: getComputedStyle(frame, '::before').getPropertyValue('app-region'),
+          control: getComputedStyle(control).getPropertyValue('app-region'),
+        }
+      })
+      expect(geometry.clickable, label).toBe(true)
+      expect(geometry.control, label).toBe('no-drag')
+      expect(geometry.drag, label).toBe('drag')
+      expect(geometry.rowTop, label).toBe(0)
+      if (placement === 'below') expect(geometry.actionTop, label).toBeGreaterThanOrEqual(40)
+      else {
+        expect(geometry.actionTop, label).toBeLessThan(40)
+        if (placement === 'fullscreen') expect(geometry.end, label).toBeLessThan(40)
+        else expect(geometry.end, label).toBeGreaterThanOrEqual(152)
+      }
+      checkpoints.push(`## Windows: ${label}\n\n${owner} · ${placement} · ${String(Math.round(geometry.end))}px trailing clearance`)
+    }
+    await caption('A closed', 'chat', 'inline')
+    await open()
+    await caption('A split', 'preview', 'below')
+    await column.locator('[data-sidebar-right-mode="fullscreen"]').click()
+    await expect.poll(() => appFrame(page).getAttribute('data-rightbar-fullscreen')).toBe('true')
+    await caption('A expanded split', 'preview', 'inline')
+    await close()
+    await select(seeded, 'DONE')
+    await open()
+    await caption('B Files', 'preview', 'inline')
+    await expect.poll(() => column.locator('[data-dockkit-split-button]').isEnabled()).toBe(true)
+    await page.screenshot({ path: join(SHOT_DIR, `windows-preview-${MODE}-${process.pid}.png`), animations: 'disabled' })
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty('--dsh-windows-controls-width')
+      document.documentElement.dataset.fullscreen = ''
+    })
+    await caption('B Files without system controls', 'preview', 'fullscreen')
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.fullscreen
+      document.documentElement.style.setProperty('--dsh-windows-controls-width', '152px')
+    })
+    await page.setViewportSize({ width: 520, height: 720 })
+    await expect.poll(() => appFrame(page).getAttribute('data-rightbar-fullscreen')).toBe('true')
+    await caption('B narrow preview', 'preview', 'below')
+    await column.locator('[data-sidebar-right-toggle]').click()
+    await panel.locator('[data-dockkit-pane]').first().waitFor({ state: 'hidden' })
+    await caption('B narrow chat', 'chat', 'below')
     await compareOrRefreshGolden(SIDEBAR_EXPECTED, checkpoints.join('\n\n'), MODE)
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])

@@ -24,18 +24,15 @@
   transition: none;
 }
 
-/* The Windows caption row remains outside every conversation and file panel. */
 :global([data-windows-titlebar]) .frame {
   --dsh-windows-content-radius: 16px;
   box-sizing: border-box;
   padding-top: var(--dsh-windows-titlebar-height);
-  background: var(--dsw-specific-sidebar-fill);
+  background: var(--dsw-alias-bg-base);
 }
 
 :global([data-windows-titlebar]) .centerCol {
   background: var(--dsw-alias-bg-base);
-  border-radius: var(--dsh-windows-content-radius) 0 0 0;
-  corner-shape: round;
 }
 
 :global([data-windows-titlebar]) .frame::before {
@@ -49,6 +46,64 @@
 
 :global([data-windows-titlebar]) .sidebarCol {
   border-right: none;
+}
+
+:global(html[data-platform='win32'][data-windows-titlebar]) {
+  --dsh-windows-caption-fill: transparent;
+  --dsh-windows-controls-width: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 144px))));
+  --dsh-windows-caption-height: max(var(--dsh-windows-titlebar-height), env(titlebar-area-height, 0px));
+}
+
+:global(html[data-platform='win32'][data-fullscreen]) {
+  --dsh-windows-controls-width: 0px;
+  --dsh-windows-caption-height: 0px;
+}
+
+:global([data-windows-titlebar]) .frame[data-windows-caption] {
+  padding-top: 0;
+  --dsh-caption-start: 0px;
+  --dsh-caption-end: var(--dsh-windows-controls-width);
+}
+
+.frame[data-windows-caption][data-sidebar-collapsed] {
+  --dsh-caption-start: calc(var(--dsh-windows-menu-start, 84px) + 236px);
+}
+
+:global([data-fullscreen]) .frame[data-windows-caption][data-sidebar-collapsed] {
+  --dsh-caption-start: 84px;
+}
+
+.frame[data-windows-caption]::before {
+  height: var(--dsh-windows-caption-height);
+  background: transparent;
+  pointer-events: none;
+}
+
+.frame[data-windows-caption] .mainPanel[data-global-panel] {
+  padding-top: max(var(--dsh-windows-caption-height), var(--dsh-windows-titlebar-height));
+}
+
+.frame[data-windows-caption] .mainPanel:not([data-global-panel]) {
+  container-type: inline-size;
+  --dsh-chat-caption-start: var(--dsh-caption-start);
+  --dsh-chat-caption-end: 0px;
+  --dsh-chat-caption-top: max(0px, calc((var(--dsh-windows-caption-height) - 30px) / 2));
+}
+
+.frame[data-windows-caption='chat'] .mainPanel:not([data-global-panel]) {
+  --dsh-chat-caption-end: var(--dsh-caption-end);
+}
+
+.frame[data-windows-caption] .rightbarCol {
+  --dsh-preview-caption-start: 0px;
+}
+
+.frame[data-windows-caption][data-rightbar-fullscreen] .rightbarCol {
+  --dsh-preview-caption-start: var(--dsh-caption-start);
+}
+
+.frame[data-windows-caption] .handle {
+  -webkit-app-region: no-drag;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -75,6 +130,10 @@
   padding: var(--dsh-sidebar-top, var(--dsh-workbench-inset)) 0 var(--dsh-workbench-inset) var(--dsh-workbench-inset);
   background: transparent;
   border-right: none;
+}
+
+.frame[data-windows-caption] .sidebarCol {
+  --dsh-sidebar-top: max(var(--dsh-windows-caption-height), var(--dsh-windows-titlebar-height));
 }
 
 .centerCol {
@@ -114,10 +173,9 @@
   --dsh-frame-top-clearance: 48px;
 }
 
-/* In-frame Windows content already clears the caption through .frame padding. */
 :global(html[data-windows-titlebar]) {
-  --dsh-frame-top-clearance: var(--dsh-windows-titlebar-height);
-  --dsh-frame-chrome-top: var(--dsh-windows-titlebar-height);
+  --dsh-frame-top-clearance: var(--dsh-windows-caption-height, var(--dsh-windows-titlebar-height));
+  --dsh-frame-chrome-top: var(--dsh-frame-top-clearance);
 }
 
 /* Portalled overlays share a viewport inset without adding space to entry pages. */

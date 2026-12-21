@@ -48,6 +48,33 @@
   margin-left: auto;
 }
 
+:global([data-windows-caption]) .header {
+  padding-top: var(--dsh-chat-caption-top);
+  padding-left: max(20px, var(--dsh-chat-caption-start));
+  padding-right: calc(28px + var(--dsh-chat-caption-end));
+}
+
+@container (width < 720px) {
+  :global([data-windows-caption][data-sidebar-collapsed]) .header {
+    padding: calc(var(--dsh-windows-titlebar-height) + 5px) 28px 0 20px;
+  }
+}
+
+@container (width < 480px) {
+  :global([data-windows-caption='chat']) .header {
+    padding: calc(var(--dsh-windows-titlebar-height) + 5px) 28px 0 20px;
+  }
+}
+
+:global([data-windows-caption]) .headerLeading,
+:global([data-windows-caption]) .headerActions,
+:global([data-windows-caption]) .headerUtilities,
+:global([data-windows-caption]) .headerCorner,
+:global([data-windows-caption]) .crumbs,
+:global([data-windows-caption]) .tabs {
+  -webkit-app-region: no-drag;
+}
+
 /* macOS hiddenInset titlebar: the header block owns the window drag over its
    own box — title row plus the view tab strip, so the draggable geometry is the
    header's geometry and no frame band has to match its height. The header marks

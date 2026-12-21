@@ -270,6 +270,26 @@ describe('AppFrame', () => {
     }
   })
 
+  it('moves the Windows caption between chat and visible preview, including fullscreen without a track', () => {
+    const root = document.documentElement
+    root.dataset.platform = 'win32'
+    root.dataset.windowsTitlebar = ''
+    try {
+      const { frame, instance } = mountFrame()
+      expect(frame.dataset.windowsCaption).toBe('chat')
+      act(() => { instance.actions.openRightbar(true, false) })
+      expect(frame.dataset.windowsCaption).toBe('preview')
+      act(() => { instance.actions.openRightbar(false, true) })
+      expect(tracks(frame)[1]).toBe(0)
+      expect(frame.dataset.windowsCaption).toBe('preview')
+      act(() => { instance.actions.closeRightbar() })
+      expect(frame.dataset.windowsCaption).toBe('chat')
+    } finally {
+      delete root.dataset.platform
+      delete root.dataset.windowsTitlebar
+    }
+  })
+
   it('keeps the closed sidebar mounted at its 56px rail without a handle', () => {
     const { frame, instance, sidebarOwner, getByTestId, queryByTestId } = mountFrame()
     act(() => { instance.actions.toggleSidebar() })

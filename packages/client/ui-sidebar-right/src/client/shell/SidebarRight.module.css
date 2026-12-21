@@ -107,7 +107,6 @@
    its row back. ui-web excludes controls within that row and body portals;
    this outer panel declares no additional region. */
 
-/* Windows keeps caption controls above fullscreen file and terminal panels. */
 :global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] {
   max-width: calc(100vw - var(--dsh-windows-sidebar-width));
 }
@@ -201,6 +200,52 @@
 
 .panel[data-sidebar-right-panel='push'] :global([data-dockkit-host='dock'][data-dockkit-column='0'] > [data-dockkit-pane]) {
   border-left: none;
+}
+
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] .panelBody {
+  margin: 0 0 var(--dsh-workbench-inset);
+  border-top-right-radius: 0;
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-host='dock']),
+:global([data-windows-caption]) .panel :global([data-dockkit-empty]) {
+  container-type: inline-size;
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-strip]) {
+  padding-block: max(0px, calc((var(--dsh-windows-caption-height) - 28px) / 2));
+  padding-left: max(10px, var(--dsh-preview-caption-start));
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-column='1'] [data-dockkit-strip]) {
+  padding-left: 10px;
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-strip]:has(> [data-dockkit-strip-chrome])) {
+  --dsh-dockkit-strip-reflow-width: calc(max(0px, var(--dsh-preview-caption-start) - 10px) + var(--dsh-caption-end) + 6px);
+  padding-right: calc(12px + var(--dsh-caption-end));
+}
+
+@container (width < 416px) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-strip]:has(> [data-dockkit-strip-chrome])) {
+    --dsh-dockkit-strip-reflow-width: 0px;
+    padding: var(--dsh-windows-caption-height) 6px 0 10px;
+  }
+}
+
+@container (width < 720px) {
+  :global([data-windows-caption][data-sidebar-collapsed]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-strip]) {
+    --dsh-dockkit-strip-reflow-width: 0px;
+    padding: var(--dsh-windows-titlebar-height) 6px 0 10px;
+  }
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-tabs]),
+:global([data-windows-caption]) .panel :global([data-dockkit-add-tab]),
+:global([data-windows-caption]) .panel :global([data-dockkit-split-control]),
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-chrome]),
+:global([data-windows-caption]) .panel :global([data-dockkit-divider]) {
+  -webkit-app-region: no-drag;
 }
 
 @media (pointer: coarse) {

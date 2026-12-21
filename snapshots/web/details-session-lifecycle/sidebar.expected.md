@@ -505,3 +505,31 @@
   ]
 }
 ```
+
+## Windows: A closed
+
+chat · inline · 164px trailing clearance
+
+## Windows: A split
+
+preview · below · 6px trailing clearance
+
+## Windows: A expanded split
+
+preview · inline · 164px trailing clearance
+
+## Windows: B Files
+
+preview · inline · 164px trailing clearance
+
+## Windows: B Files without system controls
+
+preview · fullscreen · 12px trailing clearance
+
+## Windows: B narrow preview
+
+preview · below · 6px trailing clearance
+
+## Windows: B narrow chat
+
+chat · below · 12px trailing clearance
