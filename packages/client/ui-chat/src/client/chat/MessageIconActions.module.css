@@ -40,12 +40,15 @@
    actions row on hover or focus-within. Opacity keeps layout stable, and
    devices without hover keep every row visible. */
 @media (hover: hover) {
+  .actions {
+    transition: opacity var(--dsh-duration-press, 120ms) ease;
+  }
+
   [data-actions-reveal='hover'] .actions,
   :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has(
     ~ :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering'])
   ) .actions {
     opacity: 0;
-    transition: opacity 80ms ease;
   }
 
   [data-actions-reveal='hover']:hover .actions,
@@ -79,6 +82,14 @@
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
+  transition:
+    background-color var(--dsh-duration-press, 120ms) ease,
+    color var(--dsh-duration-press, 120ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.action:active:not([data-unavailable]) {
+  transform: scale(0.92);
 }
 
 /* Action glyphs follow the content font-size delta. */
@@ -120,4 +131,15 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action,
+  .actions {
+    transition: none;
+  }
+
+  .action:active:not([data-unavailable]) {
+    transform: none;
+  }
 }

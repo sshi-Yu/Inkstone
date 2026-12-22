@@ -33,6 +33,18 @@
   letter-spacing: -0.02em;
   font-weight: 500;
   color: var(--dsw-alias-label-primary);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 260ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform 300ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+@starting-style {
+  .headline {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* Title text + badge as one wrap unit so the title never breaks mid-text with
@@ -125,6 +137,18 @@
   gap: 12px;
   min-width: 0;
   overflow: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 260ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) 40ms,
+    transform 300ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)) 40ms;
+}
+
+@starting-style {
+  .body {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 .body > * {
@@ -162,6 +186,14 @@
   line-height: 20px;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color var(--dsh-duration-fast, 140ms) ease,
+    color var(--dsh-duration-fast, 140ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.workspace:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .workspace[aria-expanded='true'] {
@@ -230,6 +262,7 @@
   font-weight: 400;
   line-height: 22px;
   color: var(--dsw-alias-label-primary);
+  transition: border-color var(--dsh-duration-fast, 140ms) ease;
 }
 
 .modalInput::placeholder {
@@ -249,4 +282,28 @@
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-state-error-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headline,
+  .body {
+    transition: opacity 160ms ease;
+    transform: none;
+  }
+
+  @starting-style {
+    .headline,
+    .body {
+      transform: none;
+    }
+  }
+
+  .workspace,
+  .modalInput {
+    transition: none;
+  }
+
+  .workspace:active:not(:disabled) {
+    transform: none;
+  }
 }

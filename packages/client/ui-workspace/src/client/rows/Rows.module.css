@@ -13,6 +13,7 @@
   -webkit-user-select: none;
   user-select: none;
   color: var(--dsw-alias-label-primary);
+  transition: background-color var(--dsh-duration-press, 120ms) ease, color var(--dsh-duration-press, 120ms) ease;
 }
 
 @media (hover: hover) {
@@ -47,6 +48,7 @@
   cursor: pointer;
   text-align: left;
   color: var(--dsw-alias-label-primary);
+  transition: background-color var(--dsh-duration-press, 120ms) ease, color var(--dsh-duration-press, 120ms) ease;
 }
 
 @media (hover: hover) {
@@ -166,7 +168,7 @@
 
 /* Expand arrow (filled triangle): points right closed, rotates to point down open. */
 .arrow {
-  transition: transform 150ms var(--ds-ease-in-out);
+  transition: transform 160ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .arrowOpen {
@@ -460,6 +462,14 @@
   background: transparent;
   cursor: pointer;
   color: var(--dsw-alias-label-tertiary);
+  transition:
+    color var(--dsh-duration-press, 120ms) ease,
+    background-color var(--dsh-duration-press, 120ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.iconButton:active {
+  transform: scale(0.92);
 }
 
 .iconButton > svg {
@@ -485,8 +495,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .projectRow,
+  .sessionRow,
+  .searchResultRow,
+  .iconButton,
   .arrow {
     animation: none;
     transition: none;
+  }
+
+  .iconButton:active {
+    transform: none;
   }
 }

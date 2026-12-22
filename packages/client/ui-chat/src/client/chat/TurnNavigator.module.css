@@ -115,7 +115,9 @@
   content: '';
   transform: translateY(-50%) scaleX(0.6);
   transform-origin: left center;
-  transition: transform 140ms ease, background-color 140ms ease;
+  transition:
+    transform var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color var(--dsh-duration-fast, 140ms) ease;
 }
 
 /* Ordered before hover/active so those states keep their stronger tick. */
@@ -180,8 +182,8 @@
   background: var(--dsw-alias-bg-layer-1);
   box-shadow: var(--dsw-elevation-panel);
   pointer-events: none;
-  animation: dsh-turn-preview-enter 120ms ease-out;
-  transition: top 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: dsh-turn-preview-enter var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: top var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .previewPrompt,

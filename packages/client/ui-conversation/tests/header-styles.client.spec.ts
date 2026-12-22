@@ -34,6 +34,6 @@ describe('conversation header geometry', () => {
 
   it('uses 32px between view labels without changing the action gap', () => {
     expect(css.match(/\.viewTabs\s*\{([^}]*)\}/)?.[1]).toContain('gap: 32px')
-    expect(css.match(/\.tabs\s*\{([^}]*)\}/)?.[1]).toContain('gap: 16px 20px')
+    expect(css.match(/^\.tabs\s*\{([^}]*)\}/m)?.[1]).toContain('gap: 16px 20px')
   })
 })
