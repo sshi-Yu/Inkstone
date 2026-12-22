@@ -1,11 +1,3 @@
-/* Assistant flow body: full-width narration (figma 16/28 scaled 0.875 → 14/24
-   with the markdown token ladder), block gap 16. The Settings font-size
-   preference rides the body-published axis: size follows
-   --dsh-content-font-size and the line height keeps the 10px leading via the
-   shared px delta. IconActions sit below the body with an explicit 16px top
-   margin (figma 43:32997) — separate from the body's internal gap so the
-   footer spacing stays fixed when the body is a single block. */
-
 .root {
   display: flex;
   flex-direction: column;
@@ -26,6 +18,22 @@
    rows of different steps. */
 :global([data-chat-group-part="reasoning"]) .body {
   --dsh-assistant-block-gap: 4px;
+}
+
+:global([data-conversation-variant='main']) .body > :where(:not(.reasoning)) > p {
+  line-height: max(1.65em, calc(26px + var(--dsh-content-font-delta, 0px)));
+}
+
+:global([data-conversation-variant='main']) .body > :where(:not(.reasoning)) > h1:not(:last-child),
+:global([data-conversation-variant='main']) .body > :where(:not(.reasoning)) > h2:not(:last-child),
+:global([data-conversation-variant='main']) .body > :where(:not(.reasoning)) > h3:not(:last-child) {
+  margin-bottom: 10px;
+  text-wrap: balance;
+}
+
+:global([data-conversation-variant='main']) .body > :where(:not(.reasoning)) :global(.md-table-wide) > table thead {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-markdown-code-block-banner);
 }
 
 /* Replies override MarkdownText's hover reveal and its resting padding so

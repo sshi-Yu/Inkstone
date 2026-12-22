@@ -9,7 +9,25 @@
   height: calc(28px + var(--dsh-content-font-delta, 0px));
 }
 
-/* The user clock keeps the secondary tier. */
+:global([data-conversation-variant='main']) .actions {
+  gap: 4px;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: calc(28px + var(--dsh-content-font-delta, 0px));
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+:global([data-conversation-variant='main']) .timeStart {
+  padding-right: 4px;
+}
+
+:global([data-conversation-variant='main']) .endInfo:not(:empty) {
+  border-inline-start: 1px solid var(--dsw-alias-border-l3);
+  padding-inline-start: 10px;
+  margin-left: 4px;
+}
+
 .timeStart {
   padding-right: 12px;
   font-size: var(--dsh-content-font-size-secondary, 13px);
@@ -51,6 +69,7 @@
     opacity: 0;
   }
 
+  :global([data-conversation-variant='main']) .actions:has(.action[data-copied]),
   [data-actions-reveal='hover']:hover .actions,
   [data-actions-reveal='hover']:focus-within .actions,
   :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has(
@@ -87,6 +106,16 @@
 
 .action:active:not([data-unavailable]) {
   transform: var(--dsh-press-icon, none);
+}
+
+:global([data-conversation-variant='main']) .action:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+:global([data-conversation-variant='main']) .action[data-copied] {
+  color: var(--dsw-alias-state-success-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 /* Action glyphs follow the content font-size delta. */

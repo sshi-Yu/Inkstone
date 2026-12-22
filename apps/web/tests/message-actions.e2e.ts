@@ -266,6 +266,25 @@ describe('web e2e: message IconActions and clocks on settled history', () => {
     await expect.poll(() => page.getByRole('button', { name: 'Edit' }).count(), { timeout: 5_000 }).toBe(0)
   }, 60_000)
 
+  it.skipIf(MODE === 'record')('keeps copy feedback visible after leaving a historical message', async () => {
+    const row = page.locator('[data-chat-flow-kind="user"] [data-clock="start"]').first()
+    const copy = row.getByRole('button', { name: 'Copy', exact: true })
+    const opacity = () => row.evaluate(element => getComputedStyle(element).opacity)
+    await page.context().grantPermissions(['clipboard-write'], { origin: new URL(page.url()).origin })
+    await copy.hover()
+    await expect.poll(opacity).toBe('1')
+    await copy.click()
+    const copied = row.getByRole('button', { name: 'Copied', exact: true })
+    await copied.waitFor()
+    await page.mouse.move(0, 0)
+    await copied.blur()
+    expect(await row.evaluate(element => element.matches(':hover, :focus-within'))).toBe(false)
+    await row.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)).then(() => undefined))
+    expect(await opacity()).toBe('1')
+    await copy.waitFor()
+    await expect.poll(opacity).toBe('0')
+  })
+
   it.skipIf(MODE === 'record')('keeps an action tooltip above the sticky composer', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-message-action-tooltip-layer'))
     await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur() })
