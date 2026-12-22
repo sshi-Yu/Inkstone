@@ -24,7 +24,9 @@
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 16px) scale(0.98);
-  transition: opacity 160ms ease-in, transform 160ms cubic-bezier(0.4, 0, 1, 1);
+  transition:
+    opacity var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   will-change: opacity, transform;
 }
 
@@ -32,7 +34,9 @@
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0) scale(1);
-  transition: opacity 140ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .controlAnchor { display: flex; }

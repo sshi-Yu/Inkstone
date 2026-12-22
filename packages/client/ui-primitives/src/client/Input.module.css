@@ -7,6 +7,7 @@
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
+  transition: border-color var(--dsh-duration-fast, 140ms) ease;
 }
 
 .wrap:focus-within {
@@ -40,5 +41,11 @@
 @media (pointer: coarse) {
   .input {
     font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap {
+    transition: none;
   }
 }

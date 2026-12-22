@@ -221,6 +221,7 @@
   line-height: 20px;
   color: var(--dsw-alias-label-primary);
   text-align: left;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 @media (hover: hover) {
@@ -492,4 +493,10 @@
 .list[data-context-menu].scrollable {
   max-height: calc(100vh - 24px);
   max-height: calc(100dvh - 24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
 }
