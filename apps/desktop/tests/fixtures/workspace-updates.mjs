@@ -210,30 +210,41 @@ async function qualify() {
     mainWindow = await windowAt('dsh-app://app/')
     await waitFor(() => mainWindow.isVisible() && welcome.isDestroyed(), 'workspace activation')
     await documentReady(mainWindow, `document.querySelector('[data-composer-card]') && window.dshDesktop?.updates`)
-    await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
-      const composer = document.querySelector('[data-composer-card]')
-      if (!composer) return false
-      const rect = composer.getBoundingClientRect()
-      return composer.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
-    })()`), 'unobstructed workspace composer', 45_000)
-    if (trayOnly) {
-      await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
-        const images = Array.from(document.images).filter(image => image.src.includes('/dsh-client-ui-brand-inkstone/assets/'))
-        return images.some(image => image.hasAttribute('data-inkstone-welcome'))
-          && images.some(image => !image.hasAttribute('data-inkstone-welcome')) && images.every(image => image.naturalWidth > 0)
-      })()`), 'Inkstone sidebar and home artwork')
-    }
-    if (process.platform === 'win32' && !mainWindow.isVisible()) trayMenu.items[0].click()
-    assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     console.log('workspace qualification: workspace document ready')
     const messages = resolveDesktopLocale(app.getLocale()).messages
     if (process.platform === 'win32') {
       assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-caption]')"), true)
       await waitFor(() => trayMenu?.getMenuItemById('dsh-settings-open')?.enabled, 'workspace tray shortcuts')
     }
+    if (process.platform === 'win32' && !mainWindow.isVisible()) trayMenu.items[0].click()
+    const composerReady = () => mainWindow.webContents.executeJavaScript(`(() => {
+      const composer = document.querySelector('[data-composer-card]')
+      if (!composer || composer.closest('[inert]')) return false
+      const rect = composer.getBoundingClientRect()
+      return composer.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    })()`)
+    await waitFor(composerReady, 'unobstructed workspace composer', 45_000)
+    if (trayOnly) {
+      await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
+        const images = Array.from(document.images).filter(image => image.src.includes('/dsh-client-ui-brand-inkstone/assets/'))
+        return images.some(image => image.hasAttribute('data-inkstone-welcome'))
+          && images.some(image => !image.hasAttribute('data-inkstone-welcome')) && images.every(image => image.naturalWidth > 0)
+      })()`), 'Inkstone sidebar and home artwork')
+      const motion = await mainWindow.webContents.executeJavaScript(`(() => {
+        const style = getComputedStyle(document.body)
+        const press = style.getPropertyValue('--dsh-duration-press').trim()
+        const transition = style.getPropertyValue('--dsh-icon-transition').trim()
+        return CSS.supports('transition-duration', press) && CSS.supports('transition', transition)
+          && transition.includes('transform ' + press) && !transition.includes('var(')
+      })()`)
+      assert.equal(motion, true, 'Inkstone icon transitions resolve from the active theme')
+    }
     await waitFor(async () => !await fixture.host.updateTasks('inspect'), 'workspace startup API requests to settle')
     console.log('workspace qualification: startup API requests settled')
+    await waitFor(composerReady, 'interactive workspace after startup')
+    assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     await screenshot(mainWindow, 'workspace.png')
+    assert.equal(await composerReady(), true, 'Workspace must remain interactive during capture')
     const menu = process.platform === 'win32' ? trayMenu.items : Menu.getApplicationMenu().items[0].submenu.items
     if (process.platform === 'win32') {
       assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-menu]')"), false)
@@ -243,13 +254,14 @@ async function qualify() {
       mainWindow.hide()
       menu[0].click()
       assert.equal(mainWindow.isVisible(), true)
+      assert.equal(await composerReady(), true, 'Open must restore the active workspace')
       if (trayOnly) {
         mainWindow.hide()
         menu.find(item => item.label === messages.aboutMenu).click()
         const about = await dialogWith(messages.aboutProduct)
         assert.equal(mainWindow.isVisible(), true)
         await clickText(about, messages.updateAcknowledge)
-        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['artwork', 'tray-open', 'tray-about'] }, null, 2) + '\n')
+        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['artwork', 'theme-motion', 'tray-open', 'tray-about'] }, null, 2) + '\n')
         return
       }
     }
