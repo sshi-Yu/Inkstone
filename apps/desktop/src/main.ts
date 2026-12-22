@@ -6,7 +6,7 @@ import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-
 import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update-settings.ts'
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
-import { WINDOWS_DEV_ICON } from './windows-layout.ts'
+import { bindWindowsCaption, installWindowsIdentity, windowsTrayCommands } from './inkstone/windows-shell.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
@@ -105,13 +105,7 @@ const rendererConsole = new RendererConsoleTail()
 // set before ready so the first fatal report already resolves under it.
 app.setAppLogsPath()
 
-if (process.platform === 'win32' && !app.isPackaged) {
-  app.setAppUserModelId('Inkstone.Development')
-  const icon = join(app.getAppPath(), WINDOWS_DEV_ICON)
-  app.on('browser-window-created', (_event, window) => {
-    window.setIcon(icon)
-  })
-}
+const windowsIcon = process.platform === 'win32' ? installWindowsIdentity() : undefined
 
 if (process.platform === 'linux' && app.isPackaged) {
   app.on('browser-window-created', (_event, window) => {
@@ -345,29 +339,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     window.on('unmaximize', sendMaximized)
     window.webContents.on('did-finish-load', sendMaximized)
   }
-  if (process.platform === 'win32' && primary) {
-    const updateBackground = (): void => {
-      if (!window.isDestroyed()) window.setBackgroundColor(chromeFallbackFill())
-    }
-    nativeTheme.on('updated', updateBackground)
-    const onCaption = (event: Electron.IpcMainEvent, action: unknown): void => {
-      if (window.isDestroyed() || event.sender !== window.webContents
-        || event.senderFrame !== window.webContents.mainFrame
-        || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
-      if (action === 'minimize') { window.minimize(); return }
-      if (action === 'maximize') {
-        if (window.isMaximized()) window.unmaximize()
-        else window.maximize()
-        return
-      }
-      if (action === 'close') window.close()
-    }
-    ipcMain.on(DESKTOP_IPC.windowsCaption, onCaption)
-    window.once('closed', () => {
-      nativeTheme.removeListener('updated', updateBackground)
-      ipcMain.removeListener(DESKTOP_IPC.windowsCaption, onCaption)
-    })
-  }
+  if (process.platform === 'win32' && primary) bindWindowsCaption(window, chromeFallbackFill)
   if (process.platform === 'darwin') {
     // Deminiaturize reattaches the NSVisualEffectView material late
     // (electron/electron#25368), so a transparent window shows the desktop
@@ -1342,52 +1314,36 @@ async function main(): Promise<void> {
     switch (process.platform) {
       case 'linux': return { role: 'quit', label: messages.quitApplication, accelerator: 'Ctrl+Q' }
       case 'darwin': return { role: 'quit', label: messages.quitApplication }
-      case 'win32': return { role: 'quit', label: messages.exitApplication }
       default: return { role: 'quit' }
     }
   }
-  const windowsTray = process.platform === 'win32'
-  const showMenuWindow = (): void => {
-    if (windowsTray) focusPrimaryWindow()
-  }
-  const windowsPageCommand = (action: 'reload' | 'toggleDevTools'): MenuItemConstructorOptions => {
-    const { messages } = currentDesktopLocale()
-    return {
-      label: action === 'reload' ? messages.reloadPageMenu : messages.toggleDevToolsMenu,
-      enabled: enteredWorkspace && !isMandatory(),
-      click: () => {
-        if (quitting || !enteredWorkspace || isMandatory()) return
-        focusPrimaryWindow()
-        const window = mainWindow
-        if (!window || window.isDestroyed() || !window.isEnabled() || updateOverlays.input(window).blocked) return
-        if (action === 'reload') window.webContents.reload()
-        else window.webContents.toggleDevTools()
-      },
-    }
-  }
-  const applicationCommands = (): MenuItemConstructorOptions[] => [
+  const windowsTray = process.platform === 'win32' ? windowsTrayCommands({
+    focus: () => { focusPrimaryWindow() }, workspace: () => enteredWorkspace ? mainWindow : undefined,
+    blocked: window => updateOverlays.input(window).blocked, mandatory: isMandatory, quitting: isQuitting,
+  }) : undefined
+  const menuDialog = windowsTray?.dialog ?? ((label: string, click: () => void) => ({ label, click }))
+  const menuPage = windowsTray?.page ?? ((label: string, role: 'reload' | 'toggleDevTools') => ({ role, label }))
+  const applicationCommands = ({ messages } = currentDesktopLocale()): MenuItemConstructorOptions[] => [
     process.platform === 'win32' || process.platform === 'linux'
-      ? { label: currentDesktopLocale().messages.aboutMenu,
-        click: () => { showMenuWindow(); void showAbout().catch((error: unknown) => { console.error(error) }) } }
-      : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
+      ? menuDialog(messages.aboutMenu, () => { void showAbout().catch((error: unknown) => { console.error(error) }) })
+      : { label: messages.aboutMenu, role: 'about' },
     { type: 'separator' },
-    shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
-      enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
+    shortcuts.settingsMenuItem(messages.settingsMenu, enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
-    { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { showMenuWindow(); void openUpdatePrompt(true) } },
-    ...process.platform === 'darwin' || process.platform === 'win32'
+    menuDialog(messages.checkUpdatesMenu, () => { void openUpdatePrompt(true) }, true),
+    ...darwin || process.platform === 'win32'
       || (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE && process.getuid?.() !== 0)
-      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { showMenuWindow(); void commandManager.show() } }] : [],
+      ? [menuDialog(messages.cliCommandMenu, () => { void commandManager.show() })] : [],
     { type: 'separator' },
     ...development ? [
-      windowsTray ? windowsPageCommand('reload') : { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
-      { label: currentDesktopLocale().messages.restartAppHostMenu, click: () => {
+      menuPage(messages.reloadPageMenu, 'reload'),
+      { label: messages.restartAppHostMenu, click: () => {
         if (quitting) return
         app.relaunch()
         quitWithoutConfirmation()
       } },
     ] : [],
-    windowsTray ? windowsPageCommand('toggleDevTools') : { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
+    menuPage(messages.toggleDevToolsMenu, 'toggleDevTools'),
   ]
   const applicationItems = (): MenuItemConstructorOptions[] => [
     ...applicationCommands(),
@@ -1403,7 +1359,7 @@ async function main(): Promise<void> {
   const refreshApplicationMenu = (): void => {
     const items = (): MenuItemConstructorOptions[] => {
       if (windowsTray && development) return [...windowsDevToolsShortcuts,
-        { ...windowsPageCommand('reload'), accelerator: 'Ctrl+R', visible: false }]
+        { ...menuPage(currentDesktopLocale().messages.reloadPageMenu, 'reload'), accelerator: 'Ctrl+R', visible: false }]
       if (windowsTray) return windowsDevToolsShortcuts
       // The hidden Quit menu item registers Ctrl+Q for the custom Linux caption.
       if (process.platform === 'linux') return [...windowsDevToolsShortcuts, { ...quitMenuItem(), visible: false }]
@@ -1416,11 +1372,10 @@ async function main(): Promise<void> {
     tray?.relabel()
   }
   refreshApplicationMenu()
-  const trayIconPath = development ? join(app.getAppPath(), WINDOWS_DEV_ICON) : join(process.resourcesPath, 'tray.ico')
   const createDesktopTray = (): void => {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
-      tray = new DesktopTray({ iconPath: process.platform === 'linux' ? applicationIconPath : trayIconPath, locale: currentDesktopLocale,
+      tray = new DesktopTray({ iconPath: windowsIcon ?? applicationIconPath, locale: currentDesktopLocale,
         commands: windowsTray ? applicationCommands : () => [],
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
@@ -1445,7 +1400,7 @@ async function main(): Promise<void> {
     focus: () => { if (process.platform === 'darwin') app.focus({ steal: true }) },
     // The task dialog draws its main icon at the system icon size; the multi-size ICO yields that
     // size directly, where the 1024 px PNG would be scaled down by GDI.
-    ...(process.platform === 'win32' ? { icon: nativeImage.createFromPath(trayIconPath) } : {}),
+    ...(windowsIcon !== undefined ? { icon: nativeImage.createFromPath(windowsIcon) } : {}),
     // Resize before GTK draws its 48 px message icon to avoid bilinear scaling from the full PNG.
     ...(process.platform === 'linux' ? { icon: nativeImage.createFromPath(applicationIconPath).resize({ width: 48, height: 48 }) } : {}),
   })

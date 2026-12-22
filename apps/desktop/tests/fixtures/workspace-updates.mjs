@@ -222,8 +222,8 @@ async function qualify() {
         return images.some(image => image.hasAttribute('data-inkstone-welcome'))
           && images.some(image => !image.hasAttribute('data-inkstone-welcome')) && images.every(image => image.naturalWidth > 0)
       })()`), 'Inkstone sidebar and home artwork')
-      if (!mainWindow.isVisible()) trayMenu.items[0].click()
     }
+    if (process.platform === 'win32' && !mainWindow.isVisible()) trayMenu.items[0].click()
     assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     console.log('workspace qualification: workspace document ready')
     const messages = resolveDesktopLocale(app.getLocale()).messages

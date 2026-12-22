@@ -1711,7 +1711,13 @@ describe('desktop main startup', () => {
     await invoke(DESKTOP_IPC.updatesOpen, 'app')
     await harness.policyBlocked.promise
     expect(settingsItem().enabled).toBe(false)
-    if (platform === 'win32') expect(trayMenuItems().find(item => item.label === en.toggleDevToolsMenu)?.enabled).toBe(false)
+    if (platform === 'win32') {
+      const menu = trayMenuItems()
+      for (const label of [en.toggleDevToolsMenu, en.aboutMenu, en.cliCommandMenu]) {
+        expect(menu.find(item => item.label === label)?.enabled).toBe(false)
+      }
+      expect(menu.find(item => item.label === en.checkUpdatesMenu)?.enabled).toBe(true)
+    }
   })
 
   it.each(['http:', 'https:'] as const)('passes the %s Host cookie explicitly and attaches socket credentials only to the owned application origin and window', async (protocol) => {
