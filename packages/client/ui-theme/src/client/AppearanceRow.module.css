@@ -1,60 +1,103 @@
-/* Appearance cards share one row or stack together, based on row width. */
+/* Compact inline appearance selector aligned on the shared settings row axis. */
 
 .group {
   container: appearance / inline-size;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .title {
-  font-size: 14px;
+  flex: none;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 22px;
+  line-height: 20px;
   color: var(--dsw-alias-label-primary);
 }
 
 .cubeRow {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform);
 }
 
-@container appearance (max-width: 359px) {
+@container appearance (max-width: 399px) {
   .cubeRow {
-    grid-template-columns: minmax(0, 1fr);
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 .themeCube {
   box-sizing: border-box;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+  min-width: max-content;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 20px 12px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
   border: 0.5px solid transparent;
-  border-radius: var(--dsw-radius-xl);
-  background: var(--dsw-alias-bg-module-platform);
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
   font: inherit;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
   cursor: pointer;
+  transition: var(--dsh-icon-transition, none);
+}
+
+@container appearance (max-width: 399px) {
+  .themeCube {
+    padding-inline: 4px;
+  }
+}
+
+@container appearance (max-width: 299px) {
+  .cubeRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.themeCube:active {
+  transform: var(--dsh-press-row, none);
 }
 
 @media (hover: hover) {
   .themeCube:hover:not(.selected) {
+    color: var(--dsw-alias-label-primary);
     background: var(--dsw-alias-interactive-bg-hover);
   }
 }
 
 .selected {
-  background: var(--dsw-alias-appearance-selected-fill);
-  border-color: var(--dsw-alias-appearance-selected-border);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  background: light-dark(var(--dsw-alias-bg-layer-2), var(--dsw-alias-appearance-selected-fill));
+  border-color: light-dark(var(--dsw-alias-border-l2), var(--dsw-alias-appearance-selected-border));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .themeCube {
+    transition: none;
+  }
+
+  .themeCube:active {
+    transform: none;
+  }
 }

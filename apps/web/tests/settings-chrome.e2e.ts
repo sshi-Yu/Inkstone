@@ -82,11 +82,12 @@ describe('web e2e: settings modal and General preferences', () => {
     const dialog = page.getByRole('dialog', { name: '设置' })
     await dialog.waitFor({ timeout: 10_000 })
     expect(await trigger.getAttribute('aria-expanded')).toBe('false')
+    await expect.poll(() => dialog.evaluate(panel => getComputedStyle(panel).transform)).toBe('none')
     const panelBox = await dialog.boundingBox()
     const optionsBox = await dialog.locator('[class*="_options"]').boundingBox()
     const firstSectionBox = await dialog.getByRole('navigation').getByRole('button').first().boundingBox()
-    expect(optionsBox!.y - panelBox!.y).toBe(54)
-    expect(firstSectionBox!.y - panelBox!.y).toBe(64)
+    expect(optionsBox!.y - panelBox!.y).toBe(48)
+    expect(firstSectionBox!.y - panelBox!.y).toBe(56)
     const lastSection = dialog.getByRole('navigation').getByRole('button').last()
     await lastSection.focus()
     await page.keyboard.press('Tab')
@@ -145,6 +146,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(page, 'zh')
     await page.getByRole('dialog', { name: '设置' }).getByRole('button', { name: '关闭' }).click()
     await expect.poll(() => page.getByRole('dialog', { name: '设置' }).count(), { timeout: 5_000 }).toBe(0)
+    await page.locator('[data-closing][inert]').waitFor({ state: 'detached' })
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 
@@ -189,7 +191,9 @@ describe('web e2e: settings modal and General preferences', () => {
 
     // A short viewport overflows the shipped sections without synthetic registrations.
     await overflowPage.setViewportSize({ width: 1280, height: 240 })
+    await expect.poll(() => dialog.evaluate(panel => getComputedStyle(panel).transform)).toBe('none')
     expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    expect(await last.evaluate(button => button.getBoundingClientRect().height)).toBe(32)
     const titleBefore = await title.boundingBox()
     const contentBefore = await options.innerText()
     await navigation.getByRole('button').first().hover()
@@ -267,10 +271,14 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(permissionBox).not.toBeNull()
     expect(controlBox!.y).toBeLessThan(permissionBox!.y + permissionBox!.height)
 
-    // Below the 360px container width the three Appearance cubes stack.
     const cubes = dialog.getByRole('button', { name: /浅色|深色|跟随系统/ })
-    const cubeBoxes = await cubes.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
-    expect(new Set(cubeBoxes.map(top => Math.round(top))).size).toBe(3)
+    const choices = await cubes.evaluateAll(nodes => nodes.map(node => ({
+      top: node.getBoundingClientRect().top, fits: node.scrollWidth <= node.clientWidth,
+    })))
+    expect(choices).toHaveLength(3)
+    expect(choices.every(choice => choice.fits && choice.top === choices[0]!.top)).toBe(true)
+    const title = await dialog.getByText('外观', { exact: true }).boundingBox()
+    expect(choices[0]!.top).toBeGreaterThanOrEqual(title!.y + title!.height)
 
     await cells.first().focus()
     for (let index = 1; index < await cells.count(); index += 1) {
@@ -292,6 +300,7 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(await active.evaluate(el => el === document.activeElement)).toBe(true)
 
     const close = dialog.getByRole('button', { name: '关闭', exact: true })
+    await expect.poll(() => dialog.evaluate(panel => getComputedStyle(panel).transform)).toBe('none')
     const closeBox = await close.boundingBox()
     expect(closeBox!.width).toBe(28)
     expect(closeBox!.x).toBeGreaterThanOrEqual(0)

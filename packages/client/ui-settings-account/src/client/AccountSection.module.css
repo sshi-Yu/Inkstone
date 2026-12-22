@@ -1,10 +1,10 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 8px 0;
+  gap: 12px;
+  padding: 16px 0 20px;
   font-size: 13px;
-  line-height: 22px;
+  line-height: 20px;
   color: var(--dsw-alias-label-primary);
 }
 
@@ -12,7 +12,7 @@
 .balanceCard {
   padding: 12px 16px;
   border: 0.5px solid var(--dsw-alias-settings-card-stroke);
-  border-radius: var(--dsw-radius-xl);
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-settings-card-fill);
 }
 
@@ -69,8 +69,8 @@
 }
 
 .row {
-  min-height: 40px;
-  padding: 6px 0;
+  min-height: 36px;
+  padding: 4px 0;
   box-sizing: border-box;
 }
 
@@ -93,20 +93,32 @@
   justify-content: center;
   align-items: center;
   box-sizing: border-box;
-  height: 36px;
-  min-width: 58px;
-  padding: 0 14px;
+  height: 30px;
+  min-width: 56px;
+  padding: 0 12px;
   border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-md);
-  font-size: 14px;
-  line-height: 22px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 13px;
+  line-height: 20px;
   text-decoration: none;
   white-space: nowrap;
-}
-
-.linkButton {
   color: var(--dsw-alias-label-primary);
   background: transparent;
+  transition: var(--dsh-icon-transition, none);
+}
+
+.linkButton:active {
+  transform: var(--dsh-press-button, none);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linkButton {
+    transition: none;
+  }
+
+  .linkButton:active {
+    transform: none;
+  }
 }
 
 @media (hover: hover) {
@@ -205,8 +217,9 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   font-size: 18px;
-  line-height: 28px;
-  font-weight: 510;
+  line-height: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .amount > span + span::before {

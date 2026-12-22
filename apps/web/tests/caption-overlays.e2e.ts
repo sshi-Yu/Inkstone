@@ -28,10 +28,15 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       const settingsMask = settings.locator('..').locator(':scope > [aria-hidden="true"]')
       const permissionText = settings.getByText('会话默认权限', { exact: true }).locator('..')
-      expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe('48px')
+      expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe('32px')
       const cubes = settings.getByRole('button', { name: /浅色|深色|跟随系统/ })
+      await expect.poll(() => settings.evaluate(panel => getComputedStyle(panel).transform)).toBe('none')
       const cubeBoxes = await cubes.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()))
+      expect(cubeBoxes).toHaveLength(3)
       expect(cubeBoxes.every(box => box.width > 0 && box.height > 0)).toBe(true)
+      expect(cubeBoxes[1]!.top).toBeGreaterThanOrEqual(cubeBoxes[0]!.bottom)
+      expect(cubeBoxes[2]!.top).toBeGreaterThanOrEqual(cubeBoxes[1]!.bottom)
+      expect(await cubes.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true)
       expect(Math.round(cubeBoxes[0]!.width)).toBe(Math.round(cubeBoxes[2]!.width))
       for (const fullscreen of [false, true, false]) {
         await page.evaluate(value => document.documentElement.toggleAttribute('data-fullscreen', value), fullscreen)
@@ -97,9 +102,16 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
         await openSettings(page, 'zh')
         await expect.poll(async () => (await settings.boundingBox())?.y).toBe(platform === 'darwin' ? 68 : 0)
         expect((await settingsMask.boundingBox())?.y).toBe(0)
-        expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe(platform === 'darwin' ? '48px' : '16px')
-        const cubeWidths = await cubes.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().width)))
-        expect(new Set(cubeWidths).size).toBe(1)
+        expect(await permissionText.evaluate(el => getComputedStyle(el).paddingRight)).toBe(platform === 'darwin' ? '32px' : '16px')
+        const choices = await cubes.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()))
+        expect(choices).toHaveLength(3)
+        if (platform === 'darwin') {
+          expect(new Set(choices.map(box => box.width)).size).toBe(1)
+          expect(choices[2]!.top).toBeGreaterThanOrEqual(choices[1]!.bottom)
+        } else {
+          expect(new Set(choices.map(box => box.top)).size).toBe(1)
+          expect(choices[2]!.left).toBeGreaterThanOrEqual(choices[1]!.right)
+        }
         await page.keyboard.press('Escape')
         await settings.waitFor({ state: 'hidden' })
       }

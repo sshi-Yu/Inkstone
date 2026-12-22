@@ -1,50 +1,57 @@
 {
   "card": {
-    "radius": "20px",
+    "radius": "12px",
     "border": "1px",
-    "stroke": "rgba(255, 255, 255, 0.2)",
-    "fill": "rgb(44, 44, 46)"
+    "stroke": "rgba(236, 238, 232, 0.11)",
+    "fill": "rgb(34, 38, 35)"
   },
   "selector": {
-    "radius": "12px",
+    "radius": "8px",
     "border": "0px",
-    "stroke": "rgb(249, 250, 251)",
-    "fill": "rgb(53, 54, 56)",
-    "height": 36
+    "stroke": "rgb(236, 238, 232)",
+    "fill": "rgb(36, 41, 38)",
+    "height": 28
+  },
+  "group": {
+    "radius": "8px",
+    "border": "0px",
+    "stroke": "rgb(236, 238, 232)",
+    "fill": "rgb(36, 41, 38)",
+    "height": 32
   },
   "selectedChoice": {
-    "radius": "20px",
+    "radius": "4px",
     "border": "1px",
-    "stroke": "rgb(151, 157, 166)",
-    "fill": "rgb(67, 69, 74)",
-    "height": 84
+    "stroke": "rgb(135, 145, 137)",
+    "fill": "rgba(236, 238, 232, 0.1)",
+    "height": 28
   },
   "unselectedChoice": {
-    "radius": "20px",
+    "radius": "4px",
     "border": "1px",
     "stroke": "rgba(0, 0, 0, 0)",
-    "fill": "rgb(53, 54, 56)",
-    "height": 84
+    "fill": "rgba(0, 0, 0, 0)",
+    "height": 28
   },
   "usage": {
-    "radius": "12px",
+    "radius": "8px",
     "border": "1px",
-    "stroke": "rgba(255, 255, 255, 0.16)",
+    "stroke": "rgba(236, 238, 232, 0.13)",
     "fill": "rgba(0, 0, 0, 0)",
-    "height": 36
+    "height": 30
   },
   "topUp": {
-    "radius": "12px",
+    "radius": "8px",
     "border": "1px",
     "stroke": "rgba(0, 0, 0, 0)",
-    "fill": "rgb(249, 250, 251)",
-    "height": 36
+    "fill": "rgb(236, 238, 232)",
+    "height": 30
   },
   "save": {
     "radius": "12px",
     "border": "0px",
-    "stroke": "rgb(15, 17, 21)",
-    "fill": "rgb(249, 250, 251)",
+    "stroke": "rgb(22, 24, 23)",
+    "fill": "rgb(236, 238, 232)",
     "height": 36
   }
 }

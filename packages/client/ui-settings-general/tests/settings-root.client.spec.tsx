@@ -330,6 +330,55 @@ describe('SettingsPanel chrome seats', () => {
 })
 
 describe('SettingsPanel close paths', () => {
+  function finishAnimation(element: HTMLElement) {
+    for (const type of ['animationend', 'webkitAnimationEnd']) fireEvent(element, new Event(type, { bubbles: true }))
+  }
+
+  it('unmounts immediately when motion is reduced', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    try {
+      mount()
+      const trigger = openPanel()
+      const dialog = screen.getByRole('dialog')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(dialog.isConnected).toBe(false)
+      expect(document.activeElement).toBe(trigger)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps the current section inert until the panel finishes leaving, even if the section list changes', () => {
+    const { bump } = mount()
+    const trigger = openPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Models' }))
+    const section = screen.getByTestId('section-models')
+    const dialog = screen.getByRole('dialog')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(section.isConnected).toBe(true)
+    expect(section.closest('[inert]')).not.toBeNull()
+    bump([{ id: 'models', order: 0, label: 'Models' }])
+    finishAnimation(section)
+    expect(section.isConnected).toBe(true)
+    finishAnimation(dialog)
+    expect(section.isConnected).toBe(false)
+  })
+
+  it('starts a fresh section when reopened before the previous exit ends', () => {
+    mount()
+    openPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Models' }))
+    const previous = screen.getByRole('dialog')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    openPanel()
+    finishAnimation(previous)
+    expect(screen.getByTestId('section-general').closest('[inert]')).toBeNull()
+    expect(screen.queryByTestId('section-models')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'General' }))
+  })
+
   it('closes via the header button and restores trigger focus', async () => {
     mount()
     const trigger = openPanel()

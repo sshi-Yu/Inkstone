@@ -36,8 +36,8 @@
 .save {
   appearance: none;
   border: 1px solid transparent;
-  border-radius: var(--dsw-radius-md);
-  padding: 5px 14px;
+  border-radius: var(--dsw-radius-sm);
+  padding: 4px 12px;
   font: inherit;
   font-size: 13px;
   line-height: 1.5;

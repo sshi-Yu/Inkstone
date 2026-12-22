@@ -30,22 +30,23 @@ function navIcon(id: string) {
   return <IconSettingsOutlineMedium size={16} />
 }
 
-type PanelProps = {
+type PanelView = {
+  opening: number
+  closing: boolean
+  activeId: string | undefined
+}
+
+type PanelProps = Omit<PanelView, 'opening'> & {
   rows: readonly SettingsSectionRow[]
   renderSlot: SettingsRootComponentProps['renderSlot']
   renderFactorySlot: SettingsRootComponentProps['renderFactorySlot']
-  activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
+  onExited: () => void
 }
 
-/**
- * Modal layer the root places in the application document's body: full-viewport
- * mask + centered panel. Close paths: the header button, a mask click, and
- * document-level Escape (mounted only while open, so the listener lifetime is
- * the panel's).
- */
-function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose }: PanelProps) {
+/** The closing panel keeps its section mounted but releases focus and keyboard ownership immediately. */
+function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose, closing, onExited }: PanelProps) {
   // Opened without a requested section, the panel shows the first row and keeps showing that section when another
   // row registers ahead of it, as the account section does once a sign-in completes.
   const [openedOn] = useState(() => rows[0]?.id)
@@ -56,15 +57,20 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
   const titleId = useId()
 
   const panel = useRef<HTMLDivElement>(null)
-  useModalLayer(panel, true, onClose)
+  useModalLayer(panel, !closing, onClose)
 
   // Portalled beside #root like the Modal primitive: a covering surface mounted
   // inside the root would precede the columns' chrome in document order, so a
   // chrome row that declares window drag after it would override its subtraction.
   return (
-    <div className={css.overlay} role="presentation">
-      <div className={css.mask} aria-hidden="true" onClick={onClose} />
-      <div ref={panel} tabIndex={-1} data-shortcut-modal="settings" className={css.panel} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div className={css.overlay} role="presentation" data-closing={closing || undefined} inert={closing}>
+      <div className={css.mask} aria-hidden="true" onClick={closing ? undefined : onClose} />
+      <div
+        ref={panel} tabIndex={-1} className={css.panel}
+        data-shortcut-modal={closing ? undefined : 'settings'} role={closing ? undefined : 'dialog'}
+        aria-modal={closing ? undefined : true} aria-labelledby={closing ? undefined : titleId}
+        onAnimationEnd={(event) => { if (closing && event.target === event.currentTarget) onExited() }}
+      >
         {/* The four seats stay direct children of the panel and take their
             places from its grid: title and header share the first row, the
             navigation and the active section the second. */}
@@ -220,6 +226,17 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     else actions.openSection(sectionId)
   }
 
+  const [panel, setPanel] = useState<PanelView>()
+  const finishExit = useCallback(() => { setPanel(undefined) }, [])
+  if (open && (panel === undefined || panel.closing || panel.activeId !== activeId)) {
+    const opening = panel?.opening ?? 0
+    const nextOpening = opening + 1
+    setPanel({ activeId, closing: false, opening: panel?.closing ? nextOpening : opening })
+  } else if (!open && panel !== undefined && !panel.closing) {
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPanel(undefined)
+    else setPanel({ ...panel, closing: true })
+  }
+
   return (
     <>
       <div className={css.noticeRow} hidden={!wide}><div className={css.notice}>{renderSlot('settings.notice', { openSettings })}</div></div>
@@ -253,15 +270,17 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         <DesktopUpdateIndicator wide={wide} hidden={connectionIndicator !== undefined && desktopUpdate.presentation?.phase !== 'installing'}
           t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
       </div>
-      {open && (
-        <Portal>
+      {panel !== undefined && (
+        <Portal key={panel.opening}>
           <SettingsPanel
             rows={rows}
             renderSlot={renderSlot}
             renderFactorySlot={renderFactorySlot}
-            activeId={activeId}
+            activeId={panel.activeId}
             onSelect={actions.select}
             onClose={close}
+            closing={panel.closing}
+            onExited={finishExit}
           />
         </Portal>
       )}
