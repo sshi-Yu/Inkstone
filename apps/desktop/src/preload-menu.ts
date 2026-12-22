@@ -20,7 +20,8 @@ export function installCaptionMenu(): { update(): void; dispose(): void } {
     [role=menubar] { display: flex; align-items: center; gap: 2px; }
     button { height: 26px; padding: 0 8px; border: 0; border-radius: 4px;
       background: transparent; color: var(--dsw-alias-label-tertiary);
-      font: inherit; font-size: 13px; cursor: default; transition: background-color 120ms ease, color 120ms ease; }
+      font: inherit; font-size: 13px; cursor: default; -webkit-app-region: no-drag;
+      transition: background-color 120ms ease, color 120ms ease; }
     button:hover, button[aria-expanded=true] { background: var(--dsw-alias-interactive-bg-hover);
       color: var(--dsw-alias-label-primary); }
     button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }

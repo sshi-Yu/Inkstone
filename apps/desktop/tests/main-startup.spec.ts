@@ -2,8 +2,7 @@ import { parsePluginOperationRecord } from '@deepseek-ai/dsh-plugin-manager/diag
 import type { DesktopHostProcessOptions } from '../src/host-process.ts'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { WINDOWS_DEV_MENU } from '../src/windows-layout.ts'
+import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -86,7 +85,7 @@ const harness = await vi.hoisted(async () => {
   const updateDownload = vi.fn(async (_version: string, _revision?: number): Promise<DesktopUpdateState> => updateState)
   const updateInstall = vi.fn(async (_version: string, _revision?: number): Promise<DesktopUpdateState> => updateState)
   const popup = vi.fn<(options: { window: FakeWindow; x?: number; y?: number; callback?: () => void }) => void>()
-  const menuBuilder = vi.fn<(template: MenuItemConstructorOptions[]) => { popup: typeof popup }>(() => ({ popup }))
+  const menuBuilder = vi.fn((template: MenuItemConstructorOptions[]) => ({ popup, template }))
   const menu = Object.assign(menuBuilder, { buildFromTemplate: menuBuilder, setApplicationMenu: vi.fn() })
   class FakeWindow extends EventEmitter {
     destroyed = false
@@ -98,6 +97,8 @@ const harness = await vi.hoisted(async () => {
       insertCSS: vi.fn(async () => 'blur'),
       removeInsertedCSS: vi.fn(async () => {}),
       openDevTools: vi.fn(),
+      reload: vi.fn(),
+      toggleDevTools: vi.fn(),
       getURL: () => this.urls.at(-1) ?? '',
       mainFrame: { url: '' },
       getZoomFactor: () => 1,
@@ -230,7 +231,7 @@ const harness = await vi.hoisted(async () => {
   const trays: FakeTray[] = []
   class FakeTray extends EventEmitter {
     readonly setToolTip = vi.fn()
-    readonly setContextMenu = vi.fn()
+    readonly setContextMenu = vi.fn<(menu: ReturnType<typeof menuBuilder>) => void>()
     readonly destroy = vi.fn()
     constructor(readonly image: unknown) { super(); trays.push(this) }
   }
@@ -240,7 +241,8 @@ const harness = await vi.hoisted(async () => {
     failWindow(error: Error) { windowFailure = error },
     windows, views, hosts, handlers, app, FakeWindow, FakeView, FakeHost, powerMonitor, nativeTheme, analytics,
     trays, FakeTray, backgroundNotice, shellDialog,
-    menu, popup, socketHeaders: vi.fn(), connectWelcome: vi.fn(), removeLegacyHostCookies: vi.fn(async () => {}), hostCookies: {},
+    menu, popup, ipcRemoveListener: vi.fn(), socketHeaders: vi.fn(), connectWelcome: vi.fn(),
+    removeLegacyHostCookies: vi.fn(async () => {}), hostCookies: {},
     loginShell, readLoginShell, updateCheck, updateDownload, updateInstall,
     platformDispose,
     platformCloseAndWait,
@@ -345,7 +347,7 @@ vi.mock('electron', () => ({
   nativeTheme: harness.nativeTheme,
   ipcMain: {
     on: harness.ipcOn,
-    removeListener: vi.fn(),
+    removeListener: harness.ipcRemoveListener,
     handle: (channel: string, handler: InvokeHandler) => {
       if (harness.handlers.has(channel)) throw new Error(`duplicate IPC handler ${channel}`)
       harness.handlers.set(channel, handler)
@@ -486,7 +488,12 @@ function invoke(channel: string, origin = channel === DESKTOP_IPC.boot ? 'app' :
   return handler({ senderFrame: { url: `dsh-app://${origin}/index.html` } }, ...args)
 }
 
+function trayMenuItems(): MenuItemConstructorOptions[] {
+  return harness.trays[0]!.setContextMenu.mock.lastCall![0].template
+}
+
 function applicationMenuItems(): MenuItemConstructorOptions[] {
+  if (process.platform === 'win32') return trayMenuItems().slice(2)
   const native = [...harness.menu.mock.calls].reverse().map(call => call[0][0]?.submenu)
     .find((submenu): submenu is MenuItemConstructorOptions[] => Array.isArray(submenu))
   if (native !== undefined) return native
@@ -919,11 +926,11 @@ describe('desktop main startup', () => {
     vi.stubGlobal('process', { ...process, platform })
     harness.app.isPackaged = packaged
     vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue([locale])
-    await readyForUpdate()
+    await readyWorkspace()
     const messages = locale === 'en' ? en : zh
     const menu = applicationMenuItems()
     const visible = menu.filter(item => item.visible !== false)
-    expect(visible.map(item => item.role === 'quit' ? 'quit' : item.label ?? item.type)).toEqual([
+    expect(visible.map(item => item.role === 'quit' || item.label === messages.quitApplication ? 'quit' : item.label ?? item.type)).toEqual([
       messages.aboutMenu, 'separator', messages.settingsMenu, 'separator', messages.checkUpdatesMenu,
       ...platform === 'linux' ? [] : [messages.cliCommandMenu],
       'separator', ...packaged ? [] : [messages.reloadPageMenu, messages.restartAppHostMenu],
@@ -931,15 +938,25 @@ describe('desktop main startup', () => {
       ...platform === 'darwin' ? [messages.hideApplication, messages.hideOtherApplications, messages.showAllApplications, 'separator'] : [],
       'quit',
     ])
-    expect(visible.filter(item => item.role === 'toggleDevTools')).toEqual([
-      { role: 'toggleDevTools', label: messages.toggleDevToolsMenu },
-    ])
+    const checkDevTools = (items: MenuItemConstructorOptions[], label: string): void => {
+      const matches = items.filter(item => item.label === label)
+      expect(matches).toHaveLength(1)
+      if (platform === 'win32') {
+        expect(matches[0]?.enabled).toBe(true)
+        expect(matches[0]?.click).toBeTypeOf('function')
+      } else expect(matches[0]?.role).toBe('toggleDevTools')
+    }
+    checkDevTools(visible, messages.toggleDevToolsMenu)
     if (platform !== 'darwin') {
-      expect(harness.menu.mock.calls[0]![0]).toEqual([
+      const shortcuts = harness.menu.mock.calls[0]![0]
+      expect(shortcuts.filter(item => item.accelerator !== 'Ctrl+R')).toEqual([
         { role: 'toggleDevTools', visible: false },
         { role: 'toggleDevTools', visible: false, accelerator: 'F12' },
         ...platform === 'linux' ? [{ role: 'quit', label: messages.quitApplication, accelerator: 'Ctrl+Q', visible: false }] : [],
       ])
+      const reload = shortcuts.filter(item => item.accelerator === 'Ctrl+R')
+      if (platform === 'win32' && !packaged) expect(reload).toMatchObject([{ visible: false }])
+      else expect(reload).toEqual([])
       expect(menu.every(item => item.visible !== false)).toBe(true)
     } else {
       expect(menu.filter(item => item.visible === false)).toEqual([
@@ -952,9 +969,8 @@ describe('desktop main startup', () => {
       { sender, senderFrame: sender.mainFrame }, nextLocale,
     )
     const refreshed = applicationMenuItems()
-    expect(refreshed.filter(item => item.role === 'toggleDevTools' && item.visible !== false)).toEqual([
-      { role: 'toggleDevTools', label: nextLocale === 'en' ? en.toggleDevToolsMenu : zh.toggleDevToolsMenu },
-    ])
+    const nextLabel = nextLocale === 'en' ? en.toggleDevToolsMenu : zh.toggleDevToolsMenu
+    checkDevTools(refreshed, nextLabel)
     expect(harness.windows[0]!.options).toMatchObject({ webPreferences: { devTools: true } })
   })
 
@@ -1452,14 +1468,33 @@ describe('desktop main startup', () => {
     }
   })
 
-  it.each([false, true])('enables the Windows brand menu only in development (packaged: %s)', async (packaged) => {
+  it.each([false, true])('uses the Windows tray instead of a caption menu (packaged: %s)', async (packaged) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     harness.app.isPackaged = packaged
-    await import('../src/main.ts')
-    await harness.preparing.promise
-    const { options } = harness.windows[0]!
-    if (packaged) expect(options).not.toHaveProperty('webPreferences.additionalArguments')
-    else expect(options).toHaveProperty('webPreferences.additionalArguments', [WINDOWS_DEV_MENU])
+    await readyWorkspace()
+    const window = harness.windows[0]!
+    expect(window.options).not.toHaveProperty('webPreferences.additionalArguments')
+    expect(harness.handlers.has(DESKTOP_IPC.windowsMenu)).toBe(false)
+    const items = trayMenuItems()
+    expect(items.map(item => item.label ?? item.type)).toEqual([
+      en.openApplication, 'separator', en.aboutMenu, 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu,
+      en.cliCommandMenu, 'separator', ...packaged ? [] : [en.reloadPageMenu, en.restartAppHostMenu],
+      en.toggleDevToolsMenu, 'separator', en.quitApplication,
+    ])
+    const click = (label: string): void => { Reflect.apply(items.find(item => item.label === label)!.click!, undefined, []) }
+    window.minimized = true
+    window.visible = false
+    window.show.mockClear()
+    click(en.toggleDevToolsMenu)
+    expect(window.restore).toHaveBeenCalledOnce()
+    expect(window.show).toHaveBeenCalledOnce()
+    expect(window.webContents.toggleDevTools).toHaveBeenCalledOnce()
+    if (!packaged) {
+      click(en.reloadPageMenu)
+      expect(window.webContents.reload).toHaveBeenCalledOnce()
+    }
+    click(en.quitApplication)
+    expect(harness.app.quit).toHaveBeenCalledOnce()
   })
 
   it('handles Windows caption commands only from the workspace and releases the listener on close', async () => {
@@ -1482,7 +1517,7 @@ describe('desktop main startup', () => {
     expect(window.hide).toHaveBeenCalledOnce()
     expect(host.stop).not.toHaveBeenCalled()
     window.destroy()
-    expect(ipcMain.removeListener).toHaveBeenCalledWith(DESKTOP_IPC.windowsCaption, listener)
+    expect(harness.ipcRemoveListener).toHaveBeenCalledWith(DESKTOP_IPC.windowsCaption, listener)
   })
 
   it('follows the confirmed language for Windows context menus', async () => {
@@ -1520,8 +1555,8 @@ describe('desktop main startup', () => {
     expect((harness.dialog.showMessageBox.mock.calls[0]![0] as MessageBoxOptions).message).toBe(zh.fatalSummary)
   })
 
-  it.each(['win32', 'linux'] as const)('maps %s caption menus to localized native commands and rejects foreign popup requests', async (platform) => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
+  it('maps Linux caption menus to localized native commands and rejects foreign popup requests', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     await import('../src/main.ts')
     await harness.preparing.promise
     const window = harness.windows[0]!
@@ -1534,8 +1569,7 @@ describe('desktop main startup', () => {
     expect(() => handler(event, 'application', NaN, 34)).toThrow('invalid popup request')
     const application = handler(event, 'application', 48, 34)
     expect(harness.menu.buildFromTemplate.mock.lastCall![0].map(item => item.label ?? item.type)).toEqual([
-      '关于 DeepSeek Harness', 'separator', '设置…', 'separator', '检查更新…', ...platform === 'win32' ? ['管理 dsh 命令…'] : [],
-      'separator', zh.toggleDevToolsMenu, 'separator', platform === 'win32' ? '退出' : '退出 DeepSeek Harness',
+      '关于 DeepSeek Harness', 'separator', '设置…', 'separator', '检查更新…', 'separator', zh.toggleDevToolsMenu, 'separator', '退出 DeepSeek Harness',
     ])
     expect(harness.popup.mock.lastCall![0]).toMatchObject({ window, x: 48, y: 34 })
     expect(harness.popup.mock.lastCall![0].callback).toBeTypeOf('function')
@@ -1546,11 +1580,8 @@ describe('desktop main startup', () => {
       '撤销', '重做', 'separator', '剪切', '复制', '粘贴', '删除', 'separator', '全选',
     ])
     const commands = harness.menu.buildFromTemplate.mock.lastCall![0].filter(item => item.type !== 'separator')
-    const keys = ['Z', 'Y', 'X', 'C', 'V', 'Delete', 'A']
-    if (platform === 'linux') {
-      expect(commands.splice(3, 1)).toEqual([{ role: 'copy', label: '复制', accelerator: 'Ctrl+C' }])
-      keys.splice(3, 1)
-    }
+    const keys = ['Z', 'Y', 'X', 'V', 'Delete', 'A']
+    expect(commands.splice(3, 1)).toEqual([{ role: 'copy', label: '复制', accelerator: 'Ctrl+C' }])
     for (const [index, keyCode] of keys.entries()) {
       const click = commands[index]!.click as () => void
       click()
@@ -1560,10 +1591,6 @@ describe('desktop main startup', () => {
     }
     harness.popup.mock.lastCall![0].callback!()
     await edit
-    if (platform === 'win32') {
-      expect(() => handler(event, 'terminal', 104, 34)).toThrow('invalid popup request')
-      return
-    }
     window.webContents.sendInputEvent.mockClear()
     const terminal = handler(event, 'terminal', 104, 34)
     const items = harness.menu.buildFromTemplate.mock.lastCall![0]
@@ -1642,6 +1669,7 @@ describe('desktop main startup', () => {
     ])) as { revision: string }
 
     const settingsItem = () => applicationMenuItems().find(item => item.id === 'dsh-settings-open')!
+    if (platform === 'win32') expect(trayMenuItems().find(item => item.label === en.toggleDevToolsMenu)?.enabled).toBe(false)
     expect(settingsItem()).toMatchObject({ label: en.settingsMenu, enabled: false, accelerator: expectedAccelerator })
     mainWindow.show.mockClear()
     mainWindow.webContents.send.mockClear()
@@ -1683,6 +1711,7 @@ describe('desktop main startup', () => {
     await invoke(DESKTOP_IPC.updatesOpen, 'app')
     await harness.policyBlocked.promise
     expect(settingsItem().enabled).toBe(false)
+    if (platform === 'win32') expect(trayMenuItems().find(item => item.label === en.toggleDevToolsMenu)?.enabled).toBe(false)
   })
 
   it.each(['http:', 'https:'] as const)('passes the %s Host cookie explicitly and attaches socket credentials only to the owned application origin and window', async (protocol) => {

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_IPC } from '../src/ipc.ts'
-import { WINDOWS_DEV_MENU } from '../src/windows-layout.ts'
 import { installWorkspaceCaption } from '../src/preload-caption.ts'
 
 const send = vi.hoisted(() => vi.fn())
@@ -26,7 +25,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   window.dispatchEvent(new Event('pagehide'))
   document.documentElement.removeAttribute('data-windows-titlebar')
-  document.documentElement.removeAttribute('data-windows-dev-menu')
   document.documentElement.style.removeProperty('--dsh-windows-titlebar-height')
   document.documentElement.lang = 'en'
   document.body.removeAttribute('data-ds-dark-theme')
@@ -64,52 +62,14 @@ it('shares the workspace menu on Linux without sending native overlay colors', a
   expect(document.querySelector('[data-windows-menu]')).toBeNull()
 })
 
-it('opens the application menu from the Windows brand button only in development', async () => {
+it('keeps only window controls in the Windows caption after the workspace mounts', () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
-  const brand = document.createElement('button')
-  brand.dataset.sidebarBrand = ''
-  brand.getBoundingClientRect = () => ({
-    top: 10, left: 14, right: 120, bottom: 42, width: 106, height: 32, x: 14, y: 10, toJSON: () => ({}),
-  })
-  const innerClick = vi.fn()
-  brand.addEventListener('click', innerClick)
-  document.body.append(brand)
-  vi.spyOn(process, 'argv', 'get').mockReturnValue([WINDOWS_DEV_MENU])
-  invoke.mockResolvedValue(undefined)
+  const seat = document.createElement('div')
+  seat.dataset.shellOverlay = ''
+  document.body.append(seat)
   installWorkspaceCaption()
-  await vi.waitFor(() => {
-    expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(true)
-  })
-  expect(document.querySelector('[data-window-controls]')).not.toBeNull()
   expect(document.querySelector('[data-windows-menu]')).toBeNull()
-  brand.click()
-  await Promise.resolve()
-  expect(invoke).toHaveBeenCalledWith(DESKTOP_IPC.windowsMenu, 'application', 14, 46)
-  expect(innerClick).not.toHaveBeenCalled()
-  brand.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
-  await vi.waitFor(() => { expect(invoke).toHaveBeenCalledTimes(2) })
-  const copy = document.createElement('span')
-  copy.dataset.copyVersion = ''
-  brand.append(copy)
-  copy.click()
-  expect(innerClick).toHaveBeenCalledOnce()
-  window.dispatchEvent(new Event('pagehide'))
-  expect(document.querySelector('[data-window-controls]')).toBeNull()
-  expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(false)
-})
-
-it('keeps the Windows brand menu disabled in packaged production builds', async () => {
-  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
-  const brand = document.createElement('button')
-  brand.dataset.sidebarBrand = ''
-  const innerClick = vi.fn()
-  brand.addEventListener('click', innerClick)
-  document.body.append(brand)
-  installWorkspaceCaption()
-  expect(invoke).not.toHaveBeenCalled()
-  expect(document.documentElement.hasAttribute('data-windows-dev-menu')).toBe(false)
-  brand.click()
-  expect(innerClick).toHaveBeenCalledOnce()
+  expect(document.querySelector('[data-window-controls]')).not.toBeNull()
 })
 
 it('localizes Windows caption buttons, toggles restore and detaches the IPC listener', async () => {
@@ -143,20 +103,20 @@ it('fuses the Windows caption capsule using visible controls and synchronizes na
   hiddenExpand.dataset.sidebarRightExpand = ''
   const expand = document.createElement('button')
   expand.dataset.sidebarRightExpand = ''
-  vi.spyOn(expand, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 8, 24, 22))
+  const measureExpand = vi.spyOn(expand, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 8, 24, 22))
   frame.append(hiddenExpand, expand)
   document.body.append(frame)
   installWorkspaceCaption()
   const controls = document.querySelector('[data-window-controls]')!
   await vi.waitFor(() => { expect(controls.hasAttribute('data-fused-left')).toBe(true) })
 
-  vi.mocked(expand.getBoundingClientRect).mockClear()
+  measureExpand.mockClear()
   const message = document.createElement('p')
   frame.append(message)
   message.textContent = 'stream'
   message.style.color = 'red'
   await new Promise<void>((resolve) => { requestAnimationFrame(() => { resolve() }) })
-  expect(expand.getBoundingClientRect).not.toHaveBeenCalled()
+  expect(measureExpand).not.toHaveBeenCalled()
 
   const pane = document.createElement('div')
   pane.dataset.dockkitHost = 'dock'

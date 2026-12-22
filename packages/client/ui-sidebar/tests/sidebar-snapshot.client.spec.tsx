@@ -111,26 +111,14 @@ describe('sidebar shell snapshots', () => {
     await runtime.dispose()
   })
 
-  it('exposes the development brand menu separately from New session', async () => {
-    const { runtime } = await bench({ locale: 'en' })
-    document.documentElement.dataset.windowsDevMenu = ''
-    try {
-      const slot = runtime.renderSlot('sidebar', { collapsed: false, width: 240, drawer: false, animating: false })
-      const menu = slot.container.querySelector('button[data-sidebar-brand]')
-      expect(menu?.getAttribute('aria-haspopup')).toBe('menu')
-      expect(menu?.hasAttribute('aria-keyshortcuts')).toBe(false)
-      expect(slot.view.getAllByRole('button', { name: 'New session' })).toHaveLength(1)
-    } finally {
-      delete document.documentElement.dataset.windowsDevMenu
-      await runtime.dispose()
-    }
-  })
-
   it('renders Windows caption controls in expanded and collapsed states', async () => {
     document.documentElement.setAttribute('data-windows-titlebar', '')
     const { runtime } = await bench({ locale: 'en' })
     try {
       const slot = runtime.renderSlot('sidebar', { collapsed: false, width: 300, drawer: false, animating: false })
+      const actions = slot.view.getAllByRole('button', { name: 'New session' })
+      expect(actions).toHaveLength(2)
+      expect(actions.every(action => !action.hasAttribute('aria-haspopup'))).toBe(true)
       expect(slot.container).toMatchSnapshot('windows expanded')
       slot.update({ collapsed: true, width: 0, drawer: false, animating: false })
       expect(slot.view.getAllByRole('button', { name: 'New session' })).toHaveLength(1)

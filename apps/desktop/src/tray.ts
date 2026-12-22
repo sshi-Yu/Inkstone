@@ -1,15 +1,17 @@
 /** Desktop system tray: the always-present way back to a hidden window and the explicit quit entry. */
 
-import { Menu, nativeImage, Tray } from 'electron'
+import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron'
 import type { DesktopLocale } from './locale.ts'
 
-/** Main-process actions the tray triggers; both run the same paths as the window and application menu. */
+/** Main-process actions shared with the window and application menu. */
 export interface DesktopTrayOptions {
   /** Windows multi-size ICO or Linux application PNG. */
   readonly iconPath: string
   readonly locale: () => DesktopLocale
   /** Show and focus the primary window. */
   readonly open: () => void
+  /** Localized application commands between Open and Quit, empty on Linux. */
+  readonly commands: () => MenuItemConstructorOptions[]
   /** Request quit through the same confirmation as every other quit entry. */
   readonly quit: () => void
 }
@@ -18,7 +20,7 @@ export interface DesktopTrayOptions {
 export class DesktopTray {
   private tray: Tray | undefined
 
-  /** @param options - Icon path, locale reader, and the open and quit actions. */
+  /** @param options - Icon path, locale reader and menu actions. */
   constructor(private readonly options: DesktopTrayOptions) {
     const tray = new Tray(nativeImage.createFromPath(options.iconPath))
     this.tray = tray
@@ -31,10 +33,13 @@ export class DesktopTray {
     const tray = this.tray
     if (tray === undefined) return
     const { messages } = this.options.locale()
+    const commands = this.options.commands()
     tray.setToolTip(messages.aboutProduct)
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: messages.openApplication, click: () => { this.options.open() } },
       { type: 'separator' },
+      ...commands,
+      ...commands.length === 0 ? [] : [{ type: 'separator' as const }],
       { label: messages.quitApplication, click: () => { this.options.quit() } },
     ]))
   }

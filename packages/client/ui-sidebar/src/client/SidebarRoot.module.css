@@ -68,21 +68,6 @@
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-primary);
   -webkit-app-region: no-drag;
-  transition: background-color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (hover: hover) {
-  :global(html[data-platform='win32'][data-windows-dev-menu]) .root:not(.collapsed) .brand:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
-:global(html[data-platform='win32'][data-windows-dev-menu]) .root:not(.collapsed) .brand[aria-expanded='true'] {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-:global(html[data-platform='win32'][data-windows-dev-menu]) .root:not(.collapsed) .brand:active {
-  transform: scale(0.98);
 }
 
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandIdentity {
@@ -509,6 +494,14 @@
   background: transparent;
   cursor: pointer;
   color: var(--dsw-alias-label-secondary);
+  transition:
+    background-color var(--dsh-duration-press, 120ms) ease,
+    color var(--dsh-duration-press, 120ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.iconButton:active {
+  transform: scale(0.92);
 }
 
 @media (hover: hover) {
@@ -609,7 +602,14 @@
   line-height: 22px;
   cursor: pointer;
   overflow: hidden;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color var(--dsh-duration-press, 120ms) ease,
+    border-color var(--dsh-duration-press, 120ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.newSession:active {
+  transform: scale(0.98);
 }
 
 @media (hover: hover) {
@@ -847,6 +847,14 @@
   background: transparent;
   color: var(--dsw-alias-label-caption);
   cursor: pointer;
+  transition:
+    opacity var(--dsh-duration-press, 120ms) ease,
+    color var(--dsh-duration-press, 120ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.panelUnpin:active {
+  transform: scale(0.9);
 }
 
 .panelUnpin:focus-visible {
@@ -1043,12 +1051,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brand,
   :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle,
   :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession,
   :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .toggle,
   :global([data-windows-titlebar]) .toggle,
   .panelRow,
+  .panelUnpin,
+  .iconButton,
   .newSession,
   :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession,
   :global([data-platform='darwin']) .scrollFade,
@@ -1070,5 +1079,11 @@
   /* The delay is not motion: keep it and drop only the fade. */
   .root.quietBars {
     transition-duration: 0s;
+  }
+
+  .iconButton:active,
+  .newSession:active,
+  .panelUnpin:active {
+    transform: none;
   }
 }

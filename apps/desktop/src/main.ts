@@ -6,7 +6,7 @@ import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-
 import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update-settings.ts'
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
-import { WINDOWS_DEV_ICON, WINDOWS_DEV_MENU } from './windows-layout.ts'
+import { WINDOWS_DEV_ICON } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
@@ -313,7 +313,6 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     } : {}),
     webPreferences: {
       preload,
-      ...(primary && process.platform === 'win32' && !app.isPackaged ? { additionalArguments: [WINDOWS_DEV_MENU] } : {}),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -1347,29 +1346,51 @@ async function main(): Promise<void> {
       default: return { role: 'quit' }
     }
   }
-  const applicationItems = (): MenuItemConstructorOptions[] => [
+  const windowsTray = process.platform === 'win32'
+  const showMenuWindow = (): void => {
+    if (windowsTray) focusPrimaryWindow()
+  }
+  const windowsPageCommand = (action: 'reload' | 'toggleDevTools'): MenuItemConstructorOptions => {
+    const { messages } = currentDesktopLocale()
+    return {
+      label: action === 'reload' ? messages.reloadPageMenu : messages.toggleDevToolsMenu,
+      enabled: enteredWorkspace && !isMandatory(),
+      click: () => {
+        if (quitting || !enteredWorkspace || isMandatory()) return
+        focusPrimaryWindow()
+        const window = mainWindow
+        if (!window || window.isDestroyed() || !window.isEnabled() || updateOverlays.input(window).blocked) return
+        if (action === 'reload') window.webContents.reload()
+        else window.webContents.toggleDevTools()
+      },
+    }
+  }
+  const applicationCommands = (): MenuItemConstructorOptions[] => [
     process.platform === 'win32' || process.platform === 'linux'
       ? { label: currentDesktopLocale().messages.aboutMenu,
-        click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) } }
+        click: () => { showMenuWindow(); void showAbout().catch((error: unknown) => { console.error(error) }) } }
       : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
     { type: 'separator' },
     shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
       enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
-    { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
+    { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { showMenuWindow(); void openUpdatePrompt(true) } },
     ...process.platform === 'darwin' || process.platform === 'win32'
       || (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE && process.getuid?.() !== 0)
-      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
+      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { showMenuWindow(); void commandManager.show() } }] : [],
     { type: 'separator' },
     ...development ? [
-      { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
+      windowsTray ? windowsPageCommand('reload') : { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
       { label: currentDesktopLocale().messages.restartAppHostMenu, click: () => {
         if (quitting) return
         app.relaunch()
         quitWithoutConfirmation()
       } },
     ] : [],
-    { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
+    windowsTray ? windowsPageCommand('toggleDevTools') : { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
+  ]
+  const applicationItems = (): MenuItemConstructorOptions[] => [
+    ...applicationCommands(),
     { type: 'separator' },
     ...hideCommands,
     quitMenuItem(),
@@ -1381,7 +1402,9 @@ async function main(): Promise<void> {
   ]
   const refreshApplicationMenu = (): void => {
     const items = (): MenuItemConstructorOptions[] => {
-      if (process.platform === 'win32') return windowsDevToolsShortcuts
+      if (windowsTray && development) return [...windowsDevToolsShortcuts,
+        { ...windowsPageCommand('reload'), accelerator: 'Ctrl+R', visible: false }]
+      if (windowsTray) return windowsDevToolsShortcuts
       // The hidden Quit menu item registers Ctrl+Q for the custom Linux caption.
       if (process.platform === 'linux') return [...windowsDevToolsShortcuts, { ...quitMenuItem(), visible: false }]
       return [{
@@ -1393,11 +1416,12 @@ async function main(): Promise<void> {
     tray?.relabel()
   }
   refreshApplicationMenu()
-  const trayIconPath = development ? join(app.getAppPath(), 'resources', 'tray-windows.ico') : join(process.resourcesPath, 'tray.ico')
+  const trayIconPath = development ? join(app.getAppPath(), WINDOWS_DEV_ICON) : join(process.resourcesPath, 'tray.ico')
   const createDesktopTray = (): void => {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
       tray = new DesktopTray({ iconPath: process.platform === 'linux' ? applicationIconPath : trayIconPath, locale: currentDesktopLocale,
+        commands: windowsTray ? applicationCommands : () => [],
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }
@@ -1426,12 +1450,12 @@ async function main(): Promise<void> {
     ...(process.platform === 'linux' ? { icon: nativeImage.createFromPath(applicationIconPath).resize({ width: 48, height: 48 }) } : {}),
   })
 
-  if (process.platform === 'win32' || process.platform === 'linux') {
+  if (process.platform === 'linux') {
     ipcMain.handle(DESKTOP_IPC.windowsMenu, (event, name: unknown, x: unknown, y: unknown) => {
       assertDesktopSender(event, ['app'])
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
-      if ((name !== 'application' && name !== 'edit' && !(name === 'terminal' && process.platform === 'linux'))
+      if ((name !== 'application' && name !== 'edit' && name !== 'terminal')
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
       const window = mainWindow
@@ -1458,9 +1482,7 @@ async function main(): Promise<void> {
         editItem(messages.redo, 'Y', ['control'], 'Ctrl+Y'),
         { type: 'separator' },
         editItem(messages.cut, 'X', ['control'], 'Ctrl+X'),
-        process.platform === 'linux'
-          ? { role: 'copy', label: messages.copy, accelerator: 'Ctrl+C' }
-          : editItem(messages.copy, 'C', ['control'], 'Ctrl+C'),
+        { role: 'copy', label: messages.copy, accelerator: 'Ctrl+C' },
         editItem(messages.paste, 'V', ['control'], 'Ctrl+V'),
         editItem(messages.delete, 'Delete', []),
         { type: 'separator' },

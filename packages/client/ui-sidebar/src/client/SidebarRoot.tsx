@@ -169,7 +169,6 @@ export function SidebarRoot({
     return () => { window.clearTimeout(timer) }
   }, [collapsed, drawer])
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
-  const brandMenu = document.documentElement.hasAttribute('data-windows-dev-menu')
   const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
   const [scrollHandoff] = useState(createScrollHandoff)
   const sectionHookContext = useMemo<SidebarSectionHookContext>(
@@ -293,7 +292,7 @@ export function SidebarRoot({
       <div className={css.logoRow} data-window-drag>
         {wide && (() => {
           const identity = (
-            <span className={css.brandIdentity} aria-hidden={!brandMenu || undefined}>
+            <span className={css.brandIdentity} aria-hidden>
               <span className={css.brandMark}>
                 {renderSlot('sidebar.brand.mark', { size: 24 }, {
                   fallback: buildVersion === undefined
@@ -315,18 +314,16 @@ export function SidebarRoot({
               </span>
             </span>
           )
-          return darwinDesktop || (!canStartSession && !brandMenu)
+          return darwinDesktop || !canStartSession
             ? <span className={clsx(css.brand, css.wide)}>{identity}</span>
             : (
               <button
                 type="button"
                 className={clsx(css.brand, css.wide)}
-                data-sidebar-brand={brandMenu || undefined}
-                aria-haspopup={brandMenu ? 'menu' : undefined}
-                aria-label={brandMenu ? undefined : t('session.new.label')}
-                aria-keyshortcuts={brandMenu ? undefined : newShortcut?.aria}
+                aria-label={t('session.new.label')}
+                aria-keyshortcuts={newShortcut?.aria}
                 onClick={(event) => {
-                  if (brandMenu || (event.target as Element).closest('[data-copy-version]') !== null) return
+                  if ((event.target as Element).closest('[data-copy-version]') !== null) return
                   openNewSession()
                 }}
               >
