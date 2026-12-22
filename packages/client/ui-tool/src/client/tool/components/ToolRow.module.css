@@ -9,10 +9,34 @@
 .root {
   display: flex;
   flex-direction: column;
+  --dsh-tool-accent: var(--dsw-alias-border-l4);
 }
 
 .leading {
   flex-shrink: 0;
+}
+
+.root[data-state='running'] {
+  --dsh-tool-accent: var(--dsw-alias-state-business-primary);
+}
+
+.root[data-state='error'] {
+  --dsh-tool-accent: var(--dsw-alias-state-error-primary);
+}
+
+.root[data-state='stopped'] {
+  --dsh-tool-accent: var(--dsw-alias-state-warn-primary);
+}
+
+:global([data-conversation-variant='main']) .row[aria-expanded='true'] .title {
+  font-weight: 500;
+}
+
+:global([data-conversation-variant='main']) .bodyWrap {
+  min-width: 0;
+  margin-inline-start: calc(7px + var(--dsh-content-font-delta, 0px) / 2);
+  padding-inline-start: calc(11px + var(--dsh-content-font-delta, 0px) / 2);
+  box-shadow: inset 2px 0 var(--dsh-tool-accent);
 }
 
 .root[data-tool^='cordis_'] .title {

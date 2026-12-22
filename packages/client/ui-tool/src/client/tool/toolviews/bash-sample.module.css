@@ -1,11 +1,6 @@
 /* Bash toolview: a DisclosureRow header (figma Bash · description) over the
    expand-gated terminal card. */
 
-.card {
-  display: flex;
-  flex-direction: column;
-}
-
 /* Expanded terminal card, matching ToolRow's terminalBody: 4px indent, l1
    hairline, and the max-height scroll on the card's own OUTPUT (banner stays
    pinned; 224px = the 260px card cap minus the ~36px banner); the margin
@@ -108,12 +103,6 @@
 
 .stoppedSummary {
   color: var(--dsw-alias-state-warn-label);
-}
-
-/* Expanded terminal + Inspect pill wrapper, as in ToolRow's .bodyWrap. */
-.bodyWrap {
-  display: flex;
-  flex-direction: column;
 }
 
 .visuallyHidden {

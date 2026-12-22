@@ -19,6 +19,7 @@ import {
 import { formatToolBody, toolRowModel, type ToolRowState } from '../models/tool-call-model.ts'
 import { CONVERSATION_NS as NS } from '../../locale.ts'
 import { ExitCodeBadge } from '../components/ExitCodeBadge.tsx'
+import rowCss from '../components/ToolRow.module.css'
 import css from './bash-sample.module.css'
 
 type BashRowProps = ToolCallViewProps & PropsLocale<'conversation'>
@@ -92,7 +93,7 @@ export const BashRow = memo(function BashRow({ toolName, block, sessionId, useSe
   const expandedContent = useMemo(() => {
     if (!open) return undefined
     return (
-      <div className={css.bodyWrap}>
+      <div className={rowCss.bodyWrap}>
         {terminal !== null
           ? (
             <TerminalBlock
@@ -132,9 +133,11 @@ export const BashRow = memo(function BashRow({ toolName, block, sessionId, useSe
     )
   }, [background, body, inspect, labels, model.output, open, state, t, terminal])
   return (
-    <div className={css.card} data-inspect-scope data-sample="bash" data-variant="bash" data-state={state}>
+    <div className={rowCss.root} data-inspect-scope data-sample="bash" data-variant="bash" data-state={state}>
       {status !== null && <span className={css.visuallyHidden}>{status}</span>}
       <DisclosureRow
+        rowClassName={rowCss.row}
+        titleClassName={rowCss.title}
         icon={BASH_ICON}
         title={t(model.titleKey)}
         running={running}
