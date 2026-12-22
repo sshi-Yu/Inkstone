@@ -15,7 +15,7 @@
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-3);
-  transition: transform 200ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: transform var(--dsh-duration-segment, 180ms) var(--dsh-ease-out, ease);
   pointer-events: none;
 }
 
@@ -29,7 +29,7 @@
   line-height: 20px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
-  transition: color var(--dsh-duration-fast, 140ms) ease;
+  transition: color var(--dsh-duration-fast, 180ms) ease;
 }
 
 .tab[aria-selected='true'] {

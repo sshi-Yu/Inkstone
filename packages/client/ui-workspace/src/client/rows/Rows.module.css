@@ -13,7 +13,7 @@
   -webkit-user-select: none;
   user-select: none;
   color: var(--dsw-alias-label-primary);
-  transition: background-color var(--dsh-duration-press, 120ms) ease, color var(--dsh-duration-press, 120ms) ease;
+  transition: background-color var(--dsh-duration-press, 0s) ease, color var(--dsh-duration-press, 0s) ease;
 }
 
 @media (hover: hover) {
@@ -48,7 +48,7 @@
   cursor: pointer;
   text-align: left;
   color: var(--dsw-alias-label-primary);
-  transition: background-color var(--dsh-duration-press, 120ms) ease, color var(--dsh-duration-press, 120ms) ease;
+  transition: background-color var(--dsh-duration-press, 0s) ease, color var(--dsh-duration-press, 0s) ease;
 }
 
 @media (hover: hover) {
@@ -168,7 +168,7 @@
 
 /* Expand arrow (filled triangle): points right closed, rotates to point down open. */
 .arrow {
-  transition: transform 160ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: transform var(--dsh-duration-disclosure, 150ms) var(--dsh-ease-out, var(--ds-ease-in-out));
 }
 
 .arrowOpen {
@@ -462,14 +462,11 @@
   background: transparent;
   cursor: pointer;
   color: var(--dsw-alias-label-tertiary);
-  transition:
-    color var(--dsh-duration-press, 120ms) ease,
-    background-color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: var(--dsh-icon-transition, none);
 }
 
 .iconButton:active {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, none);
 }
 
 .iconButton > svg {

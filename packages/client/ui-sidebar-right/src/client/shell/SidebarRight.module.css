@@ -163,14 +163,11 @@
   border: none;
   border-radius: var(--dsw-radius-sm);
   cursor: pointer;
-  transition:
-    background-color var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: var(--dsh-icon-transition, none);
 }
 
 .iconButton:active {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, none);
 }
 
 .iconButton svg {

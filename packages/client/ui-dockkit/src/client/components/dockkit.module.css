@@ -435,7 +435,7 @@
   transition:
     background-color var(--dsh-duration-press, 120ms) ease,
     color var(--dsh-duration-press, 120ms) ease,
-    box-shadow var(--dsh-duration-fast, 140ms) ease;
+    box-shadow var(--dsh-duration-fast, 0s) ease;
 }
 
 /* A flex row with a 5px gap, so an embedder's leading glyph (`renderTabTitle`)
@@ -493,14 +493,14 @@
      trailing 20px would close the tab instead of activating it. */
   pointer-events: none;
   transition:
-    opacity var(--dsh-duration-press, 120ms) ease,
-    background-color var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    opacity var(--dsh-duration-press, 0s) ease,
+    background-color var(--dsh-duration-press, 0s) ease,
+    color var(--dsh-duration-press, 0s) ease,
+    transform var(--dsh-duration-press, 0s) var(--dsh-ease-out, ease-out);
 }
 
 .tabClose:active {
-  transform: scale(0.9);
+  transform: var(--dsh-press-compact, none);
 }
 
 /* Shown while the chip is hovered or holds focus, and always on the active
@@ -533,14 +533,11 @@
   border: none;
   border-radius: var(--dsw-radius-sm);
   cursor: pointer;
-  transition:
-    background-color var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: var(--dsh-icon-transition, none);
 }
 
 .addTab:active {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, none);
 }
 
 @media (hover: hover) {
@@ -603,14 +600,11 @@
   border: none;
   border-radius: var(--dsw-radius-sm);
   cursor: pointer;
-  transition:
-    background-color var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: var(--dsh-icon-transition, none);
 }
 
 .iconButton:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, none);
 }
 
 .iconButton svg {
@@ -662,7 +656,7 @@
   border: none;
   border-radius: var(--dsw-radius-md);
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color var(--dsh-duration-menu-item, 0s) ease, color var(--dsh-duration-menu-item, 0s) ease;
 }
 
 @media (hover: hover) {
@@ -872,8 +866,8 @@
   opacity: 1;
   transform: none;
   transition:
-    opacity var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    opacity var(--dsh-duration-fast, 0s) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-normal, 0s) var(--dsh-ease-out, ease-out);
 }
 
 @starting-style {

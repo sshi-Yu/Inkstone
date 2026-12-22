@@ -135,8 +135,8 @@
   opacity: 1;
   transform: none;
   transition:
-    opacity var(--dsh-hover-preview-fade) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    opacity var(--dsh-hover-preview-fade) var(--dsh-ease-out, linear),
+    transform var(--dsh-duration-normal, 0s) var(--dsh-ease-out, ease-out);
 }
 
 @starting-style {

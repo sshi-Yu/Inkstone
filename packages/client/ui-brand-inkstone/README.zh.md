@@ -35,6 +35,8 @@ kind: "package-reference"
 <details>
 <summary>实现细节——点击展开</summary>
 
+[主题变量](src/client/tokens.ts)集中定义亮暗配色、过渡时长、缓动曲线和按压反馈。共享主题不安装 Inkstone 默认值。组件保留各自的选择器、回退样式和减少动态效果的规则。切换品牌不会替换工作台布局。
+
 [注册入口](src/client/index.ts)覆盖主题配色，并填充 `sidebar.brand.mark`、`sidebar.brand.name` 和 `conversation.hero.brand.mark`。卸载插件会撤销配色覆盖和注册项。[图形组件](src/client/Brand.tsx)在收起的侧栏与嵌入对话中使用小标识，在独立首页显示山水插画。两份 SVG 在深色模式下均使用 `#night` 配色。启动时若图片首次加载失败，每个已挂载的图片组件会重试一次。
 
 </details>

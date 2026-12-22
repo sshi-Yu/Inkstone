@@ -68,7 +68,7 @@
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-specific-input-major);
   box-shadow: var(--dsw-elevation-soft);
-  transition: box-shadow var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: box-shadow var(--dsh-duration-normal, 140ms) var(--dsh-ease-out, ease);
   /* The draft text follows the Settings font-size preference (the textarea,
      mirror, and backdrop all inherit from here, so the three layers stay in
      step); the line height keeps the default 10px leading via the shared px
@@ -343,13 +343,13 @@
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
   transition:
-    background-color var(--dsh-duration-fast, 140ms) ease,
-    color var(--dsh-duration-fast, 140ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    background-color var(--dsh-duration-fast, 0s) ease,
+    color var(--dsh-duration-fast, 0s) ease,
+    transform var(--dsh-duration-press, 0s) var(--dsh-ease-out, ease-out);
 }
 
 .add:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: var(--dsh-press-add, none);
 }
 
 @media (hover: hover) {
@@ -384,7 +384,7 @@
   white-space: nowrap;
   cursor: pointer;
   appearance: none;
-  transition: background-color var(--dsh-duration-fast, 140ms) ease, color var(--dsh-duration-fast, 140ms) ease;
+  transition: background-color var(--dsh-duration-fast, 0s) ease, color var(--dsh-duration-fast, 0s) ease;
 }
 
 @media (hover: hover) {
@@ -412,13 +412,13 @@
   color: var(--dsw-alias-label-on-color);
   cursor: pointer;
   transition:
-    background-color var(--dsh-duration-fast, 140ms) ease,
-    opacity var(--dsh-duration-fast, 140ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    background-color var(--dsh-duration-fast, 120ms) ease,
+    opacity var(--dsh-duration-fast, 0s) ease,
+    transform var(--dsh-duration-press, 80ms) var(--dsh-ease-out, ease);
 }
 
 .primary:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, scale(0.95));
 }
 
 /* Solid artwork uses a smaller footprint than the thin send arrow. */

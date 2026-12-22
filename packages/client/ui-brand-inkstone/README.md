@@ -35,6 +35,8 @@ The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inks
 <details>
 <summary>Implementation internals — click to expand</summary>
 
+The [theme tokens](src/client/tokens.ts) set the light and dark palettes, transition durations, easing and press feedback. The shared theme does not install Inkstone defaults. Components keep their own selectors, fallback styles and reduced-motion rules. Changing the brand does not replace the workspace layout.
+
 The [registration](src/client/index.ts) installs a theme override and fills `sidebar.brand.mark`, `sidebar.brand.name` and `conversation.hero.brand.mark`. Disposing the plugin removes its overrides and registrations. The [artwork components](src/client/Brand.tsx) use the compact mark in the rail and embedded conversations. The standalone home uses the landscape. Both SVGs select their `#night` colours in dark mode. Each mounted image retries once if its first load fails during startup.
 
 </details>

@@ -494,14 +494,11 @@
   background: transparent;
   cursor: pointer;
   color: var(--dsw-alias-label-secondary);
-  transition:
-    background-color var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: var(--dsh-icon-transition, none);
 }
 
 .iconButton:active {
-  transform: scale(0.92);
+  transform: var(--dsh-press-icon, none);
 }
 
 @media (hover: hover) {
@@ -605,11 +602,11 @@
   transition:
     background-color var(--dsh-duration-press, 120ms) ease,
     border-color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    transform var(--dsh-duration-press, 0s) var(--dsh-ease-out, ease-out);
 }
 
 .newSession:active {
-  transform: scale(0.98);
+  transform: var(--dsh-press-row, none);
 }
 
 @media (hover: hover) {
@@ -848,13 +845,13 @@
   color: var(--dsw-alias-label-caption);
   cursor: pointer;
   transition:
-    opacity var(--dsh-duration-press, 120ms) ease,
-    color var(--dsh-duration-press, 120ms) ease,
-    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    opacity var(--dsh-duration-press, 0s) ease,
+    color var(--dsh-duration-press, 0s) ease,
+    transform var(--dsh-duration-press, 0s) var(--dsh-ease-out, ease-out);
 }
 
 .panelUnpin:active {
-  transform: scale(0.9);
+  transform: var(--dsh-press-compact, none);
 }
 
 .panelUnpin:focus-visible {

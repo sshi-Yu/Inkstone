@@ -33,7 +33,7 @@
   box-shadow: var(--dsw-shadow-lv3);
   transform: translateX(-50%);
   animation:
-    dsh-toast-in 220ms var(--dsh-ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    dsh-toast-in var(--dsh-duration-panel, 160ms) var(--dsh-ease-out, ease-out),
     dsh-toast-fade 1000ms ease var(--dsh-toast-hold, 3000ms) forwards;
 }
 
@@ -66,7 +66,7 @@
   /* The banner surface stays click-through (`pointer-events: none` above);
      only its action text takes the pointer. */
   pointer-events: auto;
-  transition: opacity var(--dsh-duration-press, 120ms) ease;
+  transition: opacity var(--dsh-duration-press, 0s) ease;
 }
 
 @media (hover: hover) {
