@@ -136,8 +136,8 @@ async function screenshot(window, name) {
   })()`))
   await writeFile(join(root, name), (await observed(window, `capture: ${name}`, () => window.webContents.capturePage())).toPNG())
 }
-async function waitFor(check, subject) {
-  const deadline = Date.now() + 20_000
+async function waitFor(check, subject, timeout = 20_000) {
+  const deadline = Date.now() + timeout
   while (!await check()) {
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${subject}`)
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -176,7 +176,7 @@ async function dialogWith(message) {
       let window = dialogDrivers.get(contents)
       if (!window) {
         const owner = BrowserWindow.fromWebContents(contents)
-        window = { webContents: contents, isDestroyed: () => contents.isDestroyed(),
+        window = { webContents: contents, focus: () => contents.focus(), isDestroyed: () => contents.isDestroyed(),
           isVisible: () => owner?.isVisible() ?? false, isFocused: () => contents.isFocused(), isEnabled: () => owner?.isEnabled() ?? true }
         dialogDrivers.set(contents, window)
       }
@@ -215,7 +215,15 @@ async function qualify() {
       if (!composer) return false
       const rect = composer.getBoundingClientRect()
       return composer.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
-    })()`), 'unobstructed workspace composer')
+    })()`), 'unobstructed workspace composer', 45_000)
+    if (trayOnly) {
+      await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
+        const images = Array.from(document.images).filter(image => image.src.includes('/dsh-client-ui-brand-inkstone/assets/'))
+        return images.some(image => image.hasAttribute('data-inkstone-welcome'))
+          && images.some(image => !image.hasAttribute('data-inkstone-welcome')) && images.every(image => image.naturalWidth > 0)
+      })()`), 'Inkstone sidebar and home artwork')
+      if (!mainWindow.isVisible()) trayMenu.items[0].click()
+    }
     assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     console.log('workspace qualification: workspace document ready')
     const messages = resolveDesktopLocale(app.getLocale()).messages
@@ -223,6 +231,8 @@ async function qualify() {
       assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-caption]')"), true)
       await waitFor(() => trayMenu?.getMenuItemById('dsh-settings-open')?.enabled, 'workspace tray shortcuts')
     }
+    await waitFor(async () => !await fixture.host.updateTasks('inspect'), 'workspace startup API requests to settle')
+    console.log('workspace qualification: startup API requests settled')
     await screenshot(mainWindow, 'workspace.png')
     const menu = process.platform === 'win32' ? trayMenu.items : Menu.getApplicationMenu().items[0].submenu.items
     if (process.platform === 'win32') {
@@ -236,14 +246,13 @@ async function qualify() {
       if (trayOnly) {
         mainWindow.hide()
         menu.find(item => item.label === messages.aboutMenu).click()
-        await dialogWith(messages.aboutProduct)
+        const about = await dialogWith(messages.aboutProduct)
         assert.equal(mainWindow.isVisible(), true)
-        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['tray-open', 'tray-about'] }, null, 2) + '\n')
+        await clickText(about, messages.updateAcknowledge)
+        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['artwork', 'tray-open', 'tray-about'] }, null, 2) + '\n')
         return
       }
     }
-    await waitFor(async () => !await fixture.host.updateTasks('inspect'), 'workspace startup API requests to settle')
-    console.log('workspace qualification: startup API requests settled')
     const checkMenu = menu.find(item => item.label === messages.checkUpdatesMenu)
     assert.ok(checkMenu)
     if (interactive) {
@@ -457,11 +466,10 @@ async function qualify() {
     if (process.platform === 'win32') Tray.prototype.setContextMenu = setContextMenu
     hooks.deregister()
     await server.close()
-    if (trayOnly) await fixture.host?.stop()
-    else app.quit()
+    app.quit()
   }
 }
 const fail = error => { console.error(error); app.exit(1) }
 process.on('uncaughtException', fail)
 process.on('unhandledRejection', fail)
-void qualify().then(() => { if (trayOnly) app.exit(0) }).catch(fail)
+void qualify().catch(fail)

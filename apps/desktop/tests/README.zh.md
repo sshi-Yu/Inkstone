@@ -145,7 +145,7 @@ Chromium headless shell revision 1228 已安装在忽略目录 `.desktop-build/p
 
 以下事项不是通过证据，review 时必须保持可见：
 
-- Electron `capturePage()` 捕获单个窗口。Windows 交互观测包含合成弹窗和原生菜单选择，但跨平台 Figma／布局验收与完整录制仍未验证。在 Windows 上，`node --import tsx apps/desktop/scripts/test-workspace-updates.ts --tray` 检查原生托盘菜单的顺序、顶栏没有菜单，并验证“打开”和“关于”能恢复已隐藏的窗口。该命令直接调用已注册的菜单处理器，不模拟系统鼠标操作，也不测试更新或退出确认。
+- Electron `capturePage()` 捕获单个窗口。Windows 交互观测包含合成弹窗和原生菜单选择，但跨平台 Figma／布局验收与完整录制仍未验证。在 Windows 上，`node --import tsx apps/desktop/scripts/test-workspace-updates.ts --tray` 检查 Inkstone 标志与山水插画、原生托盘菜单的顺序、顶栏没有菜单，并验证“打开”和“关于”能恢复已隐藏的窗口。该命令直接调用已注册的菜单处理器，不模拟系统鼠标操作，也不测试更新或退出确认。
 - 开发启动器在此 Windows 工作区遇到指向缺失目标的可选 Linux ARM64 依赖 junction；验收运行器直接链接已有依赖图，不验证该启动器的依赖投影。
 - fixture（测试前置数据）不执行安装器，不覆盖已安装应用，也不证明新版本成功启动。发布前仍需签名 Windows 和 macOS 的已安装版本验收。
 - 包检查和 fixture 结果不代表另一组已安装版本的升级结果。通过所选手测记录启动、失败重试、重启和数据保留情况。

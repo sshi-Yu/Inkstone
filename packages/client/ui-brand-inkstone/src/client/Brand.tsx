@@ -2,15 +2,21 @@
 import type { GlobalStandardProps, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { HeroBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { useState } from 'react'
 import mark from './assets/mark-v2.svg'
 import sunset from './assets/sunset-birds.svg'
 import css from './Brand.module.css'
 
 type Appearance = Pick<GlobalStandardProps, 'useTheme'>
 
-function useArtwork(useTheme: Appearance['useTheme'], asset: string): string {
+function Artwork({ useTheme, size, landscape = false }: Appearance & { size: number; landscape?: boolean }) {
   const dark = useTheme(snapshot => snapshot.active.colorScheme === 'dark')
-  return dark ? `${asset}#night` : asset
+  const asset = landscape ? sunset : mark
+  const [retried, setRetried] = useState(false)
+  return <img key={Number(retried)} className={landscape ? css.landscape : css.art} alt="" draggable={false}
+    data-inkstone-welcome={landscape ? '' : undefined} src={dark ? `${asset}#night` : asset}
+    width={landscape ? 320 : size} height={landscape ? 112 : size}
+    onError={retried ? undefined : () => { setRetried(true) }} />
 }
 
 /**
@@ -18,7 +24,7 @@ function useArtwork(useTheme: Appearance['useTheme'], asset: string): string {
  * @returns The compact mark for the sidebar and rail.
  */
 export function InkstoneMark({ size, useTheme }: SidebarBrandMarkOwnerProps & Appearance) {
-  return <img className={css.art} alt="" draggable={false} src={useArtwork(useTheme, mark)} width={size} height={size} />
+  return <Artwork size={size} useTheme={useTheme} />
 }
 
 /**
@@ -34,7 +40,5 @@ export function InkstoneName({ t }: PropsLocale<'common'>) {
  * @returns A landscape on the standalone home and a compact mark in embedded views.
  */
 export function WelcomeArtwork({ size, standalone, useTheme }: HeroBrandMarkOwnerProps & Appearance) {
-  const src = useArtwork(useTheme, standalone ? sunset : mark)
-  if (!standalone) return <img className={css.art} alt="" draggable={false} src={src} width={size} height={size} />
-  return <img className={css.landscape} data-inkstone-welcome="" alt="" draggable={false} src={src} width={320} height={112} />
+  return <Artwork size={size} useTheme={useTheme} landscape={standalone} />
 }
