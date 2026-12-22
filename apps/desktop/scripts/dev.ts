@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import type { DesktopRelease } from '../src/release.ts'
+import { WINDOWS_DEV_ICON } from '../src/windows-layout.ts'
 import { developmentRuntimeDirectory, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
 import { prepareDevelopmentProject } from './development-project.ts'
 import { prepareDevelopmentApp } from './development-app.ts'
@@ -136,6 +137,10 @@ async function main(): Promise<void> {
     target: resolveDesktopBuildTarget(),
   })
   await preparePrimaryRuntime()
+  if (process.platform === 'win32') {
+    const { prepareDevelopmentIcon } = await import('./development-icon.ts')
+    await prepareDevelopmentIcon(join(APP_ROOT, WINDOWS_DEV_ICON))
+  }
   await launchElectron()
 }
 

@@ -199,6 +199,7 @@ const harness = await vi.hoisted(async () => {
     getVersion: () => '1.0.0',
     getAppPath: (): string => 'desktop-test-app',
     setAppLogsPath: vi.fn(),
+    setAppUserModelId: vi.fn(),
     getPath: vi.fn<(name: string) => string>(),
     setAboutPanelOptions: vi.fn<(options: Electron.AboutPanelOptionsOptions) => void>(),
     requestSingleInstanceLock: () => true,
@@ -1433,6 +1434,22 @@ describe('desktop main startup', () => {
     window.emit('minimize')
     expect(window.setVibrancy).not.toHaveBeenCalled()
     expect(window.setBackgroundColor).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('uses a separate Windows taskbar group and icon only in development (packaged: %s)', async (packaged) => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    harness.app.isPackaged = packaged
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    const setIcon = vi.fn()
+    harness.app.emit('browser-window-created', {}, { setIcon })
+    if (packaged) {
+      expect(harness.app.setAppUserModelId).not.toHaveBeenCalled()
+      expect(setIcon).not.toHaveBeenCalled()
+    } else {
+      expect(harness.app.setAppUserModelId).toHaveBeenCalledExactlyOnceWith('Inkstone.Development')
+      expect(setIcon).toHaveBeenCalledExactlyOnceWith(join('desktop-test-app', '.desktop-build', 'development', 'inkstone.ico'))
+    }
   })
 
   it.each([false, true])('enables the Windows brand menu only in development (packaged: %s)', async (packaged) => {

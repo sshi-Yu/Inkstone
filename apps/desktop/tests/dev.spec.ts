@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { afterEach, expect, it, vi } from 'vitest'
 import { prepareDevelopmentApp } from '../scripts/development-app.ts'
+import { prepareDevelopmentIcon } from '../scripts/development-icon.ts'
 import { nativeBuildEnvironment } from '../scripts/native-package-builds.mjs'
 
 const state = vi.hoisted(() => ({ nativeStatus: 0, helperStatus: 0 }))
@@ -27,6 +28,7 @@ vi.mock('node:fs', async importOriginal => ({
 }))
 vi.mock('node:module', () => ({ createRequire: () => () => 'fixture-electron' }))
 vi.mock('../scripts/development-app.ts', () => ({ prepareDevelopmentApp: vi.fn(() => 'fixture-macos-launcher') }))
+vi.mock('../scripts/development-icon.ts', () => ({ prepareDevelopmentIcon: vi.fn() }))
 vi.mock('../scripts/development-project.ts', () => ({ prepareDevelopmentProject: vi.fn() }))
 vi.mock('../scripts/prepare-primary-runtime.ts', () => ({ preparePrimaryRuntime: vi.fn(async () => {}) }))
 vi.mock('../scripts/native-package-builds.mjs', () => ({ nativeBuildEnvironment: vi.fn(() => ({ VSCMD_ARG_TGT_ARCH: 'x64' })) }))
@@ -77,10 +79,12 @@ it.each(['darwin', 'win32'] as const)('builds the native addons before launching
   }
   expect(calls.at(-1)![0]).toBe(platform === 'darwin' ? 'fixture-macos-launcher' : 'fixture-electron')
   expect(prepareDevelopmentApp).toHaveBeenCalledTimes(platform === 'darwin' ? 1 : 0)
+  expect(prepareDevelopmentIcon).toHaveBeenCalledTimes(platform === 'win32' ? 1 : 0)
 })
 
 it.each(['darwin', 'win32'] as const)('keeps --skip-build from compiling native addons on %s', async (platform) => {
   const { calls } = await develop(platform, true)
+  expect(prepareDevelopmentIcon).toHaveBeenCalledTimes(platform === 'win32' ? 1 : 0)
   expect(calls).toHaveLength(1)
   expect(calls[0]![0]).toBe(platform === 'darwin' ? 'fixture-macos-launcher' : 'fixture-electron')
 })
