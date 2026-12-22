@@ -54,7 +54,7 @@
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .logoRow {
   height: auto;
   min-height: 44px;
-  padding: 2px 2px 6px 6px;
+  padding: 2px 4px 4px 6px;
   align-items: center;
   justify-content: space-between;
   overflow: visible;
@@ -63,22 +63,31 @@
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brand {
   flex: 0 1 auto;
   height: auto;
-  padding: 5px 8px 5px 5px;
-  margin-left: -3px;
+  padding: 4px;
+  margin-left: -2px;
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-primary);
   -webkit-app-region: no-drag;
 }
 
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandIdentity {
-  gap: 10px;
-  height: 28px;
+  gap: 0;
+  height: 32px;
   transform: none;
 }
 
+:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandName {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandMark {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -86,8 +95,8 @@
 }
 
 :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandMark img {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 :global([data-windows-titlebar]) .toggle {
@@ -125,7 +134,7 @@
   height: 0;
 }
 
-:global([data-windows-titlebar]) .root:not(.collapsed) .brand {
+:global(html:not([data-platform='win32'])[data-windows-titlebar]) .root:not(.collapsed) .brand {
   padding-left: 8px;
 }
 
@@ -265,7 +274,7 @@
 
 /* The width follows the frame's track easing, which its owner props report. */
 .root[data-sidebar-animating] {
-  transition: width var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: width var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 /* Collapse phase 1: the whole frozen-width content fades out in place over

@@ -228,23 +228,21 @@ export function AppFrame({
   // chase the live window edge. The counter restarts the settle window when a
   // re-toggle interrupts a running transition.
   const [animating, setAnimating] = useState(0)
-  const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
+  const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}:${cols.sidebar}:${cols.rightbar}`
   const previousToggle = useRef(trackToggle)
   const previousViewport = useRef(viewport)
+  const wasDragging = useRef(false)
   // Arm the transition before child layout effects measure the new column widths.
-  const animateTracks = previousViewport.current === viewport && (animating > 0 || previousToggle.current !== trackToggle)
+  const trackChanged = previousToggle.current !== trackToggle
+  const instantResize = previousViewport.current !== viewport || (trackChanged && (dragging || wasDragging.current))
+  const animateTracks = !instantResize && (animating > 0 || trackChanged)
   useLayoutEffect(() => {
-    const viewportChanged = previousViewport.current !== viewport
+    wasDragging.current = dragging
     previousViewport.current = viewport
-    if (viewportChanged) {
-      previousToggle.current = trackToggle
-      setAnimating(0)
-      return
-    }
-    if (previousToggle.current === trackToggle) return
     previousToggle.current = trackToggle
-    setAnimating(token => token + 1)
-  }, [trackToggle, viewport])
+    if (instantResize) setAnimating(0)
+    else if (trackChanged) setAnimating(token => token + 1)
+  }, [dragging, instantResize, trackChanged, trackToggle, viewport])
   useEffect(() => {
     if (animating === 0) return
     const frame = frameRef.current

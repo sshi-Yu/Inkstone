@@ -1,5 +1,7 @@
 .frame {
   --dsh-workbench-inset: 6px;
+  --dsh-layout-duration: var(--dsh-duration-panel, var(--ds-transition-duration-slow));
+  --dsh-layout-easing: var(--dsh-ease-out, var(--ds-ease-in-out));
   position: relative; /* anchors the drag handles, which straddle column borders */
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -7,6 +9,20 @@
   box-sizing: border-box;
   overflow: hidden;
   background: var(--dsw-alias-bg-base);
+  opacity: 1;
+  transition: opacity var(--dsh-duration-panel, 220ms) var(--dsh-ease-out, ease-out);
+}
+
+@starting-style {
+  .frame {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame {
+    transition: none;
+  }
 }
 
 /* Only discrete collapse/expand and fold changes ease the tracks (the TSX holds
@@ -15,7 +31,7 @@
    an eased track chases the live window edge and the centre column visibly
    rubber-bands while the user resizes the window. */
 .frame[data-animating] {
-  transition: grid-template-columns var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: grid-template-columns var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 /* Dragging writes widths at pointer cadence; easing them would detach the
@@ -179,6 +195,10 @@
   --dsh-frame-chrome-top: var(--dsh-frame-top-clearance);
 }
 
+:global(html[data-windows-titlebar]:has([data-windows-caption])) {
+  --dsh-frame-chrome-top: 0px;
+}
+
 /* Portalled overlays share a viewport inset without adding space to entry pages. */
 :global(html[data-platform='darwin']),
 :global(html[data-windows-titlebar]) {
@@ -332,7 +352,7 @@
    during collapse/expand; instant at steady state (viewport-driven moves)
    and while dragging. */
 .frame[data-animating] .handle {
-  transition: left var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: left var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 .frame[data-dragging] .handle {
@@ -398,15 +418,15 @@
   border-right: none;
   transform: none;
   visibility: visible;
-  transition: transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: transform var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 .frame[data-sidebar-drawer][data-sidebar-collapsed] .sidebarCol {
   transform: translateX(-100%);
   visibility: hidden;
   transition:
-    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
-    visibility 0s linear var(--ds-transition-duration-slow);
+    transform var(--dsh-layout-duration) var(--dsh-layout-easing),
+    visibility 0s linear var(--dsh-layout-duration);
 }
 
 .frame[data-sidebar-drawer][data-sidebar-instant] .sidebarCol {
@@ -421,7 +441,7 @@
   backdrop-filter: var(--dsw-mask-blur);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: opacity var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 .frame[data-sidebar-drawer]:not([data-sidebar-collapsed]) .drawerMask {

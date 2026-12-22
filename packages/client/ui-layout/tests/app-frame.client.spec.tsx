@@ -547,6 +547,21 @@ describe('AppFrame right panel presentation', () => {
     expect(frame.dataset.animating).toBeUndefined()
   })
 
+  it('eases a discrete width change but applies a final pointer delta immediately', () => {
+    const { frame, instance } = mountFrame()
+    act(() => { instance.actions.setSidebar(320) })
+    expect(frame.dataset.animating).toBe('true')
+    const handle = handleFor(frame, 'sidebar')
+    pointer(handle, 'pointerdown', 320)
+    pointer(handle, 'pointerup', 350)
+    expect(tracks(frame)[0]).toBe(350)
+    expect(frame.dataset.animating).toBeUndefined()
+    act(() => { instance.actions.openRightbar(true, false) })
+    act(() => { frame.dispatchEvent(Object.assign(new Event('transitionend'), { propertyName: 'grid-template-columns' })) })
+    act(() => { instance.actions.setRightbar(520) })
+    expect(frame.dataset.animating).toBe('true')
+  })
+
   it('lands the responsive auto-collapse instantly, keeping user toggles eased', () => {
     const { frame, instance } = mountFrame()
     // Shrinking across the breakpoint flips the collapse in the same update as
