@@ -1,0 +1,17 @@
+@media (prefers-reduced-motion: no-preference) {
+  .tabMenu[data-menu-phase='enter'] {
+    animation: tab-menu-in var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, ease-out);
+  }
+
+  .tabMenu[data-menu-phase='dismiss'] {
+    animation: tab-menu-out var(--dsh-menu-dismiss) ease-in both;
+  }
+}
+
+@keyframes tab-menu-in {
+  from { translate: 0 -4px; }
+}
+
+@keyframes tab-menu-out {
+  to { translate: 0 -2px; }
+}

@@ -147,17 +147,23 @@ export function apply(ctx: ClientContext): void {
     id: 'sidebar.close', target: 'tab', order: 100,
     resolve: ({ sessionId, paneId, tab }) => {
       const tabId = tab.id
-      const tabs = controller.menuTabs(sessionId, paneId, tabId)
-      if (!tabs.close && tabs.all.length === 0) return []
-      const closeMany = (ids: readonly TabId[]) => {
-        for (const id of ids) {
-          if (controller.menuTabs(sessionId, paneId, tabId).all.includes(id)) controller.closeIn(sessionId, id)
+      const current = () => controller.menuTabs(sessionId, paneId, tabId)
+      const tabs = current()
+      const hasOthers = tabs.left.length + tabs.right.length > 0
+      if (!tabs.close && !hasOthers) return []
+      const close = () => { if (current().close) controller.closeIn(sessionId, tabId) }
+      const closeSide = (side: 'left' | 'right') => {
+        for (const id of tabs[side]) {
+          if (current()[side].includes(id)) controller.closeIn(sessionId, id)
         }
       }
+      const closeOthers = () => { closeSide('left'); closeSide('right') }
       return [
-        { id: 'close', commandId: 'page.close' as ShortcutCommandId, icon: { key: 'sidebar.close' }, label: t('menu.close'), disabled: !tabs.close, run: () => { if (controller.menuTabs(sessionId, paneId, tabId).close) controller.closeIn(sessionId, tabId) } },
-        { id: 'others', label: t('menu.closeOthers'), disabled: tabs.all.length === 0, run: () => { closeMany(tabs.all) } },
-        ...tabs.right.length === 0 ? [] : [{ id: 'right', label: t('menu.closeRight'), run: () => { closeMany(tabs.right) } }],
+        { id: 'close', commandId: 'page.close' as ShortcutCommandId, icon: { key: 'sidebar.close' }, label: t('menu.close'), disabled: !tabs.close, run: close },
+        { id: 'others', label: t('menu.closeOthers'), disabled: !hasOthers, run: closeOthers },
+        ...tabs.left.length === 0 ? [] : [{ id: 'left', label: t('menu.closeLeft'), run: () => { closeSide('left') } }],
+        ...tabs.right.length === 0 ? [] : [{ id: 'right', label: t('menu.closeRight'), run: () => { closeSide('right') } }],
+        ...hasOthers ? [{ id: 'all', label: t('menu.closeAll'), run: () => { closeOthers(); close() } }] : [],
       ]
     },
   }), 'sidebar: menu actions')

@@ -316,6 +316,12 @@ function SidebarPanel(panel: PanelProps & { width: number; panelRef: RefObject<H
   // slide; the stylesheet starts items mounted meanwhile at the closed position.
   const [opened, setOpened] = useState(expanded)
   const [opening, setOpening] = useState(false)
+  const [size, setSize] = useState({ width, fullscreen, automatic: panel.autoFullscreen, switching: false })
+  if (size.fullscreen !== fullscreen || size.width !== width || size.automatic !== panel.autoFullscreen) {
+    const switching = expanded && opened && panel.active && size.fullscreen !== fullscreen
+      && !size.automatic && !panel.autoFullscreen
+    setSize({ width, fullscreen, automatic: panel.autoFullscreen, switching })
+  }
   if (opened !== expanded) {
     setOpened(expanded)
     setOpening(expanded && panel.active)
@@ -339,7 +345,13 @@ function SidebarPanel(panel: PanelProps & { width: number; panelRef: RefObject<H
       data-sidebar-right-panel={fullscreen ? 'fullscreen' : 'push'}
       data-sidebar-right-open={expanded || undefined}
       data-sidebar-right-opening={opening || undefined}
-      onTransitionEnd={opening ? () => { setOpening(false) } : undefined}
+      data-sidebar-right-switching={size.switching && expanded && panel.active || undefined}
+      onTransitionEnd={(event) => {
+        if (opening && event.target instanceof Element && event.target.matches('[data-dockkit-host], [data-dockkit-empty], [data-dockkit-divider]')) setOpening(false)
+        if (size.switching && event.target === event.currentTarget && event.propertyName === 'width') {
+          setSize(current => ({ ...current, switching: false }))
+        }
+      }}
       // Dockkit hides individual docked hosts; floating descendants remain accessible.
       aria-hidden={(!expanded && surface.layout.floats.length === 0) || undefined}
     >

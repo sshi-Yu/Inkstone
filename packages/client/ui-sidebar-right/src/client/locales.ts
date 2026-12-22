@@ -10,7 +10,9 @@
 export const zh = {
   'menu.close': '关闭',
   'menu.closeOthers': '关闭其他标签页',
+  'menu.closeLeft': '关闭左侧标签页',
   'menu.closeRight': '关闭右侧标签页',
+  'menu.closeAll': '关闭全部标签页',
   'command.close': '关闭当前页面／窗口',
   'command.refresh': '刷新当前页面',
   'command.noRefresh': '当前页面不支持刷新',
@@ -54,8 +56,10 @@ export type SidebarRightKey = keyof typeof zh
 /** English dictionary, checked against the Chinese key set. */
 export const en = {
   'menu.close': 'Close',
-  'menu.closeOthers': 'Close Other Tabs',
-  'menu.closeRight': 'Close Tabs to the Right',
+  'menu.closeOthers': 'Close other tabs',
+  'menu.closeLeft': 'Close tabs to the left',
+  'menu.closeRight': 'Close tabs to the right',
+  'menu.closeAll': 'Close all tabs',
   'command.close': 'Close current page or window',
   'command.refresh': 'Refresh current page',
   'command.noRefresh': 'This page cannot be refreshed',
@@ -97,7 +101,9 @@ export const en = {
 export const ja = {
   'menu.close': '閉じる',
   'menu.closeOthers': '他のタブを閉じる',
+  'menu.closeLeft': '左側のタブを閉じる',
   'menu.closeRight': '右側のタブを閉じる',
+  'menu.closeAll': 'すべてのタブを閉じる',
   'command.close': '現在のページまたはウィンドウを閉じる',
   'command.refresh': '現在のページを更新',
   'command.noRefresh': 'このページは更新できません',
@@ -139,7 +145,9 @@ export const ja = {
 export const es = {
   'menu.close': 'Cerrar',
   'menu.closeOthers': 'Cerrar otras pestañas',
+  'menu.closeLeft': 'Cerrar pestañas a la izquierda',
   'menu.closeRight': 'Cerrar pestañas a la derecha',
+  'menu.closeAll': 'Cerrar todas las pestañas',
   'command.close': 'Cerrar la página o ventana actual',
   'command.refresh': 'Actualizar la página actual',
   'command.noRefresh': 'Esta página no se puede actualizar',
@@ -181,7 +189,9 @@ export const es = {
 export const fr = {
   'menu.close': 'Fermer',
   'menu.closeOthers': 'Fermer les autres onglets',
+  'menu.closeLeft': 'Fermer les onglets à gauche',
   'menu.closeRight': 'Fermer les onglets à droite',
+  'menu.closeAll': 'Fermer tous les onglets',
   'command.close': 'Fermer la page ou la fenêtre actuelle',
   'command.refresh': 'Actualiser la page actuelle',
   'command.noRefresh': 'Cette page ne peut pas être actualisée',
@@ -223,7 +233,9 @@ export const fr = {
 export const de = {
   'menu.close': 'Schließen',
   'menu.closeOthers': 'Andere Tabs schließen',
+  'menu.closeLeft': 'Tabs links schließen',
   'menu.closeRight': 'Tabs rechts schließen',
+  'menu.closeAll': 'Alle Tabs schließen',
   'command.close': 'Aktuelle Seite oder Fenster schließen',
   'command.refresh': 'Aktuelle Seite aktualisieren',
   'command.noRefresh': 'Diese Seite kann nicht aktualisiert werden',
@@ -265,7 +277,9 @@ export const de = {
 export const ru = {
   'menu.close': 'Закрыть',
   'menu.closeOthers': 'Закрыть другие вкладки',
+  'menu.closeLeft': 'Закрыть вкладки слева',
   'menu.closeRight': 'Закрыть вкладки справа',
+  'menu.closeAll': 'Закрыть все вкладки',
   'command.close': 'Закрыть текущую страницу или окно',
   'command.refresh': 'Обновить текущую страницу',
   'command.noRefresh': 'Эту страницу невозможно обновить',
@@ -307,7 +321,9 @@ export const ru = {
 export const pt = {
   'menu.close': 'Fechar',
   'menu.closeOthers': 'Fechar outras abas',
+  'menu.closeLeft': 'Fechar abas à esquerda',
   'menu.closeRight': 'Fechar abas à direita',
+  'menu.closeAll': 'Fechar todas as abas',
   'command.close': 'Fechar a página ou janela atual',
   'command.refresh': 'Atualizar página atual',
   'command.noRefresh': 'Esta página não pode ser atualizada',

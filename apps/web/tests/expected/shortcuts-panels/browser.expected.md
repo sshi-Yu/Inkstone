@@ -1,11 +1,11 @@
 - tablist:
+  - button "New tab"
   - tab "Browser Close":
     - text: Browser
     - button "Close"
   - tab "Browser Close" [selected]:
     - text: Browser
     - button "Close"
-  - button "New tab"
   - button "Split"
   - button "Fullscreen"
   - button "Collapse right sidebar"

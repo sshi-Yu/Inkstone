@@ -1,20 +1,20 @@
 - tablist:
+  - button "New tab"
   - tab "Files Close":
     - text: Files
     - button "Close"
   - tab "bash Close" [selected]:
     - text: bash
     - button "Close"
-  - button "New tab"
   - button "Split" [disabled]
   - button "Fullscreen"
   - button "Collapse right sidebar"
 - textbox "Terminal"
 - tablist:
+  - button "New tab"
   - tab "Files Close" [selected]:
     - text: Files
     - button "Close"
-  - button "New tab"
   - button "Split" [disabled]
 - text: {{cwd}}/workspace
 - button "Reload"

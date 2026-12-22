@@ -474,7 +474,8 @@ it('closes captured pane tabs and rechecks tabs moved or closed while their menu
   const target = (tab: typeof first) => ({ kind: 'tab', value: { sessionId: SESSION, paneId, tab } }) as const
   const right = h.menus.resolve(target(first))
   expect(right.source.getSnapshot().map(action => [action.id, action.icon !== undefined])).toEqual([
-    ['sidebar.close/close', true], ['sidebar.close/others', false], ['sidebar.close/right', false],
+    ['sidebar.close/close', true], ['sidebar.close/others', false], ['sidebar.close/left', false],
+    ['sidebar.close/right', false], ['sidebar.close/all', false],
   ])
   h.ctx.sidebarRight.closeIn(SESSION, second.id)
   right.select('sidebar.close/right')
@@ -491,5 +492,21 @@ it('closes captured pane tabs and rechecks tabs moved or closed while their menu
   h.ctx.sidebarRight.closeIn(SESSION, fresh.id)
   stale.select('sidebar.close/close')
   expect(instance.getSnapshot().bySession[SESSION]!.layout.tabs[fresh.id]).toBeUndefined()
+  const left = add('left'), middle = add('middle'), last = add('last')
+  const closing = h.menus.resolve(target(middle))
+  closing.select('sidebar.close/left')
+  const remaining = () => instance.getSnapshot().bySession[SESSION]!.layout.tabs
+  expect(remaining()[left.id]).toBeUndefined()
+  expect(remaining()[middle.id]).toBeDefined()
+  expect(remaining()[last.id]).toBeDefined()
+  const all = h.menus.resolve(target(middle))
+  const later = add('later')
+  all.select('sidebar.close/all')
+  expect(Object.keys(remaining())).toEqual([later.id])
+  const removed = add('removed')
+  const obsolete = h.menus.resolve(target(removed))
+  h.ctx.sidebarRight.closeIn(SESSION, removed.id)
+  obsolete.select('sidebar.close/all')
+  expect(Object.keys(remaining())).toEqual([later.id])
   instance.clearPersisted()
 })

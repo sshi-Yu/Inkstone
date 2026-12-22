@@ -52,13 +52,12 @@ async function centre(locator: Locator): Promise<{ x: number; y: number }> {
 /**
  * Press a tab chip and release it over a point.
  *
- * The press stays left of the chip's nested close control. An optional preview
+ * The press stays clear of the chip's leading close control. An optional preview
  * verifies the browser recognized the drop target before the release.
  */
 async function dragTo(page: Page, tab: Locator, to: { x: number; y: number }, preview?: Locator): Promise<void> {
-  const box = await tab.boundingBox()
-  if (box === null) throw new Error('tab is not rendered')
-  const from = { x: box.x + 6, y: box.y + box.height / 2 }
+  await tab.scrollIntoViewIfNeeded()
+  const from = await centre(tab)
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   try {
@@ -518,6 +517,7 @@ describe('web e2e: shipped right Sidebar', () => {
       let hoverFill: string | undefined
       for (const action of [more, expand]) {
         await action.hover()
+        await action.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)))
         const appearance = await action.evaluate((node) => {
           const style = getComputedStyle(node)
           const box = node.getBoundingClientRect()
@@ -580,8 +580,7 @@ describe('web e2e: shipped right Sidebar', () => {
       await expect.poll(async () => await tabTitles(column)).toEqual(['Start'])
       const guideTitle = column.locator('[data-dockkit-tab-title]')
       await expectTitleAlignment(guideTitle)
-      // Even this short, unclosable title has the ordinary edge mask, not the close-button mask.
-      expect(await guideTitle.evaluate(el => getComputedStyle(el).maskImage)).toContain('16px')
+      expect(await guideTitle.evaluate(el => getComputedStyle(el).maskImage)).toBe('none')
       await expect.poll(async () => await column.locator('[data-sidebar-right-guide-entry]').count()).toBe(2)
       expect(await column.locator('[data-sidebar-right-guide-entry="browser"]').count()).toBe(0)
       await column.locator('[data-sidebar-right-guide-entry="files"]').click()
@@ -593,7 +592,7 @@ describe('web e2e: shipped right Sidebar', () => {
       await expect.poll(async () => await tabTitles(column)).toEqual(['Files'])
       const filesTitle = filesTab.locator('[data-dockkit-tab-title]')
       await expectTitleAlignment(filesTitle)
-      expect(await filesTitle.evaluate(el => getComputedStyle(el).maskImage)).toContain('14px')
+      expect(await filesTitle.evaluate(el => getComputedStyle(el).textOverflow)).toBe('ellipsis')
       await column.locator('[data-files-state="tree"]').waitFor({ state: 'visible' })
       expect(await filesTab.locator('[data-dockkit-tab-close]').count()).toBe(1)
       await expect.poll(async () => await addTab.count()).toBe(1)
@@ -1496,7 +1495,8 @@ describe('web e2e: shipped right Sidebar', () => {
       const menu = page.locator('[data-context-menu][role="menu"]')
       await expect.poll(async () => await menu.count()).toBe(1)
 
-      await expect.poll(() => menu.ariaSnapshot()).toBe('- menu:\n  - menuitem "Close"\n  - menuitem "Close Other Tabs"')
+      await expect.poll(() => menu.ariaSnapshot()).toBe('- menu:\n  - menuitem "Close"\n  - menuitem "Close other tabs"\n  - menuitem "Close tabs to the left"\n  - menuitem "Close all tabs"')
+      expect(await menu.evaluate(node => getComputedStyle(node).animationName)).not.toBe('none')
       // The menu hangs below the strip that clips its overflow. Its pixels are
       // its own: a hit test at its centre lands on it, not on whatever the
       // strip would have shown through a clipped box.
@@ -1506,7 +1506,8 @@ describe('web e2e: shipped right Sidebar', () => {
       if (box === null || viewport === null) throw new Error('menu or viewport is not measurable')
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-      await page.keyboard.press('Escape')
+      await menu.getByRole('menuitem', { name: 'Close tabs to the left' }).click()
+      await expect.poll(() => tabTitles(column)).toEqual(['Start'])
 
       expect(tripwire.pageErrors).toEqual([])
       expect(tripwire.warnings).toEqual([])
@@ -1560,6 +1561,32 @@ describe('web e2e: shipped right Sidebar', () => {
       expect(crowded.fadeEnd).toBe(0)
       expect(crowded.scrollLeft).toBeGreaterThanOrEqual(crowded.max - 0.5)
 
+      const strip = column.locator('[data-dockkit-strip-tabs]')
+      const add = column.locator('[data-dockkit-add-tab]')
+      const before = await add.boundingBox()
+      const bounds = await strip.boundingBox()
+      if (before === null || bounds === null) throw new Error('missing tab controls')
+      expect(before.x + before.width).toBeLessThanOrEqual(bounds.x)
+      const widths = await strip.locator('[data-dockkit-tab]').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
+      expect(Math.min(...widths)).toBeGreaterThanOrEqual(100)
+      expect(Math.max(...widths)).toBe(208)
+      const active = strip.locator('[aria-selected="true"]')
+      const close = active.locator('[data-dockkit-tab-close]')
+      const icon = active.locator('[data-dockkit-tab-title] svg').first()
+      await add.hover()
+      await expect.poll(() => close.evaluate(node => getComputedStyle(node).opacity)).toBe('0')
+      expect(await icon.evaluate(node => getComputedStyle(node).opacity)).toBe('1')
+      const titleBox = await active.boundingBox()
+      await active.hover()
+      await expect.poll(() => icon.evaluate(node => getComputedStyle(node).opacity)).toBe('0')
+      expect(await close.evaluate(node => getComputedStyle(node).opacity)).toBe('1')
+      expect(await active.boundingBox()).toEqual(titleBox)
+      expect(await centre(close)).toEqual(await centre(icon))
+      await shot(page, 'preview-tabs-hover')
+      await page.mouse.wheel(0, -130)
+      await expect.poll(async () => (await readStrip(column)).scrollLeft).toBeLessThan(crowded.scrollLeft - 100)
+      expect(await add.boundingBox()).toEqual(before)
+
       // Back to the first chip: the box returns to its start, where only the end fades.
       await column.locator('[data-dockkit-tab]').filter({ hasText: 'Files' }).click()
       await expect.poll(selectedTitle).toBe('Files')
@@ -1599,6 +1626,26 @@ describe('web e2e: shipped right Sidebar', () => {
       expect(clearedStart.leftGap).toBeLessThanOrEqual(24.5)
       expect(clearedStart.fadeStart).toBe(24)
 
+      const selected = strip.locator('[aria-selected="true"]')
+      await selected.click({ button: 'right' })
+      const menu = page.locator('[data-context-menu][role="menu"]')
+      const closeAll = menu.getByRole('menuitem', { name: 'Close all tabs' })
+      await closeAll.waitFor()
+      await page.screenshot({ path: join(SHOT_DIR, 'preview-tabs-menu.png'), animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await menu.waitFor({ state: 'detached' })
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+      try {
+        await selected.click({ button: 'right' })
+        await closeAll.waitFor()
+        expect(await menu.evaluate(node => getComputedStyle(node).animationName)).toBe('none')
+        await page.screenshot({ path: join(SHOT_DIR, 'preview-tabs-menu-dark.png'), animations: 'disabled' })
+        await closeAll.click()
+        await expect.poll(() => column.locator('[data-sidebar-right-open]').count()).toBe(0)
+      } finally {
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' })
+      }
+
       // The reveal stayed inside the chip box: the overflow-hidden frame around the collapsed panel never moved sideways.
       const frame = page.locator('[class*="frame"]').first()
       expect(await frame.evaluate(node => node.scrollLeft)).toBe(0)
@@ -1636,6 +1683,7 @@ describe('web e2e: shipped right Sidebar', () => {
       const rightPane = paneAt(column, 1)
       const moved = files[1]!
       // Moving the active file tab into the top-right pane selects it there.
+      await expect.poll(async () => (await readStrip(paneAt(column, 0))).rightGap).toBeGreaterThanOrEqual(-0.5)
       await dragTo(page, paneAt(column, 0).locator('[data-dockkit-tab]').filter({ hasText: moved }),
         await pointIn(rightPane, 0.5, 0.94))
       await expect.poll(async () => await tabTitles(rightPane)).toEqual(['Start', moved])

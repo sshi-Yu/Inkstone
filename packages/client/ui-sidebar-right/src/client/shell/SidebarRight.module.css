@@ -74,8 +74,8 @@
   transform: translateX(var(--dsh-sidebar-width));
   visibility: hidden;
   transition:
-    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
-    visibility 0s linear var(--ds-transition-duration-slow);
+    transform var(--dsh-layout-duration) var(--dsh-layout-easing),
+    visibility 0s linear var(--dsh-layout-duration);
 }
 
 .panel[data-sidebar-right-open] :global([data-dockkit-host='dock']),
@@ -83,7 +83,7 @@
 .panel[data-sidebar-right-open] :global([data-dockkit-divider]) {
   transform: none;
   visibility: visible;
-  transition: transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+  transition: transform var(--dsh-layout-duration) var(--dsh-layout-easing);
 }
 
 /* An item mounted by the opening has no closed style to slide from; it starts
@@ -108,7 +108,14 @@
    this outer panel declares no additional region. */
 
 :global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] {
-  max-width: calc(100vw - var(--dsh-windows-sidebar-width));
+  width: min(var(--dsh-sidebar-right-panel-width), 100vw - var(--dsh-windows-sidebar-width));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-animating]:not([data-dragging], [data-rightbar-instant])) .panel[data-sidebar-right-open],
+  .panel[data-sidebar-right-switching] {
+    transition: width var(--dsh-layout-duration) var(--dsh-layout-easing);
+  }
 }
 
 :global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'][data-dockkit-pane]) {
@@ -243,16 +250,24 @@
 }
 
 :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true']) {
-  background: var(--dsw-alias-bg-layer-1);
-  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent),
+    0 0 0 0.5px var(--dsw-alias-border-l2);
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]) {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--dsw-radius-xs);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-tertiary);
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+  transition:
+    background-color var(--dsh-duration-fast, 140ms) ease,
+    color var(--dsh-duration-fast, 140ms) ease,
+    box-shadow var(--dsh-duration-fast, 140ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, ease-out);
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-split-button]),
@@ -262,13 +277,16 @@
   padding: 0;
   border-radius: var(--dsw-radius-xs);
   color: var(--dsw-alias-label-tertiary);
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color var(--dsh-duration-fast, 140ms) ease,
+    color var(--dsh-duration-fast, 140ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, ease-out);
 }
 
 @media (hover: hover) {
   :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]):hover {
-    background: var(--dsw-alias-bg-layer-1);
-    box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-2);
+    box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l3);
     color: var(--dsw-alias-label-primary);
   }
   :global([data-windows-caption]) .panel :global([data-dockkit-split-button]):hover:not(:disabled),
@@ -294,7 +312,9 @@
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-panel, 220ms) var(--dsh-ease-out, ease-out);
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-split-control]:has(+ [data-dockkit-strip-chrome])) {
@@ -326,7 +346,9 @@
   border-right-width: var(--dsh-chrome-border, 0px);
   border-radius: var(--dsw-radius-sm) var(--dsh-chrome-end, 0px) var(--dsh-chrome-end, 0px) var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-panel, 220ms) var(--dsh-ease-out, ease-out);
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-split-control] + [data-dockkit-strip-chrome]) {
@@ -365,6 +387,7 @@
 }
 
 :global([data-windows-caption]) .panel :global([data-dockkit-strip]) {
+  gap: 6px;
   padding-block: max(0px, calc((var(--dsh-windows-caption-height) - 28px) / 2));
   padding-left: max(6px, var(--dsh-preview-caption-start));
 }

@@ -25,6 +25,30 @@ import { FloatLayer, type FloatLayerProps } from '../src/client/components/Float
 import { dockPaneIds, getPane } from '../src/client/engine/tree.ts'
 import { TEST_LABELS, asPane, asTab, fileTab, seededController } from './fixtures.client.ts'
 
+function observeSurfaceResize() {
+  const disconnect = vi.fn()
+  let resize: (() => void) | undefined
+  vi.stubGlobal('ResizeObserver', class implements ResizeObserver {
+    readonly unobserve = vi.fn()
+    disconnect = vi.fn()
+
+    constructor(private readonly callback: ResizeObserverCallback) {}
+
+    observe(element: Element): void {
+      if (!element.hasAttribute('data-dockkit-surface')) return
+      this.disconnect = disconnect
+      resize = () => { this.callback([], this) }
+    }
+  })
+  return {
+    disconnect,
+    fire() {
+      if (resize === undefined) throw new Error('expected the surface to observe its own size')
+      resize()
+    },
+  }
+}
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -376,21 +400,7 @@ describe('DockSurface', () => {
   })
 
   it('reports the room readings through onRoom, and re-reads them when the surface resizes', () => {
-    class FakeResizeObserver implements ResizeObserver {
-      static latest: FakeResizeObserver | undefined
-      readonly observe = vi.fn()
-      readonly unobserve = vi.fn()
-      readonly disconnect = vi.fn()
-      constructor(private readonly callback: ResizeObserverCallback) {
-        FakeResizeObserver.latest = this
-      }
-
-      /** What the platform does when the observed element's size changes. */
-      fire(): void {
-        this.callback([], this)
-      }
-    }
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const observer = observeSurfaceResize()
     const controller = seededController()
     controller.setExpanded(true)
     controller.splitPane()
@@ -415,9 +425,6 @@ describe('DockSurface', () => {
         onRoom={onRoom}
       />,
     )
-    const observer = FakeResizeObserver.latest
-    if (observer === undefined) throw new Error('expected the surface to observe its own size')
-    expect(observer.observe).toHaveBeenCalledWith(document.querySelector('[data-dockkit-surface]'))
     expect(onRoom).toHaveBeenLastCalledWith(new Map(panes.map(id => [id, { row: true, column: true }])))
     const readings = onRoom.mock.calls.length
 
@@ -441,21 +448,7 @@ describe('DockSurface', () => {
   // back here depends on whether the control is in the DOM — exactly the
   // feedback the fix breaks.
   it('reads the same room whether hideSplitWhenBlocked has hidden the split control or not', () => {
-    class FakeResizeObserver implements ResizeObserver {
-      static latest: FakeResizeObserver | undefined
-      readonly observe = vi.fn()
-      readonly unobserve = vi.fn()
-      readonly disconnect = vi.fn()
-      constructor(private readonly callback: ResizeObserverCallback) {
-        FakeResizeObserver.latest = this
-      }
-
-      /** What the platform does when the observed element's size changes. */
-      fire(): void {
-        this.callback([], this)
-      }
-    }
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const observer = observeSurfaceResize()
     const controller = seededController()
     controller.setExpanded(true)
     const snapshot = controller.getSnapshot()
@@ -489,8 +482,6 @@ describe('DockSurface', () => {
 
     // Narrowed under the discounted minimum: hidden, and the reading without
     // the control settles hidden.
-    const observer = FakeResizeObserver.latest
-    if (observer === undefined) throw new Error('expected the surface to observe its own size')
     paneWidth = 300
     act(() => { observer.fire() })
     expect(document.querySelector('[data-dockkit-split-button]')).toBeNull()
@@ -1600,10 +1591,31 @@ describe('surface chrome', () => {
     expect(document.querySelector('[data-dockkit-strip-chrome]')).toBeNull()
   })
 
-  // Layout itself is the stylesheet's; what the DOM promises is that every
-  // chip and drop caret sits inside the strip's one shrinking box, and that the
-  // controls after it are the strip's own children, in this order.
-  it('keeps the chips in their own box ahead of the add, split, and chrome controls', () => {
+  it('scrolls an overflowing strip on a vertical wheel without taking over zoom or horizontal input', () => {
+    renderSurface(seededController(), spyIntents())
+    const strip = document.querySelector<HTMLElement>('[data-dockkit-strip-tabs]')!
+    const scrollBy = vi.fn()
+    Object.defineProperties(strip, {
+      scrollBy: { value: scrollBy },
+      clientWidth: { value: 300 },
+      clientHeight: { value: 28 },
+      scrollWidth: { value: 300, configurable: true },
+    })
+    expect(fireEvent.wheel(strip, { deltaY: 60 })).toBe(true)
+    Object.defineProperty(strip, 'scrollWidth', { value: 750 })
+    expect(fireEvent.wheel(strip, { deltaY: 60, ctrlKey: true })).toBe(true)
+    expect(fireEvent.wheel(strip, { deltaY: 60, shiftKey: true })).toBe(true)
+    expect(fireEvent.wheel(strip, { deltaY: 5, deltaX: 60 })).toBe(true)
+    expect(scrollBy).not.toHaveBeenCalled()
+    expect(fireEvent.wheel(strip, { deltaY: 60 })).toBe(false)
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 60, behavior: 'instant' })
+    fireEvent.wheel(strip, { deltaY: -2, deltaMode: WheelEvent.DOM_DELTA_LINE })
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: -56, behavior: 'instant' })
+    fireEvent.wheel(strip, { deltaY: 1, deltaMode: WheelEvent.DOM_DELTA_PAGE })
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: 300, behavior: 'instant' })
+  })
+
+  it('keeps the scrollable chips between add and the split and chrome controls', () => {
     const controller = seededController()
     controller.openContent({ contentId: 'dsh-resource://file/session/s/a.txt', title: 'a.txt', kind: 'file' })
     const snapshot = controller.getSnapshot()
@@ -1625,7 +1637,7 @@ describe('surface chrome', () => {
       if (child.hasAttribute('data-dockkit-strip-chrome')) return 'chrome'
       return 'fill'
     }
-    expect([...(strip?.children ?? [])].map(role)).toEqual(['tabs', 'add', 'fill', 'split', 'chrome'])
+    expect([...(strip?.children ?? [])].map(role)).toEqual(['add', 'tabs', 'fill', 'split', 'chrome'])
     expect(strip?.querySelectorAll('[data-dockkit-strip-tabs] [data-dockkit-tab]')).toHaveLength(2)
     expect(strip?.querySelectorAll(':scope > [data-dockkit-tab]')).toHaveLength(0)
   })

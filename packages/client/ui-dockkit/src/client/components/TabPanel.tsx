@@ -5,7 +5,7 @@
  * @see [Interaction rules worth keeping](../../../README.md#interaction-rules-worth-keeping)
  */
 import type { KeyboardEvent } from 'react'
-import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import clsx from 'clsx'
 import { IconCloseFillRegular, IconPlusOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -189,6 +189,20 @@ function useActiveChipInView(
     if (recorded !== undefined) jumpTo(element, recorded)
     alignChip(chip, first && recorded === undefined ? 'instant' : 'auto')
   }, [box, chips, tabs, activeTabId, paneId, offsets])
+  useEffect(() => {
+    const element = box.current
+    const chip = activeTabId === undefined ? undefined : chips.get(activeTabId)
+    if (element === null || chip === undefined || typeof ResizeObserver === 'undefined') return undefined
+    let previousWidth = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      const width = element.clientWidth
+      if (width === previousWidth) return
+      previousWidth = width
+      if (width > 0) alignChip(chip, 'instant')
+    })
+    observer.observe(element)
+    return () => { observer.disconnect() }
+  }, [box, chips, activeTabId, paneId])
 }
 
 /** Why the split control cannot act right now. */
@@ -232,6 +246,22 @@ export function TabStrip({ state, pane, callbacks, offsets }: TabStripProps): Re
   const [chips] = useState(() => new Map<TabId, HTMLElement>())
   const stripTabs = useRef<HTMLDivElement | null>(null)
   useActiveChipInView(stripTabs, chips, pane.tabs, pane.activeTabId, pane.id, offsets)
+  useEffect(() => {
+    const strip = stripTabs.current
+    if (strip === null) return undefined
+    const scroll = (event: WheelEvent): void => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || event.deltaX !== 0 || event.deltaY === 0 || strip.scrollWidth <= strip.clientWidth) return
+      const units = event.deltaMode
+      let step = 1
+      if (units === WheelEvent.DOM_DELTA_LINE) step = strip.clientHeight
+      if (units === WheelEvent.DOM_DELTA_PAGE) step = strip.clientWidth
+      event.preventDefault()
+      strip.scrollBy({ left: event.deltaY * step, behavior: 'instant' })
+    }
+    strip.addEventListener('wheel', scroll, { passive: false })
+    return () => { strip.removeEventListener('wheel', scroll) }
+  }, [])
   const block = callbacks.splitBlock(pane.id)
   const target = callbacks.dropTarget
   const stripIndex = target !== undefined && target.kind === 'strip' && target.paneId === pane.id
@@ -260,6 +290,22 @@ export function TabStrip({ state, pane, callbacks, offsets }: TabStripProps): Re
     // float's own subtraction and swallows the panel's header and controls.
     <div className={css.tabStrip} role="tablist" data-dockkit-strip={pane.id}
       data-window-drag={state.floats.length === 0 ? true : undefined}>
+      {callbacks.canAddTab(pane.id) && (
+        <Tooltip label={callbacks.labels.addTab} side="bottom" delayMs={500}>
+          <button
+            type="button"
+            className={css.addTab}
+            aria-label={callbacks.labels.addTab}
+            data-dockkit-add-tab={pane.id}
+            onClick={(event) => {
+              event.stopPropagation()
+              callbacks.onAddTab(pane.id)
+            }}
+          >
+            <IconPlusOutlineRegular size={14} />
+          </button>
+        </Tooltip>
+      )}
       <div ref={stripTabs} className={css.stripTabs} role="presentation" data-dockkit-strip-tabs={pane.id} data-window-drag-exclude>
         {pane.tabs.map((tabId, index) => {
           const tab = getTab(state, tabId)
@@ -367,22 +413,6 @@ export function TabStrip({ state, pane, callbacks, offsets }: TabStripProps): Re
         })}
         {stripIndex === pane.tabs.length && <div className={clsx(css.slot, css.slotCaret)} data-dockkit-caret={stripIndex} />}
       </div>
-      {callbacks.canAddTab(pane.id) && (
-        <Tooltip label={callbacks.labels.addTab} side="bottom" delayMs={500}>
-          <button
-            type="button"
-            className={css.addTab}
-            aria-label={callbacks.labels.addTab}
-            data-dockkit-add-tab={pane.id}
-            onClick={(event) => {
-              event.stopPropagation()
-              callbacks.onAddTab(pane.id)
-            }}
-          >
-            <IconPlusOutlineRegular size={14} />
-          </button>
-        </Tooltip>
-      )}
       <div className={css.stripFill} data-dockkit-strip-fill />
       {!(callbacks.hideSplitWhenBlocked && block !== undefined) && (
         <Tooltip label={block === undefined ? callbacks.labels.splitPane : splitBlockedTitle(callbacks.labels, block)} shortcutKeys={callbacks.labels.splitPaneKeys} side="bottom" delayMs={500} openOnClick={block !== undefined}>

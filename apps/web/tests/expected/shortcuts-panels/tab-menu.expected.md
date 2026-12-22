@@ -1,3 +1,3 @@
 - menu:
   - menuitem "Close"
-  - menuitem "Close Other Tabs" [disabled]
+  - menuitem "Close other tabs" [disabled]

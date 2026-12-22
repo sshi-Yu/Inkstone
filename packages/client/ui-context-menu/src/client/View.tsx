@@ -7,6 +7,7 @@ import type { Shortcuts, ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-sh
 import type { createMenuStore } from './store.ts'
 import type { MenuActionView } from './types.ts'
 import { isContextMenuTrigger } from './external-trigger.ts'
+import css from './View.module.css'
 
 /**
  * @param actions - plain presentation.
@@ -50,6 +51,7 @@ export function MenuOverlay({ useStore, actions, renderSlot, close, select, retu
   const dismissNotice = useCallback(() => { actions.notify(null) }, [actions])
   return <>
     <Menu key={occurrence} open={target !== null} anchor={null} portal autoFocus contextual returnFocus={returnFocus}
+      listClassName={target?.kind === 'tab' ? css.tabMenu : undefined}
       submenuBackLabel={t('back')} isExternalTrigger={isContextMenuTrigger}
       exiting={closing ? replacing ? 'replace' : 'dismiss' : undefined}
       anchorPoint={point}

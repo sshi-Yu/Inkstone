@@ -360,14 +360,17 @@ export class SidebarRightController implements ISidebarRight {
    * @param tabId - anchor tab.
    * @returns closeable ids in display order, or empty sets after the anchor moves or closes.
    */
-  menuTabs(sessionId: SessionId, paneId: PaneId, tabId: TabId): { all: readonly TabId[]; right: readonly TabId[]; close: boolean } {
+  menuTabs(sessionId: SessionId, paneId: PaneId, tabId: TabId) {
     const surface = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]
     const pane = surface?.layout.nodes[paneId]
-    if (surface === undefined || pane?.kind !== 'pane' || !pane.tabs.includes(tabId)) return { all: [], right: [], close: false }
+    if (surface === undefined || pane?.kind !== 'pane' || !pane.tabs.includes(tabId)) return { left: [], right: [], close: false }
     const index = pane.tabs.indexOf(tabId)
     const closeable = (id: TabId) => canCloseTab(surface, id)
-    return { close: closeable(tabId), all: pane.tabs.filter(id => id !== tabId && closeable(id)),
-      right: pane.tabs.slice(index + 1).filter(closeable) }
+    return {
+      close: closeable(tabId),
+      left: pane.tabs.slice(0, index).filter(closeable),
+      right: pane.tabs.slice(index + 1).filter(closeable),
+    }
   }
 
   /**
