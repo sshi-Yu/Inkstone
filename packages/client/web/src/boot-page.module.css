@@ -1,86 +1,350 @@
 /* The framework-free boot page cannot depend on theme delivery succeeding. */
 
 .boot {
-  --dsh-boot-label-primary: #0f1115;
-  --dsh-boot-label-secondary: #61666b;
-  --dsh-boot-label-tertiary: #81858c;
-  --dsh-boot-border: rgb(0 0 0 / 10%);
-  --dsh-boot-brand: #0f1115;
+  --dsh-boot-bg: #f2f2ed;
+  --dsh-boot-surface: #fafaf7;
+  --dsh-boot-label-primary: #1e2521;
+  --dsh-boot-label-secondary: #505853;
+  --dsh-boot-label-tertiary: #6f7872;
+  --dsh-boot-border: rgba(30, 37, 33, 0.09);
+  --dsh-boot-brand: #1e2521;
+  --dsh-boot-sun: #b3422b;
+  --dsh-boot-sun-glow: rgba(179, 66, 43, 0.16);
+  --dsh-boot-radius: 12px;
+  --dsh-boot-ease: cubic-bezier(0.23, 1, 0.32, 1);
 
+  position: relative;
   height: 100%;
   display: grid;
   place-items: center;
+  overflow: hidden;
   background: var(--dsw-alias-bg-base, var(--dsh-boot-bg, Canvas));
+  color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  user-select: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-ds-theme-source='light'])) .boot {
+    --dsh-boot-bg: #161817;
+    --dsh-boot-surface: #1f2320;
+    --dsh-boot-label-primary: #eceee8;
+    --dsh-boot-label-secondary: #b4bcb5;
+    --dsh-boot-label-tertiary: #879189;
+    --dsh-boot-border: rgba(236, 238, 232, 0.1);
+    --dsh-boot-brand: #eceee8;
+    --dsh-boot-sun: #e0765a;
+    --dsh-boot-sun-glow: rgba(224, 118, 90, 0.22);
+  }
 }
 
 :global(body[data-ds-dark-theme]) .boot {
-  --dsh-boot-label-primary: #f9fafb;
-  --dsh-boot-label-secondary: #cfd3d6;
-  --dsh-boot-label-tertiary: #adb2b8;
-  --dsh-boot-border: rgb(255 255 255 / 12%);
-  --dsh-boot-brand: #f9fafb;
+  --dsh-boot-bg: #161817;
+  --dsh-boot-surface: #1f2320;
+  --dsh-boot-label-primary: #eceee8;
+  --dsh-boot-label-secondary: #b4bcb5;
+  --dsh-boot-label-tertiary: #879189;
+  --dsh-boot-border: rgba(236, 238, 232, 0.1);
+  --dsh-boot-brand: #eceee8;
+  --dsh-boot-sun: #e0765a;
+  --dsh-boot-sun-glow: rgba(224, 118, 90, 0.22);
+}
+
+/* Soft ambient dawn light emanating behind the emblem. */
+.boot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at 50% 44%,
+    var(--dsh-boot-sun-glow),
+    transparent 68%
+  );
+  opacity: 0.75;
 }
 
 .card {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  padding: 24px;
+  animation: boot-card-in 420ms var(--dsh-boot-ease) both;
 }
 
-.wordmark {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+@keyframes boot-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.hint {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary, var(--dsh-boot-label-tertiary));
-}
-
-.spinner {
+/* Interactive emblem stage: orbital arc + sunrise aura + Inkstone mountains. */
+.stage {
   position: relative;
-  width: 20px;
-  height: 20px;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  cursor: pointer;
   border-radius: 50%;
   corner-shape: round;
-  border: 2px solid var(--dsw-alias-border-l2, var(--dsh-boot-border));
-  animation: spin 0.8s linear infinite;
+  --dsh-boot-px: 0px;
+  --dsh-boot-py: 0px;
+  transition: transform 180ms var(--dsh-boot-ease);
+}
+
+.stage:active {
+  transform: scale(0.94);
+}
+
+.aura {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: radial-gradient(circle, var(--dsh-boot-sun-glow) 0%, transparent 72%);
+  opacity: calc(0.5 + var(--dsh-boot-progress, 0) * 0.5);
+  animation: boot-aura-breathe 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes boot-aura-breathe {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: calc(0.45 + var(--dsh-boot-progress, 0) * 0.4);
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: calc(0.75 + var(--dsh-boot-progress, 0) * 0.25);
+  }
+}
+
+/* Orbital ink-ring progress arc around the emblem. */
+.spinner {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsh-boot-border));
+  box-sizing: border-box;
+  animation: spin 1.6s linear infinite;
+  pointer-events: none;
 }
 
 .spinner::after {
   content: '';
   position: absolute;
-  inset: -2px;
+  inset: -1px;
   border-radius: 50%;
   corner-shape: round;
   background: conic-gradient(
+    var(--dsh-boot-sun) 0deg,
     var(--dsw-alias-brand-primary, var(--dsh-boot-brand)) var(--dsh-boot-arc, 72deg),
     transparent 0
   );
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 0);
+  opacity: 0.85;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
+.emblem {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+}
+
+.sunLayer {
+  transform: translate(
+    calc(var(--dsh-boot-px, 0px) * 1),
+    calc(var(--dsh-boot-py, 0px) * 1 + (1 - var(--dsh-boot-progress, 0)) * 9px)
+  );
+  transition: transform 320ms var(--dsh-boot-ease);
+}
+
+.sun {
+  fill: var(--dsh-boot-sun);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boot-sun-pulse 3.6s ease-in-out infinite;
+}
+
+@keyframes boot-sun-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.ridgeBack {
+  fill: currentColor;
+  opacity: 0.86;
+  transform: translate(
+    calc(var(--dsh-boot-px, 0px) * -0.45),
+    calc(var(--dsh-boot-py, 0px) * -0.35)
+  );
+  transition: transform 320ms var(--dsh-boot-ease);
+  animation: boot-ridge-in 520ms var(--dsh-boot-ease) both;
+}
+
+.ridgeFront {
+  fill: currentColor;
+  transform: translate(
+    calc(var(--dsh-boot-px, 0px) * -0.25),
+    calc(var(--dsh-boot-py, 0px) * -0.2)
+  );
+  transition: transform 320ms var(--dsh-boot-ease);
+  animation: boot-ridge-in 520ms var(--dsh-boot-ease) 70ms both;
+}
+
+@keyframes boot-ridge-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Expanding ink ripple emitted when clicking the emblem. */
+.ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  corner-shape: round;
+  border: 1px solid var(--dsh-boot-sun);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0.65;
+  animation: boot-ripple 720ms var(--dsh-boot-ease) forwards;
+}
+
+@keyframes boot-ripple {
+  to {
+    transform: translate(-50%, -50%) scale(8.5);
+    opacity: 0;
+  }
+}
+
+.boot[data-dsh-boot-failed] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+  overflow: auto;
+}
+
+.boot[data-dsh-boot-failed] .sun {
+  opacity: 0.35;
+  animation: none;
+}
+
+.boot[data-dsh-boot-failed] .spinner,
+.boot[data-dsh-boot-failed] .aura {
+  display: none;
+}
+
+.wordmark {
+  font-family: var(--dsw-font-family-brand, 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+}
+
+/* Hairline mineral progress rail with a soft vermilion leading bead. */
+.progress {
+  position: relative;
+  width: 152px;
+  height: 2px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-border-l2, var(--dsh-boot-border));
+  overflow: visible;
+}
+
+.progressFill {
+  position: relative;
+  height: 100%;
+  width: calc(max(0.08, var(--dsh-boot-progress, 0)) * 100%);
+  border-radius: 999px;
+  corner-shape: round;
+  background: linear-gradient(90deg, var(--dsh-boot-brand), var(--dsh-boot-sun));
+  transition: width 260ms var(--dsh-boot-ease);
+}
+
+.progressFill::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsh-boot-sun);
+  box-shadow: 0 0 8px var(--dsh-boot-sun-glow);
+  transform: translate(50%, -50%);
+}
+
+.statusRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.hint {
+  color: var(--dsw-alias-label-tertiary, var(--dsh-boot-label-tertiary));
+}
+
+.counter {
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary, var(--dsh-boot-label-secondary));
+  opacity: 0.72;
+}
+
+.counter:empty {
+  display: none;
+}
+
 .failed {
-  max-width: 480px;
+  box-sizing: border-box;
+  max-width: min(480px, 100%);
+  user-select: text;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--dsw-radius-md, var(--dsh-boot-radius));
+  border: 0.5px solid var(--dsw-alias-border-l2, var(--dsh-boot-border));
+  background: var(--dsw-alias-bg-layer-1, var(--dsh-boot-surface));
 }
 
 .failedTitle {
   font-size: 14px;
   line-height: 22px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
 }
 
@@ -101,4 +365,42 @@
   line-height: 18px;
   color: var(--dsw-alias-label-secondary, var(--dsh-boot-label-secondary));
   white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .aura,
+  .spinner,
+  .sun,
+  .ridgeBack,
+  .ridgeFront,
+  .ripple {
+    animation: none;
+  }
+
+  .stage,
+  .sunLayer,
+  .ridgeBack,
+  .ridgeFront,
+  .progressFill {
+    transition: none;
+  }
+
+  .stage:active {
+    transform: none;
+  }
+
+  .stage {
+    cursor: default;
+  }
+
+  .sunLayer,
+  .ridgeBack,
+  .ridgeFront {
+    transform: none;
+  }
+
+  .ripple {
+    display: none;
+  }
 }

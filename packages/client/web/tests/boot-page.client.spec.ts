@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BootPage } from '../src/boot-page.ts'
 
-afterEach(() => { document.body.innerHTML = '' })
+afterEach(() => {
+  document.body.innerHTML = ''
+  document.title = ''
+  vi.unstubAllGlobals()
+})
 
 function mount() {
   const el = document.createElement('div')
@@ -19,18 +23,33 @@ describe('BootPage', () => {
   })
 
   it('keeps loading while entries are active or loading', () => {
+    document.title = 'Inkstone'
     const { el, page } = mount()
     page.setTotal(2)
+    expect(el.textContent).toContain('Inkstone')
+    expect(el.textContent).toContain('0 / 2')
     const spinner = el.querySelector<HTMLElement>('[data-dsh-boot-spinner]')
     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('72deg')
     page.setState('a', 'active')
+    expect(el.textContent).toContain('1 / 2')
+    expect(el.querySelector('[data-dsh-boot]')?.hasAttribute('style')).toBe(false)
     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('180deg')
     page.setState('b', 'loading')
     expect(el.querySelector('[data-dsh-boot-spinner]')).toBe(spinner)
     page.setState('b', 'active')
+    expect(el.textContent).toContain('2 / 2')
     expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('288deg')
     expect(el.textContent).toContain('Loading plugins…')
     expect(el.textContent).not.toContain('Failed to load plugins')
+  })
+
+  it('does not append click effects when motion is reduced', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { el } = mount()
+    const stage = el.querySelector('[data-dsh-boot-spinner]')!.parentElement!
+    const children = stage.childElementCount
+    stage.click()
+    expect(stage.childElementCount).toBe(children)
   })
 
   it('lists failed entries', () => {
@@ -50,6 +69,7 @@ describe('BootPage', () => {
     page.fail(report)
     page.setState('a', 'active')
     expect(el.textContent).toContain(report)
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(report)
     expect(el.textContent).not.toContain('Loading plugins…')
   })
 
