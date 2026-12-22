@@ -9,10 +9,15 @@ import { createDevelopmentProjectMetadata, createPluginProfile } from '../src/pr
 import { removeOwnedDirectory } from '../src/owned-directory.ts'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import { desktopTargetPlatform, developmentRuntimeDirectory, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
+import { WINDOWS_DEV_ICON } from '../src/windows-layout.ts'
 
 const repo = resolve(import.meta.dirname, '../../..')
-const interactive = process.argv.includes('--interactive')
-if (process.argv.slice(2).some(argument => argument !== '--interactive')) throw new Error('Expected only --interactive')
+const mode = process.argv[2]
+if (process.argv.length > 3 || (mode !== undefined && mode !== '--interactive' && mode !== '--tray')) {
+  throw new Error('Expected --interactive, --tray or no arguments')
+}
+if (mode === '--tray' && process.platform !== 'win32') throw new Error('The tray menu check requires Windows')
+const interactive = mode === '--interactive'
 const evidence = join(repo, 'apps/desktop/.desktop-build/qualification')
 await mkdir(evidence, { recursive: true })
 const root = await mkdtemp(join(evidence, 'electron-workspace-updates-'))
@@ -30,6 +35,10 @@ try {
     pnpmVersion: pnpm.version, hostProtocolVersion: DESKTOP_HOST_PROTOCOL_VERSION }
   const target = resolveDesktopBuildTarget()
   createDevelopmentProjectMetadata(project, release)
+  if (process.platform === 'win32') {
+    const { prepareDevelopmentIcon } = await import('./development-icon.ts')
+    await prepareDevelopmentIcon(join(application, WINDOWS_DEV_ICON))
+  }
   createPluginProfile(profile)
   await writeFile(join(project, 'desktop-runtime.json'), JSON.stringify({
     schemaVersion: 1, release, ...desktopTargetPlatform(target), files: [],
@@ -38,7 +47,8 @@ try {
   }))
   await cp(join(repo, 'apps/desktop/lib/types'), join(application, 'lib'), { recursive: true })
   await cp(join(repo, 'apps/desktop/renderer'), join(application, 'renderer'), { recursive: true })
-  for (const name of ['preload-app', 'preload-mandatory', 'preload-update-dialog']) {
+  await cp(join(repo, 'apps/desktop/lib/welcome'), join(application, 'lib/welcome'), { recursive: true })
+  for (const name of ['preload-app', 'preload-mandatory', 'preload-update-dialog', 'preload-welcome']) {
     await cp(join(repo, `apps/desktop/lib/${name}.cjs`), join(application, `lib/${name}.cjs`))
   }
   await writeFile(join(application, 'package.json'), JSON.stringify({ name: 'desktop-update-qualification', version: manifest.version, type: 'module' }))
@@ -59,8 +69,8 @@ try {
   const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
     /^(?:path|systemroot|windir|comspec|pathext)$/iu.test(name)))
   const child = spawn(electron, [fileURLToPath(new URL('../tests/fixtures/workspace-updates.mjs', import.meta.url)), '--lang=zh-CN',
-    ...(interactive ? ['--interactive'] : [])], {
-    cwd: root, env: { ...environment, DSH_HOME: join(root, 'home'), USERPROFILE: root, HOME: root,
+    ...(mode === undefined ? [] : [mode])], {
+    cwd: root, env: { ...environment, DSH_CLIENT_VERSION: manifest.version, DSH_HOME: join(root, 'home'), USERPROFILE: root, HOME: root,
       TEMP: root, TMP: root, TMPDIR: root, DSH_WORKSPACE_UPDATE_ROOT: root, DSH_WORKSPACE_UPDATE_TOKEN: randomUUID(),
       DSH_DESKTOP_PRIMARY_RUNTIME_DIR: developmentRuntimeDirectory(), DSH_DESKTOP_OPEN_DEVTOOLS: '0' },
     // Hiding the GUI process suppresses its first window and can suspend renderer frame callbacks.

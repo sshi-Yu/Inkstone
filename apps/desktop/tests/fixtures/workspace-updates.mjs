@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module'
 import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, Menu, webContents } from 'electron'
+import { app, BrowserWindow, Menu, Tray, webContents } from 'electron'
 import updaterModule from 'electron-updater'
 import { createUpdateServer } from './update-server.mjs'
 import { fixture } from './workspace-update-adapters.mjs'
@@ -16,6 +16,7 @@ import { desktopUpdateReadyConfirmation, resolveDesktopLocale } from '../../lib/
 const root = process.env.DSH_WORKSPACE_UPDATE_ROOT
 assert.ok(root)
 const interactive = process.argv.includes('--interactive')
+const trayOnly = process.argv.includes('--tray')
 const application = join(root, 'app')
 app.setAppPath(application)
 app.setPath('userData', join(root, 'electron'))
@@ -190,32 +191,59 @@ async function dialogWith(message) {
 }
 async function qualify() {
   let mainWindow
+  let trayMenu
+  const setContextMenu = Tray.prototype.setContextMenu
   try {
+    if (process.platform === 'win32') {
+      Tray.prototype.setContextMenu = function (menu) {
+        setContextMenu.call(this, menu)
+        trayMenu = menu
+      }
+    }
     await import(entry)
     console.log('workspace qualification: compiled main module loaded')
     await fixture.ready.promise
     console.log('workspace qualification: Host process ready')
+    const welcome = await windowAt(pathToFileURL(join(application, 'renderer/welcome.html')).href)
+    await press(welcome, "document.getElementById('api-key')")
+    await press(welcome, "document.getElementById('skip-key')")
     mainWindow = await windowAt('dsh-app://app/')
-    await documentReady(mainWindow, `document.querySelector('[class*="frame"]') && window.dshDesktop?.updates`)
+    await waitFor(() => mainWindow.isVisible() && welcome.isDestroyed(), 'workspace activation')
+    await documentReady(mainWindow, `document.querySelector('[data-composer-card]') && window.dshDesktop?.updates`)
+    await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
+      const composer = document.querySelector('[data-composer-card]')
+      if (!composer) return false
+      const rect = composer.getBoundingClientRect()
+      return composer.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    })()`), 'unobstructed workspace composer')
     assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     console.log('workspace qualification: workspace document ready')
-    const acknowledgeNotice = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === '继续')`
-    await press(mainWindow, acknowledgeNotice)
-    await waitFor(async () => !await mainWindow.webContents.executeJavaScript(`!!(${acknowledgeNotice})`), 'first-run notice dismissal')
-    console.log('workspace qualification: first-run notice dismissed')
+    const messages = resolveDesktopLocale(app.getLocale()).messages
+    if (process.platform === 'win32') {
+      assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-caption]')"), true)
+      await waitFor(() => trayMenu?.getMenuItemById('dsh-settings-open')?.enabled, 'workspace tray shortcuts')
+    }
+    await screenshot(mainWindow, 'workspace.png')
+    const menu = process.platform === 'win32' ? trayMenu.items : Menu.getApplicationMenu().items[0].submenu.items
+    if (process.platform === 'win32') {
+      assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-menu]')"), false)
+      const labels = menu.filter(item => item.type !== 'separator').map(item => item.label)
+      assert.deepEqual(labels, [messages.openApplication, messages.aboutMenu, messages.settingsMenu, messages.checkUpdatesMenu,
+        messages.cliCommandMenu, messages.reloadPageMenu, messages.restartAppHostMenu, messages.toggleDevToolsMenu, messages.quitApplication])
+      mainWindow.hide()
+      menu[0].click()
+      assert.equal(mainWindow.isVisible(), true)
+      if (trayOnly) {
+        mainWindow.hide()
+        menu.find(item => item.label === messages.aboutMenu).click()
+        await dialogWith(messages.aboutProduct)
+        assert.equal(mainWindow.isVisible(), true)
+        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['tray-open', 'tray-about'] }, null, 2) + '\n')
+        return
+      }
+    }
     await waitFor(async () => !await fixture.host.updateTasks('inspect'), 'workspace startup API requests to settle')
     console.log('workspace qualification: startup API requests settled')
-    const messages = resolveDesktopLocale(app.getLocale()).messages
-    await screenshot(mainWindow, 'workspace.png')
-    let menu
-    if (process.platform === 'win32') {
-      const popup = Menu.prototype.popup
-      try {
-        Menu.prototype.popup = function (options) { menu = this.items; options.callback?.() }
-        await mainWindow.webContents.executeJavaScript("document.querySelector('[data-windows-menu]').shadowRoot.querySelector('button').click()")
-        await waitFor(() => menu !== undefined, 'Windows application menu')
-      } finally { Menu.prototype.popup = popup }
-    } else menu = Menu.getApplicationMenu().items[0].submenu.items
     const checkMenu = menu.find(item => item.label === messages.checkUpdatesMenu)
     assert.ok(checkMenu)
     if (interactive) {
@@ -398,7 +426,7 @@ async function qualify() {
       menu: menu.map(item => item.label), phases: fixture.states.map(state => state.phase) }, null, 2) + '\n')
   } catch (error) {
     await writeFile(join(root, 'failure.txt'), String(error.stack ?? error))
-    await writeFile(join(root, 'failure-update-state.json'), JSON.stringify(fixture.coordinator?.state, null, 2))
+    await writeFile(join(root, 'failure-update-state.json'), JSON.stringify(fixture.coordinator?.state ?? null, null, 2))
     await writeFile(join(root, 'task-queries.json'), JSON.stringify(fixture.taskQueries, null, 2))
     try { await writeFile(join(root, 'failure-host-state.json'), JSON.stringify(await control('status'), null, 2)) }
     catch (diagnosticError) { await writeFile(join(root, 'failure-host-state.txt'), String(diagnosticError)) }
@@ -426,12 +454,14 @@ async function qualify() {
     }
     throw error
   } finally {
+    if (process.platform === 'win32') Tray.prototype.setContextMenu = setContextMenu
     hooks.deregister()
     await server.close()
-    app.quit()
+    if (trayOnly) await fixture.host?.stop()
+    else app.quit()
   }
 }
 const fail = error => { console.error(error); app.exit(1) }
 process.on('uncaughtException', fail)
 process.on('unhandledRejection', fail)
-void qualify().catch(fail)
+void qualify().then(() => { if (trayOnly) app.exit(0) }).catch(fail)
