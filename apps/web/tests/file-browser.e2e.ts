@@ -381,6 +381,7 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   expect(await float.getAttribute('data-dockkit-float')).toBe(floatPane)
   expect(await float.locator('[data-files-navigator] [aria-current="true"]').textContent()).toBe('README.md')
   // Navigating to the floating preview itself exposes its file when its tree fills the row.
+  await expect.poll(() => float.evaluate(node => getComputedStyle(node).transform)).toBe('none')
   const previewHeight = (await float.boundingBox())!.height
   await resizeFloat(page, float, 360, previewHeight)
   await float.locator('[data-files-navigator-mode="fill"]').waitFor()

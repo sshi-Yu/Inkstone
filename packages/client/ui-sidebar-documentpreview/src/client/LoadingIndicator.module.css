@@ -15,6 +15,24 @@
   line-height: 1.5;
   text-align: center;
   white-space: normal;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dsh-duration-hero-fade, 260ms) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-hero-fade, 260ms) var(--dsh-ease-out, ease-out);
+  animation: dsh-preview-load-breathe 2.2s ease-in-out infinite;
+}
+
+@starting-style {
+  .loading {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes dsh-preview-load-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
 }
 
 .inline {
@@ -25,4 +43,12 @@
   height: auto;
   padding: 0;
   vertical-align: middle;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+    transition: none;
+  }
 }

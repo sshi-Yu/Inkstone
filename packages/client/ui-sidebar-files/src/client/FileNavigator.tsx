@@ -283,6 +283,21 @@ export function FileNavigator({
   const rowWidth = useRowWidth(paneId)
   const canOpen = useCanOpen(check => check)
   const open = page || state?.open === true
+  const [retained, setRetained] = useState(open)
+  const exitRevision = useRef(0)
+  if (open && !retained) setRetained(true)
+  const exitRef = useCallback((element: HTMLElement | null) => {
+    const revision = ++exitRevision.current
+    if (element === null) return
+    const transitions = typeof element.getAnimations === 'function' ? element.getAnimations() : []
+    if (transitions.length === 0) {
+      setRetained(false)
+      return
+    }
+    void Promise.allSettled(transitions.map(transition => transition.finished)).then(() => {
+      if (exitRevision.current === revision) setRetained(false)
+    })
+  }, [])
   // Measured by the face; the viewport rule is CSS's, read again when a file opens.
   const mode = navigatorMode(rowWidth)
   const tree = state?.tree?.root === cwd ? state?.tree : undefined
@@ -399,7 +414,7 @@ export function FileNavigator({
   }, [cwd, preferences.rules, setSearchPreferences])
   const retryFailedSearch = useCallback((): void => { retrySearch(paneId) }, [paneId, retrySearch])
 
-  if (cwd === undefined || !open) return null
+  if (cwd === undefined || !retained) return null
   const geometry = navigatorGeometry(rowWidth, state?.width ?? DEFAULT_NAVIGATOR_WIDTH)
   // The page's tree always fills the page; a preview's follows its row.
   const shown = page ? undefined : mode
@@ -410,12 +425,14 @@ export function FileNavigator({
   }
   return (
     <aside
-      ref={navigatorRef}
+      ref={open ? navigatorRef : exitRef}
+      {...(open ? {} : { inert: 'inert' } as object)}
       className={clsx(css.navigator, shown === undefined ? css.wholePage : css[shown], dragging && css.dragging)}
       style={page ? undefined : { '--files-navigator-width': `${geometry.width}px` } as CSSProperties}
       aria-label={t('guide.title')}
-      data-files-navigator={paneId}
-      data-files-navigator-mode={shown}
+      data-files-navigator={open ? paneId : undefined}
+      data-files-navigator-mode={open ? shown : undefined}
+      data-files-navigator-closing={!open || undefined}
       data-files-state="tree"
       data-files-root={cwd}
       onKeyDown={(event) => {
@@ -535,7 +552,7 @@ export function FileNavigator({
             resultDirectories={resultDirectories} resultCurrent={resultCurrent} currentRef={currentRef}
             onRetry={retryFailedSearch} renderFactorySlot={renderFactorySlot} t={t} />}
       </div>
-      {searchBarOpen && draft !== undefined && (
+      {open && searchBarOpen && draft !== undefined && (
         <SearchSettingsPanel rules={draft} trigger={trigger} setDraft={setDraft}
           respectGitignore={preferences.respectGitignore} cwd={cwd}
           setSearchPreferences={setSearchPreferences} closeSettings={closeSettings} t={t} />

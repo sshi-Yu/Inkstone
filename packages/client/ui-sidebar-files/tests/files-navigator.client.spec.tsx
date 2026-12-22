@@ -71,6 +71,25 @@ describe('FileNavigator beside a preview', () => {
     expect(h.view.container.querySelector('[data-files-navigator]')).not.toBeNull()
   })
 
+  it('releases a closing tree immediately and keeps a reopened tree when the old exit finishes', async () => {
+    const harness = mountNavigator(A)
+    await revealSrc(harness)
+    const tree = harness.view.container.querySelector<HTMLElement>('[data-files-navigator]')!
+    const exit = Promise.withResolvers<undefined>()
+    Object.defineProperty(tree, 'getAnimations', { value: () => [{ finished: exit.promise }] })
+    fireEvent.keyDown(tree, { key: 'Escape' })
+    expect(tree.hasAttribute('inert')).toBe(true)
+    expect(tree.hasAttribute('data-files-navigator-mode')).toBe(false)
+    expect(document.activeElement?.hasAttribute('data-files-navigator-toggle')).toBe(true)
+    fireEvent.click(harness.view.getByRole('button', { name: zh['navigator.show'] }))
+    await act(async () => { exit.resolve(undefined); await exit.promise })
+    expect(harness.view.container.querySelector('[data-files-navigator]')).toBe(tree)
+    expect(tree.hasAttribute('inert')).toBe(false)
+    fireEvent.keyDown(tree, { key: 'Escape' })
+    await endTask()
+    expect(tree.isConnected).toBe(false)
+  })
+
   it('reveals the previewed file once, marks its row, and scrolls it into view', async () => {
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled
