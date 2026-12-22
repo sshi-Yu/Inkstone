@@ -2,7 +2,21 @@
 .landscape {
   display: block;
   user-select: none;
-  pointer-events: none;
+}
+
+.art {
+  transform-origin: center;
+  transition: transform var(--dsh-duration-fast, 140ms) var(--dsh-ease-out, ease-out);
+}
+
+@media (hover: hover) {
+  .art:hover {
+    transform: scale(1.06);
+  }
+}
+
+.art:active {
+  transform: scale(0.92);
 }
 
 .name {
@@ -13,7 +27,103 @@
   font-weight: 500;
 }
 
-.landscape {
+.landscapeStage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: min(304px, 38vh, 100%);
+  border-radius: var(--dsw-radius-md);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out);
+}
+
+.landscapeStage:active {
+  transform: scale(0.985);
+}
+
+.landscapeAura {
+  position: absolute;
+  inset: -12% 10% 10% 35%;
+  border-radius: 50%;
+  corner-shape: round;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--dsw-alias-brand-primary-new-colorprimary-new-color) 18%, transparent),
+    transparent 68%
+  );
+  opacity: 0.35;
+  pointer-events: none;
+  transition: opacity var(--dsh-duration-panel, 220ms) var(--dsh-ease-out, ease-out);
+}
+
+@media (hover: hover) {
+  .landscapeStage:hover .landscapeAura {
+    opacity: 0.9;
+  }
+}
+
+.landscape {
+  position: relative;
+  pointer-events: none;
+  width: 100%;
   height: auto;
+  animation: inkstone-lake-breathe 7.2s ease-in-out infinite;
+}
+
+@keyframes inkstone-lake-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+.ripple {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  corner-shape: round;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary-new-colorprimary-new-color) 65%, transparent);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0.72;
+  animation: inkstone-water-ripple 760ms var(--dsh-ease-out, ease-out) forwards;
+}
+
+@keyframes inkstone-water-ripple {
+  to {
+    transform: translate(-50%, -50%) scale(8.5);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art,
+  .landscapeStage,
+  .landscapeAura {
+    transition: none;
+  }
+
+  .art:active,
+  .landscapeStage:active {
+    transform: none;
+  }
+
+  @media (hover: hover) {
+    .art:hover {
+      transform: none;
+    }
+  }
+
+  .landscapeStage {
+    cursor: default;
+  }
+
+  .landscape {
+    animation: none;
+  }
+
+  .ripple {
+    animation-duration: 0s;
+  }
 }

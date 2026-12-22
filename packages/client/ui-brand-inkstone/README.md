@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This plugin gives the Web and Desktop clients an Inkstone sidebar mark and a mountain landscape on the standalone blank conversation. It follows the active light or dark theme. It does not change workspace selection, drafts or requests to the model.
+This plugin gives the Web and Desktop clients an Inkstone sidebar mark and a mountain landscape on the standalone blank conversation. It follows the active light or dark theme. Clicking the landscape adds temporary ripples unless reduced motion is enabled. It does not change workspace selection, drafts or requests to the model.
 
 ## Table of Contents
 

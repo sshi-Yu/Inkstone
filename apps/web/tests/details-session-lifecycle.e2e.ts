@@ -487,6 +487,7 @@ describe.skipIf(MODE === 'record')('web e2e: details panel follows the current S
       if (owner === 'preview') {
         await expect.poll(() => action.evaluate(element =>
           getComputedStyle(element.closest('[data-dockkit-host]')!).transform)).toBe('none')
+        expect(await page.locator('[data-conversation-header-corner]:visible').count(), label).toBe(0)
       }
       const geometry = await action.evaluate((element) => {
         const row = element.closest('header, [data-dockkit-strip]')!

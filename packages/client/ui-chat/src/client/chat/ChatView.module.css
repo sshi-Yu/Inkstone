@@ -313,6 +313,24 @@
   gap: 6px;
   margin-top: 4px;
   height: calc(28px + var(--dsh-content-font-delta, 0px));
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out);
+}
+
+@starting-style {
+  .runningContent {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runningContent {
+    transition: none;
+  }
 }
 
 .runningText {

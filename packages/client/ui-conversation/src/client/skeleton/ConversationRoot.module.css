@@ -85,7 +85,9 @@
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
-  transition: background-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color var(--dsh-duration-normal, 180ms) ease,
+    transform var(--dsh-duration-normal, 200ms) var(--dsh-ease-out, ease-out);
 }
 
 :global([data-windows-caption]) .headerUtilities button {
@@ -93,7 +95,10 @@
   height: 22px;
   border-radius: var(--dsw-radius-xs);
   color: var(--dsw-alias-label-tertiary);
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color var(--dsh-duration-fast, 140ms) ease,
+    color var(--dsh-duration-fast, 140ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, ease-out);
 }
 
 @media (hover: hover) {
@@ -117,7 +122,9 @@
   border-right-width: var(--dsh-corner-border, 0px);
   border-radius: var(--dsh-corner-radius, var(--dsw-radius-sm) 0 0 var(--dsw-radius-sm));
   background: var(--dsw-alias-bg-layer-1);
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out),
+    transform var(--dsh-duration-panel, 220ms) var(--dsh-ease-out, ease-out);
 }
 
 :global([data-windows-caption]) .headerUtilities + .headerCorner {
@@ -144,7 +151,10 @@
   height: 22px;
   border-radius: var(--dsw-radius-xs);
   color: var(--dsw-alias-label-tertiary);
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color var(--dsh-duration-fast, 140ms) ease,
+    color var(--dsh-duration-fast, 140ms) ease,
+    transform var(--dsh-duration-press, 120ms) var(--dsh-ease-out, ease-out);
 }
 
 @media (hover: hover) {
@@ -356,7 +366,8 @@
   margin-right: -16px;
 }
 
-.headerCorner:empty {
+.headerCorner:empty,
+.headerCorner:has(> [data-slot='conversation.session.header.corner']:only-child:empty) {
   display: none;
 }
 
