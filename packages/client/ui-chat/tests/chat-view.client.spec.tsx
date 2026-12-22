@@ -2983,6 +2983,9 @@ describe('ChatView', () => {
     expect(toggle.getAttribute('data-turn-process-tool-calls')).toBe('1')
     expect(toggle.getAttribute('data-turn-process-messages')).toBe('1')
     expect(toggle.getAttribute('data-turn-process-subagents')).toBe('1')
+    const counts = toggle.querySelector('[data-turn-activity]')
+    expect(counts?.textContent).toBe('1 次工具调用 · 1 个 subagent')
+    expect(toggle.getAttribute('aria-describedby')).toBe(counts?.id)
     const reasoning = () => view.getByText('inspect the repository').closest('[hidden]')
     const members = [...view.container.querySelectorAll<HTMLElement>('[data-turn-process-member]')]
     expect(members).toHaveLength(2)
@@ -3115,6 +3118,8 @@ describe('ChatView', () => {
     expect(toggle.getAttribute('data-turn-process-tool-calls')).toBe('0')
     expect(toggle.getAttribute('data-turn-process-messages')).toBe('0')
     expect(toggle.getAttribute('data-turn-process-subagents')).toBe('0')
+    expect(toggle.hasAttribute('aria-describedby')).toBe(false)
+    expect(toggle.querySelector('[data-turn-activity]')).toBeNull()
     expect(members.map(member => member.dataset.chatFlowKind)).toEqual(['context'])
     expect(members.map(member => member.getAttribute('hidden'))).toEqual(['until-found'])
     fireEvent.click(toggle)
@@ -3505,6 +3510,7 @@ describe('ChatView', () => {
     if (grouped) expect(group?.hasAttribute('hidden')).toBe(!manualOpen)
     expect(view.container.querySelector('[data-chat-node-key="fixture:assistant:1"]')?.hasAttribute('hidden')).toBe(!manualOpen)
     expect(view.getByText('loaded final answer')).toBeTruthy()
+    expect(toggle.querySelector('[data-turn-activity]')).toBeNull()
 
     const complete: TurnLocation = {
       ...paged, start: { type: 'turn/start', seq: SessionSeq(0), time: 1_000, data: { turn: 1 } },
@@ -3526,7 +3532,10 @@ describe('ChatView', () => {
       expect(view.container.querySelector('[data-chat-group-key]')).toBe(group)
       expect(group?.hasAttribute('hidden')).toBe(!manualOpen)
     }
-    expect(toggle.textContent).toBe(h.props.t('message.turnProcess.took') + formatRunDuration(4_000, h.props.t))
+    expect(view.getByRole('button', {
+      name: h.props.t('message.turnProcess.took') + formatRunDuration(4_000, h.props.t),
+      description: h.props.t('message.turnProcess.toolCalls.one', { count: 1 }),
+    })).toBe(toggle)
     act(() => { h.set({ hasMore: false }) })
     expect(toggle.getAttribute('aria-expanded')).toBe(String(manualOpen))
   })

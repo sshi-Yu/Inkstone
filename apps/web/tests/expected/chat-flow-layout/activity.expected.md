@@ -1,0 +1,2 @@
+- 1280px (light): 1 tool call; user 24px, reply 26px
+- 390px (dark): 1 tool call; user 24px, reply 26px

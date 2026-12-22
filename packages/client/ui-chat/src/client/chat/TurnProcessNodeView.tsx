@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useId } from 'react'
 import { IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatNodeViewProps } from '../contract/slots.ts'
 import { turnProcessAlwaysOpen } from '../contract/turn-process.ts'
@@ -6,10 +6,11 @@ import { formatRunDuration } from './message-chrome.ts'
 import a11yCss from './accessibility.module.css'
 import css from './TurnProcessNodeView.module.css'
 
-/** Settled Turn duration and process disclosure above its content. */
+/** Settled Turn duration and disclosure with the recorded tool and subagent counts. */
 export const TurnProcessNodeView = memo(function TurnProcessNodeView({
   node, turnProcess, t,
 }: ChatNodeViewProps<'turn-process'>) {
+  const activityId = useId()
   if (turnProcess === undefined) throw new Error('turn-process node requires Turn process owner state')
   const open = !turnProcess.foldable || turnProcess.open
   const turn = node.location.kind === 'turn' || node.location.kind === 'step'
@@ -31,6 +32,18 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
   const announcement = stopped ? t('message.stopped')
     : reason === 'error' ? t('message.turnProcess.failed')
       : t('message.turnProcess.worked')
+  const { toolCallCount, subagentCount } = node.data
+  const counts: string[] = []
+  if (canCollapse && turn.start !== undefined) {
+    if (toolCallCount > 0) {
+      const key = toolCallCount === 1 ? 'message.turnProcess.toolCalls.one' : 'message.turnProcess.toolCalls.other'
+      counts.push(t(key, { count: toolCallCount }))
+    }
+    if (subagentCount > 0) {
+      const key = subagentCount === 1 ? 'message.turnProcess.subagents.one' : 'message.turnProcess.subagents.other'
+      counts.push(t(key, { count: subagentCount }))
+    }
+  }
   return (
     <>
       <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
@@ -42,7 +55,9 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
         data-turn-process-messages={node.data.messageCount}
         data-turn-process-tool-calls={node.data.toolCallCount}
         data-turn-process-subagents={node.data.subagentCount}
+        data-outcome={reason}
         disabled={!canCollapse}
+        aria-describedby={counts.length > 0 ? activityId : undefined}
         aria-expanded={turnProcess.hasContent ? open : undefined}
         onClick={(event) => {
           event.currentTarget.focus()
@@ -56,6 +71,11 @@ export const TurnProcessNodeView = memo(function TurnProcessNodeView({
           ))}
         </span>
         {canCollapse && <IconChevronDownOutlineRegular className={css.chevron} />}
+        {counts.length > 0 && (
+          <span id={activityId} className={css.activity} data-turn-activity aria-hidden="true">
+            {counts.join(t('message.turnProcess.separator'))}
+          </span>
+        )}
       </button>
     </>
   )

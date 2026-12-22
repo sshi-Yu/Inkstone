@@ -705,13 +705,19 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
   it('opens child history in the right Sidebar and releases it when closed', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-subagent-sidebar-chat'))
     const hierarchy = page.getByRole('navigation', { name: 'Session hierarchy' })
+    const sidebarChat = page.locator('[data-sidebar-chat]')
+    const closeChild = async (): Promise<void> => {
+      const tab = page.locator('[data-sidebar-right-panel] [data-dockkit-tab][aria-selected="true"]')
+      await tab.hover()
+      await tab.locator('[data-dockkit-tab-close]').click()
+      await sidebarChat.waitFor({ state: 'detached' })
+    }
     // A Session panel row opens its subagent in the right Sidebar from its row-end control and leaves the root in place.
     await (await showSubagentsSection(page)).locator('[data-activity-row]').filter({ hasText: LABEL })
       .getByRole('button', { name: `Open ${LABEL} in sidebar`, exact: true }).click()
     await page.locator('[data-sidebar-chat]').getByRole('button', { name: /^Task message received/ }).waitFor({ timeout: 15_000 })
     expect(await hierarchy.getByRole('button', { name: /^Switch subagent:/u }).count()).toBe(0)
-    await page.locator('[data-sidebar-right-panel] [data-dockkit-tab-close]').click()
-    await page.locator('[data-sidebar-chat]').waitFor({ state: 'detached' })
+    await closeChild()
     // Open the one-shot child first so the breadcrumb switcher offers "Open in sidebar" for its continuable sibling.
     const subagentsSection = await showSubagentsSection(page)
     await subagentsSection.locator('[data-activity-row]').getByRole('button').filter({ hasText: ONE_SHOT_LABEL }).click()
@@ -721,15 +727,15 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
     const switcherPanel = page.locator('[data-subagent-panel]')
     await switcherPanel.getByRole('treeitem', { name: new RegExp(LABEL) })
       .getByRole('button', { name: `Open ${LABEL} in sidebar`, exact: true }).click()
-    const sidebarChat = page.locator('[data-sidebar-chat]')
     await sidebarChat.getByRole('button', { name: /^Task message received/ }).waitFor({ timeout: 15_000 })
+    expect(await sidebarChat.locator('[data-conversation-variant="embedded"]').count()).toBe(1)
+    expect(await sidebarChat.locator('[data-turn-activity]:visible').count()).toBe(0)
     await compareOrRefreshGolden(
       SIDEBAR_CHAT_EXPECTED,
       await captureStableAria(page, '[data-sidebar-chat]', scaffold.workspaceCwd),
       MODE,
     )
-    await page.locator('[data-sidebar-right-panel] [data-dockkit-tab-close]').click()
-    await sidebarChat.waitFor({ state: 'detached' })
+    await closeChild()
 
     // Switch to the continuable child so the breadcrumb switcher offers "Open in sidebar" for the one-shot sibling.
     await oneShotTrigger.click()
@@ -742,8 +748,7 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
     await page.locator('[data-sidebar-chat]').getByText(
       'One-shot tasks do not accept follow-ups; review the full execution record here.',
     ).waitFor({ timeout: 15_000 })
-    await page.locator('[data-sidebar-right-panel] [data-dockkit-tab-close]').click()
-    await page.locator('[data-sidebar-chat]').waitFor({ state: 'detached' })
+    await closeChild()
     await hierarchy.getByRole('button').first().click()
     await childTrigger.waitFor({ state: 'detached' })
   })

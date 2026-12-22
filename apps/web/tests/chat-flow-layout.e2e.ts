@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Page } from 'playwright'
 import { expect, it, onTestFinished } from 'vitest'
-import { launchWebScaffold, seedSession, selectedSessionFixture, watchConsole } from './scaffold.ts'
-import { newEnglishPage } from './support.ts'
+import { compareOrRefreshGolden, launchWebScaffold, seedSession, selectedSessionFixture, watchConsole, webSnapshotMode } from './scaffold.ts'
+import { expandOwningTurnProcess, newEnglishPage } from './support.ts'
 
 it.each(['turn-tail-actions', 'goal-multi-turn-actions', 'present'] as const)(
   'preserves process and answer spacing in cold %s history', async (scenario) => {
@@ -31,6 +31,40 @@ it.each(['turn-tail-actions', 'goal-multi-turn-actions', 'present'] as const)(
     const process = controls.first()
     expect(await process.getAttribute('aria-expanded')).toBe('false')
     expect(await process.evaluate(element => element.closest('[data-slot="conversation.chat.flow"]') !== null)).toBe(true)
+
+    if (scenario === 'turn-tail-actions') {
+      const activity = process.locator('[data-turn-activity]')
+      await activity.waitFor()
+      const snapshot: string[] = []
+      const bubble = page.locator('[data-message-bubble]').first()
+      const footer = page.locator('[data-turn-tail] [data-clock="end"]').last()
+      const answer = page.getByText('DONE', { exact: true })
+      for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.setViewportSize({ width, height: 850 })
+        await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(colorScheme === 'dark')
+        for (const element of [process, activity, bubble, answer, footer]) {
+          expect(await element.evaluate(node => node.clientWidth > 0 && node.scrollWidth <= node.clientWidth)).toBe(true)
+        }
+        const userLine = await bubble.evaluate(node => getComputedStyle(node).lineHeight)
+        const replyLine = await answer.evaluate(node => getComputedStyle(node).lineHeight)
+        snapshot.push(`- ${width}px (${colorScheme}): ${await activity.innerText()}; user ${userLine}, reply ${replyLine}`)
+      }
+      const tool = page.locator('[data-sample="bash"]').first()
+      await expandOwningTurnProcess(page, tool)
+      const disclosure = tool.getByRole('button', { name: /Print alpha to stdout/ })
+      await disclosure.click()
+      await expect.poll(() => disclosure.getAttribute('aria-expanded')).toBe('true')
+      expect(await activity.isVisible()).toBe(true)
+      expect(await tool.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+      await process.click()
+      await tool.waitFor({ state: 'hidden' })
+      expect(await activity.isVisible()).toBe(true)
+      await compareOrRefreshGolden(
+        fileURLToPath(new URL('./expected/chat-flow-layout/activity.expected.md', import.meta.url)),
+        snapshot.join('\n'), webSnapshotMode(),
+      )
+    }
 
     if (scenario === 'goal-multi-turn-actions') {
       const trigger = page.locator('[data-turn-trigger]').first()
