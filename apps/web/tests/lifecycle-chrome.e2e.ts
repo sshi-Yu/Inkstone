@@ -319,6 +319,9 @@ describe('web e2e: lifecycle & chrome (workspace flow / reload / dark mode)', ()
     const input = page.locator('[data-composer-input]').first()
     await input.waitFor({ timeout: 10_000 })
     if (MODE !== 'record') {
+      await writeComposerDraft(page, input, 'draft')
+      await writeComposerDraft(page, input, '')
+      await input.blur()
       await page.getByText('Into the Unknown', { exact: false }).hover()
       await expect.poll(() => page.getByRole('tooltip').count()).toBe(0)
       // Golden of the hero's stable waiting state (captured before any send;
@@ -328,6 +331,11 @@ describe('web e2e: lifecycle & chrome (workspace flow / reload / dark mode)', ()
     }
     const settled = scaffold.whenTurnSettled()
     await writeComposerDraft(page, input, PROMPT)
+    const editor = await input.elementHandle()
+    if (editor === null) throw new Error('Missing editor before the first send')
+    onTestFinished(() => editor.dispose())
+    const send = page.getByRole('button', { name: 'Send message', exact: true })
+    const sendFill = await send.evaluate(button => getComputedStyle(button).backgroundColor)
     const observeTurn = async () => {
       const originalViewport = page.viewportSize() ?? { width: 1680, height: 1000 }
       if (MODE !== 'record') await page.setViewportSize({ width: 480, height: 1000 })
@@ -351,6 +359,9 @@ describe('web e2e: lifecycle & chrome (workspace flow / reload / dark mode)', ()
           await expandOwningTurnProcess(page, thinking)
           await expect.poll(() => thinking.getByRole('button').getAttribute('aria-expanded')).toBe('false')
           await reasoningComplete.promise
+          const stop = page.getByRole('button', { name: 'Stop generating', exact: true })
+          await expect.poll(() => stop.evaluate(button => getComputedStyle(button).backgroundColor)).not.toBe(sendFill)
+          expect(await input.evaluate((current, previous) => current === previous, editor)).toBe(true)
           expect(await thinking.getAttribute('data-preview')).toBeNull()
           expect(await thinking.getByRole('button').getAttribute('aria-expanded')).toBe('false')
           expect(await thinking.locator('[data-streaming]:not([inert] *)').isVisible()).toBe(false)
@@ -364,6 +375,9 @@ describe('web e2e: lifecycle & chrome (workspace flow / reload / dark mode)', ()
       }
     }
     const sessionId = await observeTurn()
+    expect(await input.evaluate((current, previous) => current === previous, editor)).toBe(true)
+    expect(await page.locator('[data-inkstone-welcome]').count()).toBe(0)
+    await expect.poll(() => send.evaluate(button => getComputedStyle(button).backgroundColor)).toBe(sendFill)
     if (MODE === 'record') {
       await recordFixture(scaffold, sessionId, FIXTURE)
     }

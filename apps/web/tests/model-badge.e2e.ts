@@ -209,7 +209,17 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
       const teamColor = await teamIcon.evaluate(node => getComputedStyle(node).color)
       const sendColor = await page.getByRole('button', { name: '发送消息', exact: true })
         .evaluate(node => getComputedStyle(node).backgroundColor)
-      expect(teamColor).toBe(sendColor)
+      const palette = await page.evaluate(() => {
+        const sample = document.createElement('span')
+        sample.hidden = true
+        sample.style.color = 'var(--dsw-alias-button-info-fill)'
+        sample.style.backgroundColor = 'var(--dsw-alias-button-primary-fill)'
+        document.body.append(sample)
+        const { color, backgroundColor } = getComputedStyle(sample)
+        sample.remove()
+        return { team: color, send: backgroundColor }
+      })
+      expect({ team: teamColor, send: sendColor }).toEqual(palette)
       const wideIconColors = await trigger.locator('svg[data-icon]:visible').evaluateAll(nodes =>
         nodes.map(node => getComputedStyle(node).color))
       expect(new Set(wideIconColors)).toEqual(new Set([teamColor]))
@@ -235,23 +245,19 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
       expect(box!.x).toBeGreaterThanOrEqual(12)
       expect(box!.x + box!.width).toBeLessThanOrEqual(378)
       expect(await option.getByText(LONG_NAME, { exact: true }).evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
-      const colors = await badge.evaluate((node) => {
-        const body = node.ownerDocument.body
-        const previous = body.getAttribute('data-ds-dark-theme')
-        try {
-          return [false, true].map((dark) => {
-            body.toggleAttribute('data-ds-dark-theme', dark)
-            const style = getComputedStyle(node)
-            return { color: style.color, background: style.backgroundColor }
-          })
-        } finally {
-          if (previous === null) body.removeAttribute('data-ds-dark-theme')
-          else body.setAttribute('data-ds-dark-theme', previous)
-        }
-      })
+      const colors: { color: string; background: string }[] = []
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme })
+        await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(colorScheme === 'dark')
+        colors.push(await badge.evaluate((node) => {
+          const style = getComputedStyle(node)
+          return { color: style.color, background: style.backgroundColor }
+        }))
+      }
       expect(colors[0]).not.toEqual(colors[1])
       for (const color of colors) expect(color.color).not.toBe(color.background)
     } finally {
+      await page.emulateMedia({ colorScheme: null })
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await page.setViewportSize({ width: 1440, height: 900 })

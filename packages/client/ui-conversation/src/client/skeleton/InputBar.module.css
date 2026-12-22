@@ -94,6 +94,15 @@
   --dsw-elevation-stroke-color: var(--dsw-alias-border-selected);
 }
 
+:global([data-conversation-variant='main']) .card:focus-within:not(.cardWorkspaceTrigger) {
+  --dsw-elevation-stroke: 0 0 0 1px var(--dsw-elevation-stroke-color);
+}
+
+:global([data-conversation-variant='main']) .hero .card {
+  padding-top: 14px;
+  border-radius: var(--dsw-radius-xl);
+}
+
 /* No-workspace trigger state: an inset 1px dashed outline marks the card as a
    workspace picker rather than a live composer. Keeping the complete stroke
    inside the rounded box prevents clipped corner pixels from reading heavier. */
@@ -198,8 +207,11 @@
   overflow-wrap: anywhere;
   outline: none;
   color: var(--dsw-alias-label-primary);
-  /* Business blue, not brand-primary: that token resolves to ink in this sheet. */
   caret-color: var(--dsw-alias-state-business-primary);
+}
+
+:global([data-conversation-variant='main']) .input {
+  caret-color: var(--dsw-alias-brand-primary);
 }
 
 /* Lexical paragraphs are <p> blocks: strip the UA margins so the surface
@@ -398,7 +410,6 @@
   cursor: default;
 }
 
-/* The send control keeps its semantic primary fill in both palettes. */
 .primary {
   display: grid;
   place-items: center;
@@ -419,6 +430,17 @@
 
 .primary:active:not(:disabled) {
   transform: var(--dsh-press-icon, scale(0.95));
+}
+
+:global([data-conversation-variant='main']) .primary:not([data-composer-stop]) {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+@media (hover: hover) {
+  :global([data-conversation-variant='main']) .primary:not([data-composer-stop]):enabled:hover {
+    background: var(--dsw-alias-button-primary-hover);
+  }
 }
 
 /* Solid artwork uses a smaller footprint than the thin send arrow. */
