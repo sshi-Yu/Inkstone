@@ -43,7 +43,9 @@ Electron 为每个自行启动的 Host 进程生成新的随机凭据。收到�
 
 Desktop 绑定 `127.0.0.1`，即 Electron 为就绪 URL 与 WebSocket 凭据过滤器拨号的地址。WebSocket 流按 Host 监听器使用 `ws:` 或 `wss:`；附加凭据要求 authority 与 scheme 均匹配。
 
-“**关于 DeepSeek Harness**”在 Linux 和 Windows 上使用窗口内弹窗展示产品名称和当前版本。macOS 使用带应用图标的原生关于面板。菜单文案跟随桌面壳的语言。macOS 的隐藏、隐藏其他、显示全部和退出条目使用本地化文案，隐藏和退出条目包含 DeepSeek Harness 产品名称。这些条目保留原生动作和快捷键。macOS 从应用包读取图标，因此未打包的开发启动会显示 Electron 图标。
+桌面端在停止 Host 之前取消转发给该实例的工作区请求。仍在等待响应头的请求和 Host 不可用期间的新请求均收到 HTTP 503。
+
+“**关于**”在 Linux 和 Windows 上使用窗口内弹窗展示产品名称和当前版本。Windows 弹窗在名称上方展示随 Web 应用打包的砚山图标。macOS 使用带应用图标的原生关于面板。菜单文案跟随桌面壳的语言。macOS 的隐藏、隐藏其他、显示全部和退出条目使用本地化文案，隐藏和退出条目包含 DeepSeek Harness 产品名称。这些条目保留原生动作和快捷键。macOS 从应用包读取图标，因此未打包的开发启动会显示 Electron 图标。
 
 Desktop 的本地原生目录流程打开绑定应用窗口的 Electron 文件夹对话框，并先恢复、显示和聚焦该窗口。并发请求共用一个对话框；取消不返回路径，失败后可以重试。普通 Web 使用 Host 选择器。浏览模式列出 Host 目录。Linux 缺少 zenity 或 kdialog 时，自动选择使用浏览模式，不使用 Electron 对话框。
 
@@ -79,7 +81,7 @@ macOS 安装会创建 `/usr/local/bin/dsh`；目录权限需要时，系统会�
 
 Linux 欢迎页提供最小化和关闭按钮。暗色模式下，欢迎页和工作区窗口均有 1 像素内描边，最大化或全屏时不显示描边。工作区另有最大化与还原按钮，并分别显示「应用」和「编辑」按钮。Ctrl+W 未关闭聚焦的页面而转交工作区窗口处理时，效果与点击 × 相同。点击 × 时，若托盘已显示本应用的图标，窗口会隐藏，否则最小化。将 `desktop/settings.json` 的 `linuxTrayEnabled` 设为 `false` 并重启即可始终最小化，默认值为 `true`。Dock 退出、Alt+F4、Ctrl+Q 和「应用」菜单或托盘菜单中的「退出」均请求退出整个应用。若「关于」或检查更新等普通弹窗已打开，Dock 退出和 Alt+F4 会先聚焦弹窗，关闭弹窗后可再次请求退出。取消任务确认后，窗口和任务继续保留。
 
-Windows 在整个运行期间常驻托盘图标。单击可显示并聚焦窗口。右键菜单按桌面壳语言显示打开、关于、设置、检查更新、管理 dsh 命令、开发者工具和退出。开发版还提供刷新页面、重启应用与 Host。首次隐藏前复用更新弹窗，显示“正在运行的任务不会中断，可在系统托盘中重新打开窗口”和“确认”按钮。确认后隐藏窗口，并在 Electron userData 下写入 `background-close-confirmed`；Esc、关闭弹窗或加载失败均保持主窗口可见，不记录确认。重复关闭请求会聚焦已有壳弹窗。覆盖更新保留标记，卸载删除标记。旧的 `background-notice-shown` 标记不会跳过此确认。关闭窗口不发送系统通知。打包版的托盘位图是 `resources/tray-windows.ico`，由 `pnpm run render:tray-icon` 从 `resources/icon-windows.svg` 按 16、20、24、32、40、48、64 像素分别渲染，打包为 `resources/tray.ico`。macOS 不提供菜单栏图标。
+Windows 在整个运行期间常驻托盘图标。单击可显示并聚焦窗口。右键菜单按桌面壳语言显示打开、关于、设置、检查更新、管理 dsh 命令、开发者工具和退出。开发版还提供刷新页面、重启应用与 Host。首次隐藏前复用更新弹窗，显示“正在运行的任务不会中断，可在系统托盘中重新打开窗口”和“确认”按钮。确认后隐藏窗口，并在 Electron userData 下写入 `background-close-confirmed`；Esc、关闭弹窗或加载失败均保持主窗口可见，不记录确认。重复关闭请求会聚焦已有壳弹窗。覆盖更新保留标记，卸载删除标记。旧的 `background-notice-shown` 标记不会跳过此确认。关闭窗口不发送系统通知。macOS 不提供菜单栏图标。
 
 所有普通退出入口——⌘Q、应用菜单、Dock 菜单、Windows 托盘，以及关闭欢迎窗口引起的退出——都先向 Host 查询退出会中断什么。Host 通过私有 IPC 通道回答两项事实：与更新重启检查同一口径的运行中任务（运行中的 agent，包括子代理和等待审批的回合、排队消息、运行中或停止中的后台任务），以及本次运行中已加载会话里由 `workspace/session-activity` 的 `schedule` family 报告的已挂定时器的提醒。两项都没有时直接退出，不弹框。Linux 上，退出确认框显示应用图标，不另设窗口标题。确认框会阻止操作当前可见的欢迎页或工作区，已隐藏或最小化的窗口保持原状态。原生确认框的标题为**退出 DeepSeek Harness？**，正文为三种本地化说明之一：正在运行的任务将会中断、应用关闭期间定时任务不会运行，或两者兼有。"退出"是默认按钮，Esc 等同"取消"；macOS 上"取消"在"退出"左侧，Windows 上"退出"在"取消"左侧，Windows 任务对话框显示应用图标且不跟随应用主题、始终为浅色。Host 尚未就绪或已失败时不可能有任务在跑，直接退出。查询失败或 Host 超过两秒截止时间未答复，按运行中任务处理。弹框打开期间，再次请求退出只会并入同一弹框而不叠加新弹框（macOS 上还会把它提到前面；Electron 不暴露 Windows 任务对话框的句柄）；任务开始或结束不会改变文案；点"退出"不再重新查询即停止应用；点"取消"不发生任何变化。取消退出时，已销毁的欢迎窗口会重新创建。Linux 上仍存在的欢迎窗口会保留原有的隐藏或最小化状态。
 
@@ -87,15 +89,19 @@ Windows 在整个运行期间常驻托盘图标。单击可显示并聚焦窗口
 
 以下情况跳过确认：安装更新的重启已确认过任务中断、致命错误恢复对话框中的退出或重启、开发版"重启应用与 Host"命令，以及操作系统关机、重启或注销：Windows 在确定性的会话结束消息上设置该状态；macOS 在关机通知上设置，而其他应用仍可能取消这次关机，因此主窗口下一次获得焦点或显示时会清除它。安装器接管退出时会取消尚未结束的普通退出决策；晚到的查询结果和弹框答复不会再次打开确认框或重复清理。窗口隐藏期间完成的用户主动发起的更新下载，把"安装并重启"确认推迟到窗口再次显示时；强制更新流程沿用其任务栏和 Dock 提醒。Windows 安装程序和卸载程序在应用仍在运行时提示用户先在系统托盘中退出。Desktop 默认未开启定时任务，定时任务的说明只在该功能开启后出现；提醒只在已加载的会话中触发，未加载的会话既不计入，也要等到打开后才会继续。
 
-打包版的托盘图标渲染器以底板中心为基准将鲸鱼放大 20%，保留背景和宽高比；应用和安装器图标保持原有比例。
+Windows 可执行文件、桌面和开始菜单快捷方式、任务栏及托盘共用 `resources/tray-windows.ico`。修改砚山标识后，在 `apps/desktop` 运行 `pnpm run render:tray-icon`。图标包含 16 至 256 像素共十种尺寸，小于 40 像素时使用简化标识。安装包将图标嵌入可执行文件，并复制为 `resources/tray.ico` 供窗口和托盘使用。
 
 <a id="key-technical-decisions"></a>
 
 ## 关键技术决策
 
-在 Windows 上，`dev:desktop` 和 `start:desktop` 会在启动前用 Inkstone 侧栏标志生成 `.desktop-build/development/inkstone.ico`。开发版窗口和系统托盘使用该图标，开发版窗口使用独立的任务栏分组。打包版图标不变。
+Windows 开发版窗口、任务栏和托盘直接读取 `resources/tray-windows.ico`。替换图标后，从托盘退出并重新启动即可。欢迎页、“关于”、任务栏重新打开、托盘和退出提示在中文界面显示“砚台”，其他语言显示 Inkstone。开发版快捷方式通过 [start-inkstone.ps1](scripts/start-inkstone.ps1) 启动，使用 `Inkstone.Development` 任务栏分组。
 
-设计师原稿位于 `resources/icon.png` 和 `resources/icon.svg`；平台适配保留鲸鱼与渐变，分别位于 `resources/icon-windows.*` 和 `resources/icon-macos.*`。将各平台 SVG 导出为透明的 1024×1024 PNG。electron-builder 为 Windows 应用、安装程序和卸载程序生成多尺寸 ICO（[Windows 图标要求](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction)）。安装页面在两种主题下使用匹配的图案；卸载程序的欢迎和完成页共用 `installer/assets/uninstaller-sidebar.png`，准备阶段将其转换为 164×314 BMP。
+在 Windows 上，构建后运行 `pnpm run start:desktop --inkstone`，或使用[砚台预览版安装包](packaging/README.zh.md#unsigned-windows-test-installer)。两种预览方式共用 `Inkstone.Preview` 任务栏分组和同一个应用实例，会话和设置保存在 `~/.inkstone/preview/home`，浏览器数据保存在 `~/.inkstone/preview/electron-user-data`。切换前先从托盘退出。安装版根据包内应用 ID 选择目录，再读取语言偏好和申请单实例锁，忽略外部指定的主目录和浏览器数据目录。两种预览方式都不自动导入原版数据、开启调试端口、提供更新通道、安装 CLI 或注册 `dsh:` 协议。运行 `pnpm run start:desktop` 可回到原开发环境。
+
+**按需导入历史会话。** 退出两个应用，准备可信的原版主目录离线备份。在预览版创建会话前，从已构建的仓库根目录运行 `pnpm --dir apps/desktop run import:inkstone --source "C:\backup\harness"`。默认使用会话读取器检查 Zstandard 压缩的 JSONL 日志并报告数量，不写入文件。加 `--apply` 后，工具原样复制各代已保存的日志，验证通过后一次性写入 `~/.inkstone/preview/home/sessions`。会话目录已存在时停止导入。工具保留原备份，跳过凭据、设置、插件和单独存放的附件。日志可能包含敏感消息和工具输出，导入只在本机进行。退出应用后删除该会话目录，即可清除导入副本和后续创建的全部预览版会话。
+
+设计师原稿位于 `resources/icon.png` 和 `resources/icon.svg`。将各平台 SVG 导出为透明的 1024×1024 PNG。Windows 应用直接使用[多尺寸 ICO](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction)。安装页面在两种主题下使用匹配的图案；卸载程序的欢迎和完成页共用 `installer/assets/uninstaller-sidebar.png`，准备阶段将其转换为 164×314 BMP。
 
 快捷键覆盖保存在 `app.getPath('userData')/keybindings.json`，与 `DSH_HOME` 分离。主进程校验并串行保存修改后才发布已接受键位。读取失败保留上次接受的键位并阻止编辑，包括全部恢复；不可读和未来版本的文件保持不变。开发时可通过 `DSH_DESKTOP_USER_DATA_DIR` 隔离这些偏好，启动器会输出解析后的路径。格式和冲突语义见[快捷键服务](../../packages/client/shortcuts/README.zh.md)。
 

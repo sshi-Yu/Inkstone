@@ -24,6 +24,17 @@
 - 左上角保留侧栏开关、新会话和原生菜单。窄窗或分屏放不下时，标签和操作换到系统按钮下方。全局页面、浮窗和模态弹窗保留安全区。
 - 不改最小化、还原、贴靠、托盘和退出策略。不调整其他平台布局，不进行图标、颜色、字号和动效的专项美化。
 
+## 第五阶段验收
+
+- 启动与外观：用真实插件计数检查行舟进度、末帧停靠和设置等待页交接。在通用设置检查日景、月夜、跟随系统、键盘焦点和窄屏布局，重启后确认偏好生效。
+- 应用图标：浏览器标签跟随系统明暗，安装到主屏幕时检查圆角与裁切。Windows 逐一核对快捷方式、任务栏、托盘和「关于」弹窗。
+- 产品名称：中文使用“砚台”，其他语言使用 Inkstone。检查启动、首次引导、窗口和会话标题、Web 安装信息、托盘与“关于”，切换语言时保留用户命名的内容。
+- Windows 独立预览：运行 `pnpm run start:desktop --inkstone` 或[构建未签名预览包](../../apps/desktop/packaging/README.zh.md#unsigned-windows-test-installer)。核对 `Inkstone.Preview` 分组、独立数据目录、重复启动和语言切换。原快捷方式和 `pnpm run start:desktop` 继续使用原开发数据。详见[桌面端说明](../../apps/desktop/README.zh.md)。
+- 冷启动：在新配置下检查插件清单读取期间的工作区请求、首页图像、模型列表和托盘交互。退出时取消未完成的引导凭据检查。
+- 安装与升级：预览版采用手动覆盖升级，随安装包生成 SHA-256 校验文件。用[独立标识的双版本安装测试](../../apps/desktop/packaging/README.zh.md#unsigned-windows-test-installer)检查快捷方式、版本替换、卸载、用户数据保留和原版协议注册。
+- 历史会话：按[桌面端导入说明](../../apps/desktop/README.zh.md)先预检离线备份，再向全新预览版会话目录复制默认压缩日志。验证内容可读、各代文件字节一致、已有会话不被覆盖，且不复制凭据和插件。
+- 正式发布需要独立的安装标识、代码签名证书和可信更新源。预览版不使用原版发布配置。个人助手插件单独立项。
+
 ## 开发与复验
 
 使用仓库要求的 Node.js 与 pnpm。`pnpm run dev:web --patch apps/web/tests/pin-browse-picker.overlay.yml --no-open` 启动 Web 开发服务并监听构建，动态客户端插件在重建后自动重载，插件内的临时状态会重置。已有可用构建时可加 `--skip-build`；已有 Web 服务时用 `pnpm run dev:web --skip-build --no-serve` 单独启动监听。`--patch` 放在 `--no-open`、`--port` 等 Web 参数之前。
