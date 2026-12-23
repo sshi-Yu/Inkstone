@@ -5,9 +5,9 @@
  * override; reset removes that override instead of copying defaults into it.
  */
 
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { AnimatedRows, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { AnimatedRows, IconPlusOutlineRegular, isMobileDevice } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { FoldSection } from './FoldSection.tsx'
 import type { en } from './locales.ts'
 import { ModelRow } from './ModelRow.tsx'
@@ -168,7 +168,7 @@ export interface DeepSeekModelsEditorProps {
 
 /** One catalog row, with its edits bound to that row's position. */
 function CatalogRow({
-  index, model, rowKey, order, expanded, failures, disabled, t, defaultContextWindow, defaultMaxTokens,
+  index, model, rowKey, order, expanded, autoFocusId, failures, disabled, t, defaultContextWindow, defaultMaxTokens,
   models, update, onChange, rowState,
 }: {
   readonly index: number
@@ -176,6 +176,7 @@ function CatalogRow({
   readonly rowKey: number
   readonly order: ModelRowOrder
   readonly expanded: boolean
+  readonly autoFocusId: boolean
   /** The row's failures the last refused save marked. */
   readonly failures: ModelRowFailures
   readonly disabled: boolean
@@ -239,6 +240,7 @@ function CatalogRow({
       position={index + 1}
       inputField="inputModalities"
       expanded={expanded}
+      autoFocusId={autoFocusId}
       failures={failures}
       disabled={disabled}
       t={t}
@@ -260,12 +262,14 @@ function CatalogRow({
  * @returns the catalog editor.
  */
 export function DeepSeekModelsEditor(props: DeepSeekModelsEditorProps): ReactNode {
+  const [focusAddedIndex, setFocusAddedIndex] = useState<number | undefined>(undefined)
   const failures = modelRowFailures(props.models)
   const rowState = useModelRows(props.models, props.onChange, props.disabled, {
     attempt: props.attempt, failing: failures.map(row => new Set(row.keys())),
   })
 
   const update = useCallback((index: number, key: CatalogField, value: unknown): void => {
+    setFocusAddedIndex(undefined)
     const next = props.models.map((model, at) => {
       const copy = { ...model }
       if (at !== index) return copy
@@ -307,6 +311,7 @@ export function DeepSeekModelsEditor(props: DeepSeekModelsEditorProps): ReactNod
             rowKey={key}
             order={order}
             expanded={expanded}
+            autoFocusId={focusAddedIndex === index}
             failures={shownFailures(marked, failures[index] as ModelRowFailures)}
             disabled={props.disabled}
             t={props.t}
@@ -325,7 +330,10 @@ export function DeepSeekModelsEditor(props: DeepSeekModelsEditorProps): ReactNod
         disabled={props.disabled}
         // An added row selects image input so the new model can read images without
         // expanding its options; an omitted `inputModalities` reads as text-only.
-        onClick={() => { props.onChange([...props.models.map(model => ({ ...model })), { id: '', inputModalities: ['text', 'image'] }]) }}
+        onClick={() => {
+          if (!isMobileDevice()) setFocusAddedIndex(props.models.length)
+          props.onChange([...props.models.map(model => ({ ...model })), { id: '', inputModalities: ['text', 'image'] }])
+        }}
       >
         <IconPlusOutlineRegular size={14} />
         {props.t('addModel')}

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import type { CredentialInfo, LlmNativeAuth, SettingsNamespaceView, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconInfoOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   DeepSeekModelsEditor, modelDrafts, validateDeepSeekModels,
 } from './DeepSeekModelsEditor.tsx'
@@ -30,6 +30,7 @@ import type { en } from './locales.ts'
 import { ApiKeyInput } from './ApiKeyInput.tsx'
 import { ModelsGuideLink } from './ModelsGuideLink.tsx'
 import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './RetryPolicyEditor.tsx'
+import { SelectMenu } from './SelectMenu.tsx'
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
@@ -53,6 +54,8 @@ export interface ProviderEditorProps {
   displayName: string
   /** Hide the title row: the add card renders its own provider select, and a provider row its own name. */
   hideTitle?: boolean
+  /** Optional leading field placed beside the API key (for example the catalog provider picker). */
+  leadField?: ReactNode
   /**
    * Whether the adapter reports this route as hand-declared — absent from its
    * installed catalog. Such a route carries its own wire protocol, chosen when
@@ -239,7 +242,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     const value = schema.getPath(source, [key])
     return typeof value === 'string' && value.trim().length > 0 ? value : undefined
   }
-  const setField = (key: string, next: string | undefined): void => {
+  const setField = useCallback((key: string, next: string | undefined): void => {
     // A value of nothing but whitespace is cleared, not stored: `stringAt`
     // already reports it as absent, so the field would otherwise render empty
     // while the draft still carried the spaces into `cordis.patch.yml`, where
@@ -248,7 +251,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     setDraft(current => value === undefined
       ? schema.deletePath(current, [key])
       : schema.setPath(current, [key], value))
-  }
+  }, [schema])
+  const changeApi = useCallback((next: string) => { setField('api', next) }, [setField])
   const clearsDerivedRef = keyRemoval !== undefined && layout === 'pi-ai'
     && props.nativeAuth !== undefined && stringAt(draft, 'apiKeyEnv') === deriveKeyRef(props.provider)
 
@@ -427,7 +431,9 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     : t('keyHelp').replace('{env}', () => visibleRefs.join(' / '))
   const authHelp = keyHelp === undefined ? null : (
     <Tooltip label={keyHelp} side="right" delayMs={0} focusDelayMs={0} portal openOnClick>
-      <button type="button" className={styles['helpButton']} aria-label={t('authHelp')}>?</button>
+      <button type="button" className={styles['helpButton']} aria-label={t('authHelp')}>
+        <IconInfoOutlineRegular size={13} />
+      </button>
     </Tooltip>
   )
   // A provider with no native key authentication has no key for this field to store.
@@ -466,7 +472,12 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   if (node === undefined) {
     // A directory entry addressing a position its schema cannot resolve is a
     // host-side inconsistency; showing it beats a blank card.
-    return <p className={styles['error']}>{props.provider}: {props.t('settingsPathUnresolvable')}</p>
+    return (
+      <>
+        {props.leadField}
+        <p className={styles['error']}>{props.provider}: {props.t('settingsPathUnresolvable')}</p>
+      </>
+    )
   }
 
   /**
@@ -512,38 +523,128 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       },
       onReset: () => { setDraft(current => schema.deletePath(current, ['models'])) },
     }
+    const keyField = keylessNativeAuth ? null : (
+      <div className={styles['field']}>
+        <span className={styles['fieldLabel']}>
+          {t('keyInput')}
+          {authHelp}
+        </span>
+        <ApiKeyInput
+          t={t}
+          value={keyText}
+          {...keyRemoval === undefined && savedCredential ? {
+            saved: {
+              masked: detected[1].masked,
+              ...detected[1].writable
+                ? { clear: () => { setKeyDraft({ ref: detected[0] }); setFailure(undefined) } } : {},
+            },
+          } : {}}
+          placeholder={keyPlaceholder}
+          aria-label={t('keyInput')}
+          invalid={shownKeyFailure !== undefined && !keyRequirementQuiet}
+          aria-describedby={credentialHint === undefined ? undefined : `${props.provider}-credential-hint`}
+          required={props.credentialRequired === true || protocolNeedsKeyHere}
+          autoFocus={props.autoFocusCredential === true}
+          disabled={disabled || keyRemoval?.removed === true}
+          onChange={changeKey}
+        />
+        {credentialHint !== undefined && <p id={`${props.provider}-credential-hint`} className={styles[keyRemoval !== undefined || missingRefs ? 'notice' : detectedRef === undefined ? 'advancedHint' : 'savedNotice']}>{credentialHint}</p>}
+        {/* A key the protocol requires is a requirement still to meet, and a fault once a save was refused for it. */}
+        {shownKeyFailure !== undefined
+          && <p className={styles[keyRequirementQuiet ? 'advancedHint' : 'error']}>{t(shownKeyFailure)}</p>}
+      </div>
+    )
+    const displayNameField = ownsIdentity
+      ? (
+        <div className={styles['field']}>
+          <span className={styles['fieldLabel']}>{t('customDisplayName')}</span>
+          <input
+            className={styles['input']}
+            type="text"
+            value={stringAt(draft, 'displayName') ?? ''}
+            placeholder={stringAt(schema.getPath(namespace.base, settingsPath), 'displayName')
+              ?? props.provider}
+            aria-label={t('customDisplayName')}
+            disabled={disabled}
+            onChange={(event) => { setField('displayName', event.target.value) }}
+          />
+        </div>
+      )
+      : null
+    const baseUrlField = (
+      <div className={styles['field']}>
+        <span className={styles['fieldLabel']}>{t('baseUrl')}</span>
+        <input
+          className={styles['input']}
+          type="text"
+          value={stringAt(draft, 'baseURL') ?? ''}
+          placeholder={family === 'deepseek'
+            ? t('deepSeekBaseUrl')
+            : baseURL === undefined ? t(endpointEnv.length > 0 ? 'baseUrlConfigured' : 'baseUrlDefault')
+              : t('baseUrlPlaceholder').replace('{url}', () => baseURL)}
+          aria-describedby={endpointHint === undefined ? undefined : `${props.provider}-endpoint-hint`}
+          aria-label={t('baseUrl')}
+          disabled={disabled}
+          onChange={(event) => {
+            setField('baseURL', event.target.value === '' ? undefined : event.target.value)
+          }}
+        />
+        {endpointHint === undefined ? null : <span id={`${props.provider}-endpoint-hint`} className={styles['advancedHint']}>{endpointHint}</span>}
+      </div>
+    )
+    const protocolField = ownsIdentity
+      ? (
+        <div className={styles['field']}>
+          <span className={styles['fieldLabel']}>{t('customApi')}</span>
+          <SelectMenu
+            value={probeApi ?? ''}
+            placeholder={t('customApiUnset')}
+            aria-label={t('customApi')}
+            disabled={disabled}
+            options={[
+              ...probeApi === undefined ? [{ value: '', label: t('customApiUnset') }] : [],
+              ...protocols.map(choice => ({ value: choice, label: protocolLabel(t, choice) })),
+            ]}
+            onChange={changeApi}
+          />
+        </div>
+      )
+      : null
     return (
       <>
-        {!keylessNativeAuth
-          && <div className={styles['field']}>
-            <span className={styles['fieldLabel']}>
-              {t('keyInput')}
-              {authHelp}
-            </span>
-            <ApiKeyInput
-              t={t}
-              value={keyText}
-              {...keyRemoval === undefined && savedCredential ? {
-                saved: {
-                  masked: detected[1].masked,
-                  ...detected[1].writable
-                    ? { clear: () => { setKeyDraft({ ref: detected[0] }); setFailure(undefined) } } : {},
-                },
-              } : {}}
-              placeholder={keyPlaceholder}
-              aria-label={t('keyInput')}
-              invalid={shownKeyFailure !== undefined && !keyRequirementQuiet}
-              aria-describedby={credentialHint === undefined ? undefined : `${props.provider}-credential-hint`}
-              required={props.credentialRequired === true || protocolNeedsKeyHere}
-              autoFocus={props.autoFocusCredential === true}
-              disabled={disabled || keyRemoval?.removed === true}
-              onChange={changeKey}
-            />
-            {credentialHint !== undefined && <p id={`${props.provider}-credential-hint`} className={styles[keyRemoval !== undefined || missingRefs ? 'notice' : detectedRef === undefined ? 'advancedHint' : 'savedNotice']}>{credentialHint}</p>}
-            {/* A key the protocol requires is a requirement still to meet, and a fault once a save was refused for it. */}
-            {shownKeyFailure !== undefined
-              && <p className={styles[keyRequirementQuiet ? 'advancedHint' : 'error']}>{t(shownKeyFailure)}</p>}
-          </div>}
+        {props.credentialOnly === true
+          ? keyField
+          : ownsIdentity
+            ? (
+              <>
+                <div className={styles['fieldPair']}>
+                  {keyField}
+                  {displayNameField}
+                </div>
+                <div className={styles['fieldPair']}>
+                  {baseUrlField}
+                  {protocolField}
+                </div>
+              </>
+            )
+            : props.leadField !== undefined
+              ? (
+                <>
+                  <div className={styles['fieldPair']}>
+                    {props.leadField}
+                    {keyField}
+                  </div>
+                  {baseUrlField}
+                </>
+              )
+              : keyField !== null
+                ? (
+                  <div className={styles['fieldPair']}>
+                    {keyField}
+                    {baseUrlField}
+                  </div>
+                )
+                : baseUrlField}
         {props.credentialOnly !== true
           && (
             <>
@@ -573,81 +674,10 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                     onBusyChange={setListBusy}
                   />
                 )}
-              <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
-                {/* The name and the protocol are the create card's two remaining
-                    profile fields; a route the adapter ships defaults both from
-                    its catalog entry and neither belongs on its card. */}
-                {ownsIdentity
-                  ? (
-                    <div className={styles['field']}>
-                      <span className={styles['fieldLabel']}>{t('customDisplayName')}</span>
-                      <input
-                        className={styles['input']}
-                        type="text"
-                        value={stringAt(draft, 'displayName') ?? ''}
-                        // What this route is called the moment the field is
-                        // cleared, which is the layer beneath the one this field
-                        // edits: a `cordis.yml` may pin a name for a route the
-                        // catalog does not ship, and only when nothing does is
-                        // the answer the route id. Reading the effective value
-                        // instead would echo the stored override back as the
-                        // thing clearing restores.
-                        placeholder={stringAt(schema.getPath(namespace.base, settingsPath), 'displayName')
-                          ?? props.provider}
-                        aria-label={t('customDisplayName')}
-                        disabled={disabled}
-                        onChange={(event) => { setField('displayName', event.target.value) }}
-                      />
-                    </div>
-                  )
-                  : null}
-                <div className={styles['field']}>
-                  <span className={styles['fieldLabel']}>{t('baseUrl')}</span>
-                  <input
-                    className={styles['input']}
-                    type="text"
-                    value={stringAt(draft, 'baseURL') ?? ''}
-                    placeholder={family === 'deepseek'
-                      ? t('deepSeekBaseUrl')
-                      : baseURL === undefined ? t(endpointEnv.length > 0 ? 'baseUrlConfigured' : 'baseUrlDefault')
-                        : t('baseUrlPlaceholder').replace('{url}', () => baseURL)}
-                    aria-describedby={endpointHint === undefined ? undefined : `${props.provider}-endpoint-hint`}
-                    aria-label={t('baseUrl')}
-                    disabled={disabled}
-                    onChange={(event) => {
-                      setField('baseURL', event.target.value === '' ? undefined : event.target.value)
-                    }}
-                  />
-                  {endpointHint === undefined ? null : <span id={`${props.provider}-endpoint-hint`} className={styles['advancedHint']}>{endpointHint}</span>}
-                </div>
-                {/* The protocol sits beside the endpoint it describes, as it does
-                    on the create card. */}
-                {ownsIdentity
-                  ? (
-                    <div className={styles['field']}>
-                      <span className={styles['fieldLabel']}>{t('customApi')}</span>
-                      <select
-                        className={`${styles['input']} ${styles['selectInput']}`}
-                        value={probeApi ?? ''}
-                        aria-label={t('customApi')}
-                        disabled={disabled}
-                        onChange={(event) => { setField('api', event.target.value) }}
-                      >
-                        {/* A profile naming no protocol — hand-written into
-                            cordis.patch.yml with no model to need one — selects
-                            nothing rather than reading as if it had picked the
-                            first choice. The option is named because a screen
-                            reader announces it either way, and an empty one is
-                            announced as a choice with no identity. */}
-                        {probeApi === undefined ? <option value="">{t('customApiUnset')}</option> : null}
-                        {protocols.map(choice => <option key={choice} value={choice}>{protocolLabel(t, choice)}</option>)}
-                      </select>
-                    </div>
-                  )
-                  : null}
-                {retryDefaults === undefined
-                  ? null
-                  : (
+              {retryDefaults === undefined
+                ? null
+                : (
+                  <FoldSection title={t('customized')} open={customizedOpen} onToggle={setCustomizedOpen}>
                     <RetryPolicyEditor
                       policy={schema.getPath(draft, ['retryPolicy'])}
                       defaults={retryDefaults}
@@ -657,8 +687,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                       disabled={disabled}
                       onChange={changeRetry}
                     />
-                  )}
-              </FoldSection>
+                  </FoldSection>
+                )}
             </>
           )}
       </>
@@ -682,7 +712,12 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
           </div>
         )}
       {layout === 'unknown'
-        ? <p className={styles['advancedHint']}>{`${t('advancedHint')} (${namespace.ns})`}</p>
+        ? (
+          <>
+            {props.leadField}
+            <p className={styles['advancedHint']}>{`${t('advancedHint')} (${namespace.ns})`}</p>
+          </>
+        )
         : curatedFields(layout)}
       <EditorFooter
         t={t}

@@ -1,13 +1,12 @@
 /** API key field: an editable draft, or a saved key shown read-only until its replace action. */
 import { useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
-import { IconEditOutlineRegular, IconTrashOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import {
+  IconEditOutlineRegular, IconEyeOffOutlineRegular, IconEyeOutlineRegular, IconTrashOutlineRegular, Tooltip,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { en } from './locales.ts'
 import styles from './ModelsSection.module.css'
 
-const EYE_CONTOUR = 'M1.5 8C2.9 5.25 5.25 3.5 8 3.5C10.75 3.5 13.1 5.25 14.5 8C13.1 10.75 10.75 12.5 8 12.5C5.25 12.5 2.9 10.75 1.5 8Z'
-const EYE_PATH = `${EYE_CONTOUR}M10 8C10 9.1 9.1 10 8 10C6.9 10 6 9.1 6 8C6 6.9 6.9 6 8 6C9.1 6 10 6.9 10 8Z`
-const EYE_OFF_PATH = `${EYE_CONTOUR}M2.5 2.5L13.5 13.5`
 const MASK = '•'
 /** Read-only text of a saved key whose credential provider reports no preview. */
 const SAVED_KEY_MASK = MASK.repeat(8)
@@ -126,9 +125,7 @@ export function ApiKeyInput({ value, saved, invalid = false, t, ...props }: ApiK
         onMouseDown={(event) => { event.preventDefault() }}
         onClick={() => { setRevealedValue(revealed ? undefined : value) }}
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" aria-hidden="true">
-          <path d={revealed ? EYE_OFF_PATH : EYE_PATH} />
-        </svg>
+        {revealed ? <IconEyeOffOutlineRegular size={15} /> : <IconEyeOutlineRegular size={15} />}
       </button>}
     </div>
   )

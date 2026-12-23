@@ -8,6 +8,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { ProviderEditor } from '../src/client/ProviderEditor.tsx'
 import type { ModelsOperations } from '../src/client/operations.ts'
 import { en } from '../src/client/locales.ts'
+import { pickSelectOption, selectLabel, selectMenuOptions } from './select-menu.ts'
 import { settingsSchema } from './settings-schema.client.ts'
 
 afterEach(cleanup)
@@ -81,7 +82,7 @@ function setup(namespace: SettingsNamespaceView, settingsPath: string[] = []) {
   return mounted
 }
 
-const mode = () => screen.getByRole<HTMLSelectElement>('combobox', { name: en.retryPolicy })
+const mode = () => screen.getByRole<HTMLButtonElement>('combobox', { name: en.retryPolicy })
 const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
 const CODE_LABELS: Record<string, string> = {
   EMPTY_RESPONSE: en.retryCodeEmptyResponse,
@@ -108,11 +109,10 @@ const settled = () => act(() => new Promise<void>((resolve) => { setTimeout(reso
 describe('retry policy fields', () => {
   it('inherits by default and writes an explicitly chosen normal policy', async () => {
     const { writeSettings, onClose } = setup(deepSeekNamespace())
-    expect(mode().value).toBe('')
-    expect(mode().selectedOptions[0]?.textContent).toBe(`Default (${en.retryModeNormal})`)
+    expect(selectLabel(mode())).toBe(`Default (${en.retryModeNormal})`)
     expect(screen.queryByLabelText(en.retryMaxRetries)).toBeNull()
 
-    fireEvent.change(mode(), { target: { value: 'normal' } })
+    pickSelectOption(mode(), en.retryModeNormal)
     expect(input(en.retryMaxRetries).placeholder).toBe('5')
     expect(['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'].every(code => code_(code).checked)).toBe(true)
     expect(code_('STREAM_CLOSED').checked).toBe(false)
@@ -147,7 +147,7 @@ describe('retry policy fields', () => {
     [en.retryJitter, '2', en.retryValueMax.replace('{max}', '1')],
   ])('refuses %s = %s', async (label, value, message) => {
     const { writeSettings } = setup(deepSeekNamespace())
-    fireEvent.change(mode(), { target: { value: 'normal' } })
+    pickSelectOption(mode(), en.retryModeNormal)
     fireEvent.change(input(label), { target: { value } })
     expect(screen.getByText(message)).toBeTruthy()
     expect(input(label).getAttribute('aria-invalid')).toBe('true')
@@ -194,7 +194,7 @@ describe('retry policy fields', () => {
     expect(advanced().getAttribute('aria-expanded')).toBe('true')
     expect(section.contains(failure())).toBe(true)
 
-    fireEvent.change(mode(), { target: { value: 'always' } })
+    pickSelectOption(mode(), en.retryModeAlways)
     expect(failure()).toBeNull()
     fireEvent.click(apply())
     await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
@@ -202,14 +202,14 @@ describe('retry policy fields', () => {
   })
 
   it.each([
-    ['the inherited mode', { mode: 'always' }, 'always'],
-    ['normal mode when nothing is inherited', undefined, 'normal'],
-  ])('names %s for a stored policy without a mode', async (_name, inherited, expected) => {
+    ['the inherited mode', { mode: 'always' }, 'always', en.retryModeAlways],
+    ['normal mode when nothing is inherited', undefined, 'normal', en.retryModeNormal],
+  ])('names %s for a stored policy without a mode', async (_name, inherited, expected, expectedLabel) => {
     const { writeSettings } = setup(deepSeekNamespace({
       ...inherited === undefined ? {} : { base: { retryPolicy: inherited } },
       user: { retryPolicy: { backoff: { maxDelayMs: 2_000 } } },
     }))
-    expect(mode().value).toBe(expected)
+    expect(selectLabel(mode())).toBe(expectedLabel)
     expect(input(en.retryMaxDelay).value).toBe('2000')
     fireEvent.click(apply())
     await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
@@ -218,7 +218,7 @@ describe('retry policy fields', () => {
 
   it('removes a stored policy without a mode when Default is chosen', async () => {
     const { writeSettings } = setup(deepSeekNamespace({ user: { retryPolicy: { backoff: { maxDelayMs: 2_000 } } } }))
-    fireEvent.change(mode(), { target: { value: '' } })
+    pickSelectOption(mode(), `Default (${en.retryModeNormal})`)
     fireEvent.click(apply())
     await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
     expect(writeSettings.mock.calls[0]?.[1]).toEqual([{ op: 'unset', path: ['retryPolicy'] }])
@@ -277,7 +277,7 @@ describe('retry policy fields', () => {
 
   it('refuses a stored policy that is not an object', async () => {
     const { onClose } = setup(deepSeekNamespace({ user: { retryPolicy: 'sometimes' } }))
-    expect(mode().value).toBe('')
+    expect(selectLabel(mode())).toBe(`Default (${en.retryModeNormal})`)
     expect(failure()?.textContent).toBeTruthy()
     fireEvent.click(apply())
     await settled()
@@ -286,7 +286,7 @@ describe('retry policy fields', () => {
 
   it('treats a stored null policy as inheriting', async () => {
     const { onClose } = setup(deepSeekNamespace({ user: { retryPolicy: null } }))
-    expect(mode().value).toBe('')
+    expect(selectLabel(mode())).toBe(`Default (${en.retryModeNormal})`)
     expect(failure()).toBeNull()
     fireEvent.click(apply())
     await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
@@ -304,11 +304,11 @@ describe('retry policy fields', () => {
 
   it('drops an uncorrectable retry count when switching to always', async () => {
     const { writeSettings } = setup(deepSeekNamespace())
-    fireEvent.change(mode(), { target: { value: 'normal' } })
+    pickSelectOption(mode(), en.retryModeNormal)
     fireEvent.change(input(en.retryMaxRetries), { target: { value: 'many' } })
     fireEvent.change(input(en.retryJitter), { target: { value: '  ' } })
     expect(input(en.retryJitter).value).toBe('')
-    fireEvent.change(mode(), { target: { value: 'always' } })
+    pickSelectOption(mode(), en.retryModeAlways)
     expect(failure()).toBeNull()
     fireEvent.click(apply())
     await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
@@ -320,16 +320,16 @@ describe('retry policy fields', () => {
       base: { retryPolicy: { mode: 'always', backoff: { maxDelayMs: 2_000 } } },
       user: { retryPolicy: { mode: 'normal', maxRetries: 1 } },
     }))
-    expect(mode().value).toBe('normal')
+    expect(selectLabel(mode())).toBe(en.retryModeNormal)
     expect(input(en.retryMaxRetries).value).toBe('1')
     expect(input(en.retryMaxDelay).placeholder).toBe('2000')
-    expect(screen.getByRole('option', { name: `Default (${en.retryModeAlways})` })).toBeTruthy()
+    expect(selectMenuOptions(mode())).toContain(`Default (${en.retryModeAlways})`)
 
-    fireEvent.change(mode(), { target: { value: 'always' } })
+    pickSelectOption(mode(), en.retryModeAlways)
     expect(screen.getByText(en.retryAlwaysHint)).toBeTruthy()
     expect(screen.queryByLabelText(en.retryMaxRetries)).toBeNull()
 
-    fireEvent.change(mode(), { target: { value: '' } })
+    pickSelectOption(mode(), `Default (${en.retryModeAlways})`)
     expect(screen.queryByLabelText(en.retryMaxDelay)).toBeNull()
     fireEvent.click(apply())
     await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
@@ -338,7 +338,7 @@ describe('retry policy fields', () => {
 
   it('writes a pi-ai route policy under its profile path', async () => {
     const { writeSettings } = setup(piAiNamespace(), ['providers', 'openai'])
-    fireEvent.change(mode(), { target: { value: 'always' } })
+    pickSelectOption(mode(), en.retryModeAlways)
     fireEvent.change(input(en.retryInitialDelay), { target: { value: '250' } })
     fireEvent.change(input(en.retryInitialDelay), { target: { value: '' } })
     fireEvent.click(apply())
@@ -361,9 +361,9 @@ describe('retry policy fields', () => {
       Schema.object({ mode: Schema.const('always').required() }),
     ])
     const { writeSettings } = setup({ ...namespace, schema: json(Schema.object({ retryPolicy: policy })) })
-    expect(mode().selectedOptions[0]?.textContent).toBe('Default (patient)')
-    expect(screen.getByRole('option', { name: en.retryModeAlways })).toBeTruthy()
-    fireEvent.change(mode(), { target: { value: 'patient' } })
+    expect(selectLabel(mode())).toBe('Default (patient)')
+    expect(selectMenuOptions(mode())).toContain(en.retryModeAlways)
+    pickSelectOption(mode(), 'patient')
     expect(input('attempts').inputMode).toBe('numeric')
     expect(input(en.retryMaxDelay).inputMode).toBe('decimal')
     expect(input(en.retryMaxDelay).placeholder).toBe('')
@@ -385,7 +385,7 @@ describe('retry policy fields', () => {
 
   it('adds a custom code, ignores blanks and duplicates, keeps it after unchecking, and saves it', async () => {
     const { writeSettings, onClose } = setup(deepSeekNamespace())
-    fireEvent.change(mode(), { target: { value: 'normal' } })
+    pickSelectOption(mode(), en.retryModeNormal)
     expect(code_('STREAM_CLOSED').checked).toBe(false)
     expect(addCode().disabled).toBe(true)
     fireEvent.change(customCode(), { target: { value: '   ' } })
@@ -430,21 +430,21 @@ describe('retry policy fields', () => {
     const namespace = deepSeekNamespace()
     const policy = Schema.union([Schema.object({ backoff: Schema.object({}) }), Schema.const(false)])
     setup({ ...namespace, schema: json(Schema.object({ retryPolicy: policy })) })
-    expect(mode().options).toHaveLength(1)
+    expect(selectMenuOptions(mode())).toHaveLength(1)
     cleanup()
     setup({ ...namespace, schema: json(Schema.object({ retryPolicy: Schema.object({ mode: Schema.string() }) })) })
-    expect(mode().options).toHaveLength(1)
+    expect(selectMenuOptions(mode())).toHaveLength(1)
   })
 
   it('lists no inherited codes when the inherited value is not a list', () => {
     setup(deepSeekNamespace({ base: { retryPolicy: { mode: 'normal', retryableCodes: 'SERVER' } } }))
-    fireEvent.change(mode(), { target: { value: 'normal' } })
+    pickSelectOption(mode(), en.retryModeNormal)
     expect(code_('SERVER').checked).toBe(false)
   })
 
   it('refuses a stored policy whose mode is not text', async () => {
     const { onClose } = setup(deepSeekNamespace({ user: { retryPolicy: { mode: 5 } } }))
-    expect(mode().value).toBe('')
+    expect(selectLabel(mode())).toBe(`Default (${en.retryModeNormal})`)
     expect(failure()?.textContent).toBeTruthy()
     fireEvent.click(apply())
     await settled()
@@ -456,7 +456,7 @@ describe('retry policy fields', () => {
       user: { retryPolicy: { mode: 'normal', maxRetries: 2, backoff: { maxDelayMs: 2_000 } } },
     }))
     expect(input(en.retryMaxDelay).value).toBe('2000')
-    fireEvent.change(mode(), { target: { value: 'always' } })
+    pickSelectOption(mode(), en.retryModeAlways)
     fireEvent.click(apply())
     await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
     expect(writeSettings.mock.calls[0]?.[1]).toEqual([
@@ -467,7 +467,8 @@ describe('retry policy fields', () => {
 
   it('renders no retry fields when the namespace schema has no retry policy', () => {
     const namespace = deepSeekNamespace()
-    setup({ ...namespace, schema: json(Schema.object({ baseURL: Schema.string() })) })
+    mount({ ...namespace, schema: json(Schema.object({ baseURL: Schema.string() })) })
+    expect(screen.queryByRole('button', { name: en.customized })).toBeNull()
     expect(screen.queryByRole('group', { name: en.retryPolicy })).toBeNull()
   })
 })

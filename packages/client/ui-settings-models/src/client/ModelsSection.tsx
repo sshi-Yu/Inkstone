@@ -5,7 +5,7 @@
  * @see [Adding and deleting providers](../../README.md#adding-and-deleting-providers)
  */
 
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, IconPlusOutlineRegular, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -13,6 +13,7 @@ import type { LlmNativeAuth, SettingsNamespaceView } from '@deepseek-ai/dsh-api-
 // Type-only: pulls this package's SlotMap merge (the two Models child slots).
 import type {} from './slot-contract.ts'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
+import { SelectMenu } from './SelectMenu.tsx'
 import { deriveKeyRef, PI_AI_ADAPTER_NS, PI_AI_PROFILE_PATH, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
 import type { ModelsOperations } from './operations.ts'
@@ -134,8 +135,9 @@ function renderProviderEditor({ target, row, ...props }: ProviderEditorRenderPro
 }
 
 /** The add card's catalog editor, whose close reports back to the draft it was opened for. */
-function DraftProviderEditor({ draft, credentialChecks, schema, operations, t, readOnly, onClose, onBusyChange }: {
+function DraftProviderEditor({ draft, leadField, credentialChecks, schema, operations, t, readOnly, onClose, onBusyChange }: {
   readonly draft: CatalogDraft
+  readonly leadField?: ReactNode
   readonly credentialChecks: ProviderEditorProps['credentialChecks']
   readonly schema: SettingsSchemaOperations
   readonly operations: ModelsOperations
@@ -150,6 +152,7 @@ function DraftProviderEditor({ draft, credentialChecks, schema, operations, t, r
       provider={draft.target.provider}
       displayName={draft.target.displayName}
       hideTitle
+      leadField={leadField}
       namespace={draft.namespace}
       schema={schema}
       settingsPath={draft.target.settingsPath}
@@ -277,8 +280,9 @@ export function ModelsSection(props: ModelsSectionProps): ReactNode {
 function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderSlot: ModelsRenderSlot }): ReactNode {
   const { controller, operations, schema, t } = injected
   const snapshot = injected.useSnapshot(value => value)
-  const state = { ...snapshot, rows: snapshot.rows.map(row => row.entry.provider === 'deepseek-account'
-    ? { ...row, entry: { ...row.entry, displayName: t('deepSeekAccount') } } : row) }
+  const rows = useMemo(() => snapshot.rows.map(row => row.entry.provider === 'deepseek-account'
+    ? { ...row, entry: { ...row.entry, displayName: t('deepSeekAccount') } } : row), [snapshot.rows, t])
+  const state = { ...snapshot, rows }
   /** A new or failed surface waits for a current snapshot; background refreshes preserve its drafts. */
   const [hasReadySnapshot, setHasReadySnapshot] = useState(state.status === 'ready')
   if (state.status === 'ready' && !hasReadySnapshot) setHasReadySnapshot(true)
@@ -291,6 +295,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   /** Whether each add panel has a write or an interrogation in flight. */
   const [catalogBusy, setCatalogBusy] = useState(false)
   const [customBusy, setCustomBusy] = useState(false)
+  /** Pre-filled query handed to CustomProviderCard when jumped from the catalog picker. */
+  const [customSeed, setCustomSeed] = useState<{ readonly seq: number; readonly text: string } | undefined>(undefined)
   /** Base of the add card's tab and panel ids. */
   const addId = useId()
   const [deleteTarget, setDeleteTarget] = useState<EditorTarget | undefined>(undefined)
@@ -334,6 +340,11 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
     setAddMode(next)
     setVisited(previous => new Set([...previous, next]))
   }, [])
+
+  const openCustomFromPicker = useCallback((query: string): void => {
+    if (query.length > 0) setCustomSeed(prev => ({ seq: (prev?.seq ?? 0) + 1, text: query }))
+    changeAddMode('custom')
+  }, [changeAddMode])
 
   /**
    * Close a setup card, which owns none of the state above: the row-editor
@@ -385,10 +396,14 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   const anyUsable = state.rows.some(providerUsable)
   const configured = state.rows.filter(row => row.configured)
   const configurable = state.rows.filter(row => state.namespaces.has(row.entry.settingsNs))
-  const addable: AddableRow[] = state.rows.flatMap((row) => {
-    const namespace = state.namespaces.get(row.entry.settingsNs)
+  const addable = useMemo((): AddableRow[] => rows.flatMap((row) => {
+    const namespace = snapshot.namespaces.get(row.entry.settingsNs)
     return namespace === undefined || row.configured ? [] : [{ row, namespace }]
-  })
+  }), [rows, snapshot.namespaces])
+  const pickProvider = useCallback((next: string): void => {
+    const picked = addable.find(candidate => candidate.row.entry.provider === next)
+    if (picked !== undefined) setEditing(targetOf(picked.row))
+  }, [addable])
   // Hand-declared routes live in the pi-ai namespace, which is also the only
   // one whose schema names the protocols one may speak; without it mounted
   // there is nothing to declare and the mode is not offered.
@@ -669,25 +684,6 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     hidden={mode !== 'catalog'}
                     className={styles['addPanel']}
                   >
-                    <div className={styles['field']}>
-                      <span className={styles['fieldLabel']}>{t('provider')}</span>
-                      <select
-                        className={`${styles['input']} ${styles['selectInput']}`}
-                        value={draft.target.provider}
-                        aria-label={t('provider')}
-                        disabled={catalogBusy}
-                        onChange={(event) => {
-                          const picked = addable.find(candidate => candidate.row.entry.provider === event.target.value)
-                          /* v8 ignore next -- the select only lists addable rows */
-                          if (picked === undefined) return
-                          setEditing(targetOf(picked.row))
-                        }}
-                      >
-                        {addable.map(({ row }) => (
-                          <option key={row.entry.provider} value={row.entry.provider}>{row.entry.displayName}</option>
-                        ))}
-                      </select>
-                    </div>
                     {addRow === undefined
                       ? null
                       : renderSlot(
@@ -698,6 +694,36 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     <DraftProviderEditor
                       key={draft.target.provider}
                       draft={draft}
+                      leadField={(
+                        <div className={styles['field']}>
+                          <span className={styles['fieldLabel']}>{t('provider')}</span>
+                          <SelectMenu
+                            value={draft.target.provider}
+                            aria-label={t('provider')}
+                            disabled={catalogBusy}
+                            options={addable.map(({ row }) => ({
+                              value: row.entry.provider,
+                              label: row.entry.displayName,
+                            }))}
+                            search={{
+                              label: t('providerSearch'),
+                              clearLabel: t('providerSearchClear'),
+                              emptyMessage: t('providerNoMatches'),
+                            }}
+                            {...customOffered && customEnabled ? {
+                              footerAction: {
+                                id: '__custom__',
+                                icon: <IconPlusOutlineRegular size={14} />,
+                                label: query => query.length > 0
+                                  ? t('providerUseCustom').replace('{name}', () => query)
+                                  : t('providerAddCustom'),
+                                onSelect: openCustomFromPicker,
+                              },
+                            } : {}}
+                            onChange={pickProvider}
+                          />
+                        </div>
+                      )}
                       credentialChecks={addRow?.credentialChecks}
                       schema={schema}
                       operations={operations}
@@ -724,6 +750,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                       operations={operations}
                       t={t}
                       readOnly={!state.writable}
+                      {...customSeed === undefined ? {} : { seed: customSeed }}
                       onClose={closeCustomAdd}
                       onBusyChange={setCustomBusy}
                     />

@@ -10,9 +10,10 @@
 
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Checkbox } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Checkbox, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
 import type { ModelsKey } from './locales.ts'
+import { SelectMenu } from './SelectMenu.tsx'
 import styles from './ModelsSection.module.css'
 
 /** One schema node of the provider's settings form. */
@@ -287,13 +288,24 @@ function RetryCodeCheckbox({ code, labelText, checked, disabled, choices, select
  * @returns the retry-policy field group.
  */
 export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
-  const { t, disabled, defaults, failure } = props
-  const current = isRecord(props.policy) ? props.policy : {}
+  const { t, disabled, defaults, failure, onChange, policy } = props
+  const current = isRecord(policy) ? policy : {}
   const branch = defaults.branch(current['mode'])
   const mode = branch === undefined ? undefined : String(current['mode'])
   // Raw text keeps partial input such as `0.` visible while it is typed.
   const [texts, setTexts] = useState<Record<string, string>>({})
   const [added, setAdded] = useState<Record<string, readonly string[]>>({})
+  const changeMode = useCallback((selected: string): void => {
+    const next = defaults.branch(selected)
+    setTexts({})
+    if (next === undefined) {
+      onChange(undefined)
+      return
+    }
+    const declared = new Set(fieldsOf(next).map(([key]) => key))
+    const kept = Object.fromEntries(Object.entries(isRecord(policy) ? policy : {}).filter(([key]) => declared.has(key)))
+    onChange({ ...kept, mode: selected })
+  }, [defaults, onChange, policy])
   // A nested fold starts open only when the draft already customizes it.
   const [openFolds] = useState(() => new Set(Object.keys(current).filter(key => isRecord(current[key]))))
   const label = (key: string): string => {
@@ -414,7 +426,10 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
     if (node.type === 'object') {
       return (
         <details key={key} className={styles['retryFold']} open={openFolds.has(key)}>
-          <summary className={styles['customizedSummary']}>{label(key)}</summary>
+          <summary className={styles['customizedSummary']}>
+            <IconChevronRightOutlineRegular size={12} className={styles['retryFoldChevron']} />
+            {label(key)}
+          </summary>
           <div className={styles['retryBackoff']}>{fields(root, node, path)}</div>
         </details>
       )
@@ -426,28 +441,18 @@ export function RetryPolicyEditor(props: RetryPolicyEditorProps): ReactNode {
   return (
     <div className={styles['field']} role="group" aria-labelledby={labelId}>
       <span id={labelId} className={styles['fieldLabel']}>{t('retryPolicy')}</span>
-      <select
-        className={`${styles['input']} ${styles['selectInput']}`}
+      <SelectMenu
         value={mode ?? ''}
         aria-labelledby={labelId}
         aria-describedby={failure !== undefined && failure.path === undefined ? props.failureId : undefined}
         disabled={disabled}
-        onChange={(event) => {
-          const next = defaults.branch(event.target.value)
-          setTexts({})
-          if (next === undefined) {
-            props.onChange(undefined)
-            return
-          }
-          // A switched policy keeps only the fields its new mode declares.
-          const declared = new Set(fieldsOf(next).map(([key]) => key))
-          const kept = Object.fromEntries(Object.entries(current).filter(([key]) => declared.has(key)))
-          props.onChange({ ...kept, mode: event.target.value })
-        }}
-      >
-        <option value="">{t('retryModeDefault').replace('{mode}', () => label(defaults.mode))}</option>
-        {defaults.modes.map(value => <option key={value} value={value}>{label(value)}</option>)}
-      </select>
+        className={styles['retryModeSelect']}
+        options={[
+          { value: '', label: t('retryModeDefault').replace('{mode}', () => label(defaults.mode)) },
+          ...defaults.modes.map(value => ({ value, label: label(value) })),
+        ]}
+        onChange={changeMode}
+      />
       {hint === undefined ? null : <span className={styles['advancedHint']}>{t(hint)}</span>}
       {branch === undefined ? null : <div className={styles['retryBody']}>{fields(branch, branch, [])}</div>}
       {failure === undefined

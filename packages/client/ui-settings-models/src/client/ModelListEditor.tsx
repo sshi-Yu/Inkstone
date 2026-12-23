@@ -6,9 +6,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import type { LlmDiscoveredModel } from '@deepseek-ai/dsh-api-remotes/client'
-import { AnimatedRows, Button, IconPlusOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import {
+  AnimatedRows, Button, Checkbox, IconPlusOutlineRegular, IconSearchOutlineRegular, Input, isMobileDevice, Modal,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { formatCapacity, modelRowFailures, parseCapacity } from './DeepSeekModelsEditor.tsx'
 import type { ModelsOperations } from './operations.ts'
@@ -145,7 +147,7 @@ function adopt(candidate: LlmDiscoveredModel): ModelDraft {
 
 /** One drafted row of the list, with its edits bound to that row's position. */
 function ModelRowItem({
-  index, model, rowKey, order, expanded, failures, inputFallback, inputLoading,
+  index, model, rowKey, order, expanded, autoFocusId, failures, inputFallback, inputLoading,
   reasoningLevels, reasoningLevelsOnly, disabled, t, models, onChange, patch, rowState,
 }: {
   readonly index: number
@@ -153,6 +155,7 @@ function ModelRowItem({
   readonly rowKey: number
   readonly order: ModelRowOrder
   readonly expanded: boolean
+  readonly autoFocusId: boolean
   /** The row's failures the last refused save marked. */
   readonly failures: ModelRowFailures
   readonly inputFallback: readonly string[] | undefined
@@ -201,6 +204,7 @@ function ModelRowItem({
       reasoningLevels={reasoningLevels}
       reasoningLevelsOnly={reasoningLevelsOnly}
       expanded={expanded}
+      autoFocusId={autoFocusId}
       failures={failures}
       disabled={disabled}
       t={t}
@@ -211,6 +215,25 @@ function ModelRowItem({
       onToggle={toggleRow}
       onRemove={removeRow}
     />
+  )
+}
+
+function CandidateRow({ candidate, checked, toggle }: {
+  candidate: LlmDiscoveredModel
+  checked: boolean
+  toggle: (id: string) => void
+}): ReactNode {
+  const change = useCallback(() => { toggle(candidate.id) }, [candidate.id, toggle])
+  return (
+    <li className={styles['candidate']}>
+      <Checkbox
+        className={styles['candidateCheckbox'] as string}
+        label={candidate.id}
+        title={candidate.name ?? candidate.id}
+        checked={checked}
+        onChange={change}
+      />
+    </li>
   )
 }
 
@@ -247,6 +270,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
   // flight opens checked rather than being removed by a stale selection.
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
   const [candidateQuery, setCandidateQuery] = useState('')
+  const [focusAddedIndex, setFocusAddedIndex] = useState<number | undefined>(undefined)
   const failures = modelRowFailures(models)
   // A row whose reasoning levels the adapter refuses explains itself in its own
   // control, so a refused save only has to unfold it.
@@ -259,6 +283,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
   const rowState = useModelRows(models, onChange, disabled, { attempt: props.attempt, failing })
 
   const patch = useCallback((index: number, next: Record<string, string | number | undefined>): void => {
+    setFocusAddedIndex(undefined)
     onChange(models.map((model, at) => {
       if (at !== index) return model
       // Rebuilt rather than spread over: an emptied optional field has to leave
@@ -348,13 +373,14 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
     closePicker()
   }, [addedRows, closePicker, keptRows, onChange, removedRows, rowState])
 
-  const toggle = (id: string): void => {
+  const changeQuery = useCallback((event: ChangeEvent<HTMLInputElement>) => { setCandidateQuery(event.target.value) }, [])
+  const toggle = useCallback((id: string): void => {
     setFlipped((current) => {
       const next = new Set(current)
       if (!next.delete(id)) next.add(id)
       return next
     })
-  }
+  }, [])
 
   const visibleCandidates = candidateIndex.search(candidateQuery)
   const allVisibleCandidatesPicked = visibleCandidates.length > 0
@@ -433,6 +459,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
             rowKey={key}
             order={order}
             expanded={expanded}
+            autoFocusId={focusAddedIndex === index}
             failures={shownFailures(marked, failures[index] as ModelRowFailures)}
             inputFallback={inputDefaults.get(textOf(model, 'id')) ?? props.defaultInput}
             inputLoading={catalogProvider !== undefined && catalog === undefined}
@@ -451,7 +478,10 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
         type="button"
         className={styles['addModelButton']}
         disabled={disabled}
-        onClick={() => { onChange([...models, { id: '' }]) }}
+        onClick={() => {
+          if (!isMobileDevice()) setFocusAddedIndex(models.length)
+          onChange([...models, { id: '' }])
+        }}
       >
         <IconPlusOutlineRegular size={14} />
         {t('addModel')}
@@ -478,13 +508,14 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
         )}
       >
         <div className={styles['candidateToolbar']}>
-          <input
-            className={`${styles['input']} ${styles['candidateSearch']}`}
+          <Input
+            className={styles['candidateSearch'] as string}
+            icon={<IconSearchOutlineRegular size={14} />}
             type="search"
             value={candidateQuery}
             placeholder={t('fetchSearch')}
             aria-label={t('fetchSearch')}
-            onChange={(event) => { setCandidateQuery(event.target.value) }}
+            onChange={changeQuery}
           />
           <Button
             variant="ghost"
@@ -500,18 +531,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactNode {
           : (
             <ul className={styles['candidateList']}>
               {visibleCandidates.map(candidate => (
-                <li key={candidate.id} className={styles['candidate']}>
-                  <label className={styles['candidateLabel']}>
-                    <input
-                      type="checkbox"
-                      checked={isPicked(candidate.id)}
-                      onChange={() => { toggle(candidate.id) }}
-                    />
-                    <span className={styles['candidateId']} title={candidate.name ?? candidate.id}>
-                      {candidate.id}
-                    </span>
-                  </label>
-                </li>
+                <CandidateRow key={candidate.id} candidate={candidate} checked={isPicked(candidate.id)} toggle={toggle} />
               ))}
             </ul>
           )}

@@ -35,6 +35,7 @@ function InputTypeCheckbox({ modality, selected, disabled, model, field, t, onCh
   }, [field, modality, model, onChange, selected])
   return (
     <Checkbox
+      className={styles['inputTypeCheckbox']}
       label={t(modality === 'text' ? 'modelInputText' : 'modelInputImage')}
       checked={isChecked}
       disabled={disabled || (selected.length === 1 && isChecked)}

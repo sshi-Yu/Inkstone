@@ -16,6 +16,7 @@ import { ModelsSettingsStore, PI_AI_PROFILE_PATH, deriveKeyRef, protocolChoices,
 import { createModelsOperations } from '../src/client/operations.ts'
 import type { ModelsOperations } from '../src/client/operations.ts'
 import { en } from '../src/client/locales.ts'
+import { pickSelectOption, selectLabel, selectMenuOptions } from './select-menu.ts'
 import { settingsSchema } from './settings-schema.client.ts'
 
 afterEach(cleanup)
@@ -237,10 +238,11 @@ function openRow(provider: string): void {
   fireEvent.click(within_(row, en.edit))
 }
 
-/** Open the editor of one configured row with its advanced fold and every model row unfolded. */
+/** Open the editor of one configured row with its advanced fold (when present) and every model row unfolded. */
 function openEditor(provider: string): void {
   openRow(provider)
-  fireEvent.click(screen.getByRole('button', { name: en.customized }))
+  const advanced = screen.queryByRole('button', { name: en.customized })
+  if (advanced !== null) fireEvent.click(advanced)
   unfoldModels()
 }
 
@@ -278,7 +280,7 @@ function invalidFields(): (string | null)[] {
 
 /** The labels of the fields on the page, in document order, leaving out those inside a folded section. */
 function shownFields(): (string | null)[] {
-  return [...document.querySelectorAll('input,select')]
+  return [...document.querySelectorAll('input,select,[role="combobox"]')]
     .filter(el => el.closest('[hidden]') === null)
     .map(el => el.getAttribute('aria-label'))
 }
@@ -607,21 +609,15 @@ describe('model list editing', () => {
     expect(screen.queryByText(en.modelsCustomized)).toBeNull()
   })
 
-  it('opens with the model list in view and the advanced settings folded', async () => {
+  it('opens with the model list and base URL in view', async () => {
     await mountSection({
       providers: { openai: { baseURL: 'https://proxy.example/v1', models: [{ id: 'kept' }] } },
     })
     openRow('openai')
 
     const models = screen.getByRole('button', { name: en.models })
-    const advanced = screen.getByRole('button', { name: en.customized })
     expect(models.getAttribute('aria-expanded')).toBe('true')
-    expect(advanced.getAttribute('aria-expanded')).toBe('false')
-    expect(shownFields()).toEqual([en.keyInput])
-    expect(screen.queryByRole('textbox', { name: en.baseUrl })).toBeNull()
-
-    fireEvent.click(advanced)
-    expect(advanced.getAttribute('aria-expanded')).toBe('true')
+    expect(shownFields()).toEqual([en.keyInput, en.baseUrl])
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: en.baseUrl }).value).toBe('https://proxy.example/v1')
 
     // Folding the list hides its rows and keeps the heading row's actions; an
@@ -1341,7 +1337,7 @@ describe('hand-declared providers', () => {
       declaredRoutes: ['acme-gateway'],
     })
     openEditor('acme-gateway')
-    fireEvent.change(screen.getByLabelText(en.customApi), { target: { value: 'google-generative-ai' } })
+    pickSelectOption(screen.getByLabelText(en.customApi), en.protocolGemini)
 
     // A requirement still to meet reads as guidance until a save is refused for it.
     const key = screen.getByLabelText<HTMLInputElement>(en.keyInput)
@@ -1386,8 +1382,7 @@ describe('hand-declared providers', () => {
       declaredRoutes: ['acme-gateway'],
     })
     openRow('acme-gateway')
-    fireEvent.click(screen.getByRole('button', { name: en.customized }))
-    fireEvent.change(screen.getByLabelText(en.customApi), { target: { value: 'google-generative-ai' } })
+    pickSelectOption(screen.getByLabelText(en.customApi), en.protocolGemini)
     expect(buttonNamed(en.apply).disabled).toBe(false)
     expect(screen.getByLabelText(`${en.modelAdvanced} 1`).getAttribute('aria-expanded')).toBe('false')
 
@@ -1497,9 +1492,9 @@ describe('hand-declared providers', () => {
     })
     openEditor('acme-gateway')
 
-    const protocol = screen.getByLabelText<HTMLSelectElement>(en.customApi)
-    expect(protocol.value).toBe('openai-completions')
-    fireEvent.change(protocol, { target: { value: 'anthropic-messages' } })
+    const protocol = screen.getByLabelText<HTMLButtonElement>(en.customApi)
+    expect(selectLabel(protocol)).toBe(en.protocolOpenAiCompletions)
+    pickSelectOption(protocol, en.protocolAnthropicMessages)
     fireEvent.click(screen.getByText(en.apply))
 
     await waitFor(() => { expect(mutate).toHaveBeenCalledTimes(1) })
@@ -1522,7 +1517,7 @@ describe('hand-declared providers', () => {
     })
     openEditor('acme-gateway')
 
-    expect(screen.getByLabelText<HTMLSelectElement>(en.customApi).value).toBe('')
+    expect(selectLabel(screen.getByLabelText<HTMLButtonElement>(en.customApi))).toBe(en.customApiUnset)
   })
 
   it.each([
@@ -2028,14 +2023,14 @@ describe('hand-declared providers', () => {
     const protocol = screen.getByLabelText(en.customApi)
 
     expect(baseUrl.placeholder).toBe('https://gateway.example/v1')
-    fireEvent.change(protocol, { target: { value: 'openai-responses' } })
+    pickSelectOption(protocol, en.protocolOpenAiResponses)
     expect(baseUrl.placeholder).toBe('https://gateway.example/v1')
-    fireEvent.change(protocol, { target: { value: 'google-generative-ai' } })
+    pickSelectOption(protocol, en.protocolGemini)
     expect(baseUrl.placeholder).toBe('https://gateway.example/v1beta')
 
     fireEvent.change(screen.getByLabelText(en.customRoute), { target: { value: 'acme' } })
     fireEvent.change(baseUrl, { target: { value: 'https://acme.test/anthropic' } })
-    fireEvent.change(protocol, { target: { value: 'anthropic-messages' } })
+    pickSelectOption(protocol, en.protocolAnthropicMessages)
     expect(baseUrl.placeholder).toBe('https://gateway.example')
     expect(baseUrl.value).toBe('https://acme.test/anthropic')
     fireEvent.click(screen.getByRole('button', { name: en.addModel }))
@@ -2056,7 +2051,7 @@ describe('hand-declared providers', () => {
 
   it('offers no protocol when the namespace declares none', () => {
     mountCard({ protocols: [] })
-    expect(screen.getByLabelText<HTMLSelectElement>(en.customApi).value).toBe('')
+    expect(selectLabel(screen.getByLabelText<HTMLButtonElement>(en.customApi))).toBe('')
   })
 
   it('closes without writing on cancel, and honors a read-only deployment', () => {
@@ -2097,14 +2092,13 @@ describe('hand-declared providers', () => {
 
   it('names each protocol by its product name and falls back to the identifier of an unknown one', () => {
     mountCard({ protocols: [...PROTOCOLS, 'future-protocol'] })
-    const protocol = screen.getByLabelText<HTMLSelectElement>(en.customApi)
-    const labels = [...protocol.options].map(option => [option.value, option.textContent])
-    expect(labels).toEqual([
-      ['openai-completions', en.protocolOpenAiCompletions],
-      ['openai-responses', en.protocolOpenAiResponses],
-      ['anthropic-messages', en.protocolAnthropicMessages],
-      ['google-generative-ai', en.protocolGemini],
-      ['future-protocol', 'future-protocol'],
+    const protocol = screen.getByLabelText<HTMLButtonElement>(en.customApi)
+    expect(selectMenuOptions(protocol)).toEqual([
+      en.protocolOpenAiCompletions,
+      en.protocolOpenAiResponses,
+      en.protocolAnthropicMessages,
+      en.protocolGemini,
+      'future-protocol',
     ])
   })
 
@@ -2112,7 +2106,7 @@ describe('hand-declared providers', () => {
     const { mutate, set, onClose } = mountCard()
     fireEvent.change(screen.getByLabelText(en.customRoute), { target: { value: 'gemini-gateway' } })
     fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://gateway.example/v1beta' } })
-    fireEvent.change(screen.getByLabelText(en.customApi), { target: { value: 'google-generative-ai' } })
+    pickSelectOption(screen.getByLabelText(en.customApi), en.protocolGemini)
     fireEvent.click(screen.getByRole('button', { name: en.addModel }))
     fireEvent.change(screen.getByLabelText(`${en.modelId} 1`), { target: { value: 'gemini-pro' } })
 
@@ -2140,7 +2134,7 @@ describe('hand-declared providers', () => {
 
   it('treats a whitespace key as missing on the Gemini protocol', () => {
     mountCard()
-    fireEvent.change(screen.getByLabelText(en.customApi), { target: { value: 'google-generative-ai' } })
+    pickSelectOption(screen.getByLabelText(en.customApi), en.protocolGemini)
     fireEvent.change(screen.getByLabelText(en.keyInput), { target: { value: '   ' } })
     expect(screen.getByText(en.keyRequired).className).toMatch(/advancedHint/)
     expect(screen.queryByText(en.keyBlankNew)).toBeNull()
@@ -2149,14 +2143,14 @@ describe('hand-declared providers', () => {
 
   it('offers a Gemini model only the levels the protocol accepts', () => {
     mountCard()
-    fireEvent.change(screen.getByLabelText(en.customApi), { target: { value: 'google-generative-ai' } })
+    pickSelectOption(screen.getByLabelText(en.customApi), en.protocolGemini)
     // The row just added is unfolded, so its reasoning control is on the page.
     fireEvent.click(screen.getByRole('button', { name: en.addModel }))
     fireEvent.click(screen.getByRole('switch', { name: `${en.modelReasoning} 1` }))
 
-    const level = screen.getByRole<HTMLSelectElement>('combobox', { name: `${en.modelReasoningLevel} 1` })
-    expect(level.value).toBe('low')
-    expect([...level.options].map(option => option.value)).toEqual(['minimal', 'low', 'xhigh'])
+    const level = screen.getByRole<HTMLButtonElement>('combobox', { name: `${en.modelReasoningLevel} 1` })
+    expect(selectLabel(level)).toBe('low')
+    expect(selectMenuOptions(level)).toEqual(['minimal', 'low', 'xhigh'])
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: `low ${en.modelReasoningValue}` }).disabled).toBe(true)
   })
 

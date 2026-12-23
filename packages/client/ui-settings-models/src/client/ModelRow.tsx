@@ -10,7 +10,7 @@ import { useId } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import {
   IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconDragDotsFillRegular, IconTrashOutlineRegular,
-  useRowDragPreview,
+  Tooltip, useRowDragPreview,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DeepSeekModelDraft, ModelFailureField } from './DeepSeekModelsEditor.tsx'
 import type { ModelsKey } from './locales.ts'
@@ -41,6 +41,8 @@ interface ModelRowProps {
   /** Whether the route's protocol accepts only {@link reasoningLevels}, each sent under its own name. */
   reasoningLevelsOnly?: boolean | undefined
   expanded: boolean
+  /** Focus the model ID input when a newly added row mounts on desktop. */
+  autoFocusId?: boolean
   /** The fields the card's last save refused that still fail, each with its message key. */
   failures: ReadonlyMap<ModelFailureField, ModelsKey>
   disabled: boolean
@@ -85,15 +87,14 @@ export function ModelRow(props: ModelRowProps): ReactNode {
   const draggable = !props.expanded && !disabled
   const modelField = (field: 'id' | 'name') => (
     <label className={`${styles['modelField']} ${field === 'name' ? styles['modelName'] : ''}`}>
-      {field === 'name'
-        ? <span className={`${styles['modelFieldLabel']} ${styles['modelNameLabel']}`}>{t('modelName')}</span>
-        : null}
+      <span className={styles['modelFieldLabel']}>{t(field === 'id' ? 'modelId' : 'modelName')}</span>
       <input
-        className={styles['input']}
+        className={field === 'id' ? `${styles['input']} ${styles['inputCode']}` : styles['input']}
         type="text"
         value={textOf(model, field)}
-        placeholder={t(field === 'id' ? 'modelId' : 'modelName')}
+        placeholder={t(field === 'id' ? 'modelId' : 'modelNamePlaceholder')}
         aria-label={`${t(field === 'id' ? 'modelId' : 'modelName')} ${String(position)}`}
+        autoFocus={field === 'id' && props.autoFocusId === true}
         disabled={disabled}
         {...refusal(field).input}
         onChange={(event) => {
@@ -111,6 +112,7 @@ export function ModelRow(props: ModelRowProps): ReactNode {
     <div
       className={styles['modelEntry']}
       data-row-key={props.rowKey}
+      data-expanded={props.expanded || undefined}
       data-invalid={failures.size > 0 || undefined}
       data-dragging={props.order.dragging || undefined}
       data-drop-target={props.order.dragging ? undefined : props.order.target}
@@ -163,26 +165,28 @@ export function ModelRow(props: ModelRowProps): ReactNode {
               {name.length === 0 ? null : <>{' '}<span className={styles['modelSummaryName']}>{name}</span></>}
             </div>
           )}
-        <button
-          type="button"
-          className={styles['iconButton']}
-          aria-label={`${t('modelAdvanced')} ${String(position)}`}
-          aria-expanded={props.expanded}
-          title={t('modelAdvanced')}
-          onClick={(event) => { event.currentTarget.focus(); props.onToggle() }}
-        >
-          {props.expanded ? <IconChevronDownOutlineRegular /> : <IconChevronRightOutlineRegular />}
-        </button>
-        <button
-          type="button"
-          className={`${styles['iconButton']} ${styles['iconButtonDanger']}`}
-          aria-label={`${t('removeModel')} ${String(position)}`}
-          title={t('removeModel')}
-          disabled={disabled}
-          onClick={props.onRemove}
-        >
-          <IconTrashOutlineRegular size={14} />
-        </button>
+        <Tooltip label={t('modelAdvanced')} side="top" portal>
+          <button
+            type="button"
+            className={styles['iconButton']}
+            aria-label={`${t('modelAdvanced')} ${String(position)}`}
+            aria-expanded={props.expanded}
+            onClick={(event) => { event.currentTarget.focus(); props.onToggle() }}
+          >
+            {props.expanded ? <IconChevronDownOutlineRegular /> : <IconChevronRightOutlineRegular />}
+          </button>
+        </Tooltip>
+        <Tooltip label={t('removeModel')} side="top" portal>
+          <button
+            type="button"
+            className={`${styles['iconButton']} ${styles['iconButtonDanger']}`}
+            aria-label={`${t('removeModel')} ${String(position)}`}
+            disabled={disabled}
+            onClick={props.onRemove}
+          >
+            <IconTrashOutlineRegular size={14} />
+          </button>
+        </Tooltip>
         {props.expanded
           ? (
             <div className={styles['modelAdvanced']}>
@@ -190,7 +194,7 @@ export function ModelRow(props: ModelRowProps): ReactNode {
                 <label className={styles['modelField']} key={field}>
                   <span className={styles['modelFieldLabel']}>{t(field)}</span>
                   <input
-                    className={styles['input']}
+                    className={`${styles['input']} ${styles['inputNumeric']}`}
                     type="text"
                     inputMode="numeric"
                     value={props[field].value}

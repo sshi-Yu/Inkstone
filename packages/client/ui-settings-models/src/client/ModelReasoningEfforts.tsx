@@ -1,11 +1,14 @@
 /** Reasoning-level declarations for a model on a pi-ai route. */
 
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { IconPlusOutlineRegular, IconTrashOutlineRegular, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import {
+  IconInfoOutlineRegular, IconPlusOutlineRegular, IconTrashOutlineRegular, Switch, Tooltip,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DeepSeekModelDraft } from './DeepSeekModelsEditor.tsx'
 import { modelDrafts } from './DeepSeekModelsEditor.tsx'
 import type { ModelsKey } from './locales.ts'
+import { SelectMenu } from './SelectMenu.tsx'
 import styles from './ModelsSection.module.css'
 
 /** Declared levels in stored order, each with the value stored for it, whatever a hand edit left there. */
@@ -134,7 +137,7 @@ interface ModelReasoningEffortsProps {
  */
 export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactNode {
   const { model, levels, levelsOnly, position, disabled, t, onChange } = props
-  const entries = readEfforts(model)
+  const entries = useMemo(() => readEfforts(model), [model])
   // Only the focused field keeps its own text, so a field cleared while typing
   // stays empty although its level's name is stored. Leaving the field drops
   // it, and deleting a model, resetting the list, or folding these options all
@@ -147,13 +150,18 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
   const replaceAt = (current: Entries, index: number, entry: readonly [string, unknown]): Entries =>
     current.map((existing, at) => at === index ? entry : existing)
 
-  const changeLevel = (current: Entries, index: number, from: string, wire: unknown, to: string): void => {
+  const changeLevel = useCallback((to: string, from: string): void => {
+    if (entries === undefined) return
     // Only a custom spelling between two thinking levels carries over; a value
     // still spelled as its old level, or one crossing to or from Off, resets.
     // A protocol accepting only its offered levels sends each under its own name, so nothing carries.
-    const carried = !levelsOnly && typeof wire === 'string' && wire.length > 0 && wire !== from && from !== 'off' && to !== 'off'
-    write(replaceAt(current, index, [to, carried ? wire : defaultValue(to)]))
-  }
+    write(entries.map((entry) => {
+      if (entry[0] !== from) return entry
+      const wire = entry[1]
+      const carried = !levelsOnly && typeof wire === 'string' && wire.length > 0 && wire !== from && from !== 'off' && to !== 'off'
+      return [to, carried ? wire : defaultValue(to)] as const
+    }))
+  }, [entries, levelsOnly, write])
 
   const addLevel = (current: Entries): void => {
     const highest = Math.max(-1, ...used.map(level => levels.indexOf(level)))
@@ -191,12 +199,12 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
   let levelRows: ReactNode = null
   if (entries !== undefined) {
     levelRows = (
-      <>
+      <div className={styles['modelReasoningBody']}>
         {entries.length > 0
           ? (
-            <div className={styles['modelReasoningRow']} aria-hidden="true">
-              <span className={styles['modelFieldLabel']}>{t('modelReasoningLevel')}</span>
-              <span className={styles['modelFieldLabel']}>{t('modelReasoningValue')}</span>
+            <div className={styles['modelReasoningHeadRow']} aria-hidden="true">
+              <span className={styles['modelReasoningColLabel']}>{t('modelReasoningLevel')}</span>
+              <span className={styles['modelReasoningColLabel']}>{t('modelReasoningValue')}</span>
             </div>
           )
           : null}
@@ -206,17 +214,13 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
           // so the position is the row's identity. Keying by level would remount
           // the select on every change and drop keyboard focus.
           <div key={index} className={styles['modelReasoningRow']}>
-            <select
-              className={`${styles['input']} ${styles['selectInput']}`}
+            <SelectMenu
               value={level}
               aria-label={`${t('modelReasoningLevel')} ${String(index + 1)}`}
               disabled={disabled}
-              onChange={(event) => { changeLevel(entries, index, level, wire, event.target.value) }}
-            >
-              {choicesFor(level).map(choice => (
-                <option key={choice} value={choice}>{choice}</option>
-              ))}
-            </select>
+              options={choicesFor(level).map(choice => ({ value: choice, label: choice }))}
+              onChange={changeLevel}
+            />
             <input
               className={`${styles['input']} ${styles['modelReasoningValueInput']}`}
               type="text"
@@ -229,16 +233,17 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
               onChange={(event) => { editValue(entries, index, level, event.target.value) }}
               onBlur={() => { leaveValue(entries, index, level, wire) }}
             />
-            <button
-              type="button"
-              className={`${styles['iconButton']} ${styles['iconButtonDanger']}`}
-              aria-label={`${t('modelReasoningRemove')} ${level}`}
-              title={t('modelReasoningRemove')}
-              disabled={disabled}
-              onClick={() => { write(entries.filter((_entry, at) => at !== index)) }}
-            >
-              <IconTrashOutlineRegular size={14} />
-            </button>
+            <Tooltip label={t('modelReasoningRemove')} side="top" portal>
+              <button
+                type="button"
+                className={`${styles['iconButton']} ${styles['iconButtonDanger']}`}
+                aria-label={`${t('modelReasoningRemove')} ${level}`}
+                disabled={disabled}
+                onClick={() => { write(entries.filter((_entry, at) => at !== index)) }}
+              >
+                <IconTrashOutlineRegular size={14} />
+              </button>
+            </Tooltip>
           </div>
         ))}
         {outside
@@ -248,24 +253,31 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
             : missingLevel ? <p className={styles['error']}>{t('modelReasoningNeedsLevel')}</p> : null}
         <button
           type="button"
-          className={styles['addModelButton']}
+          className={styles['addLevelButton']}
           disabled={disabled || levels.every(level => used.includes(level))}
           onClick={() => { addLevel(entries) }}
         >
-          <IconPlusOutlineRegular size={14} />
+          <IconPlusOutlineRegular size={13} />
           {t('modelReasoningAdd')}
         </button>
-      </>
+      </div>
     )
   }
 
   return (
-    <div className={styles['modelReasoning']} role="group" aria-label={label}>
+    <div
+      className={styles['modelReasoning']}
+      role="group"
+      aria-label={label}
+      data-reasoning-enabled={entries !== undefined || undefined}
+    >
       <div className={styles['modelReasoningHead']}>
         <span className={`${styles['modelFieldLabel']} ${styles['modelReasoningLabel']}`}>
           {t('modelReasoning')}
           <Tooltip label={t('modelReasoningHelpText')} side="right" delayMs={0} focusDelayMs={0} portal openOnClick>
-            <button type="button" className={styles['helpButton']} aria-label={t('modelReasoningHelp')}>?</button>
+            <button type="button" className={styles['helpButton']} aria-label={t('modelReasoningHelp')}>
+              <IconInfoOutlineRegular size={13} />
+            </button>
           </Tooltip>
         </span>
         <Switch

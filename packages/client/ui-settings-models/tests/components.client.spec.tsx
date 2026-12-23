@@ -27,6 +27,7 @@ import { createModelsOperations } from '../src/client/operations.ts'
 import type { ModelsOperations } from '../src/client/operations.ts'
 import type { ProviderRow } from '../src/client/store.ts'
 import { en } from '../src/client/locales.ts'
+import { pickSelectOption, selectLabel, selectMenuOptions } from './select-menu.ts'
 import { settingsSchema } from './settings-schema.client.ts'
 
 afterEach(cleanup)
@@ -447,15 +448,14 @@ describe('ModelsSection', () => {
     // The open row drops its Edit button, so the row is found before the click.
     const card = edit.closest('li')!
     fireEvent.click(edit)
-    fireEvent.click(within(card).getByText(en.customized))
     // The profile's own layers say nothing about a row that a later layer adds, so a cleared field returns to the
     // running value; the protocols offered are the ones of the row's own form.
     const url = within(card).getByLabelText<HTMLInputElement>(en.baseUrl)
     expect([url.value, url.placeholder, url.disabled]).toEqual(['', 'https://hub.example/v1', false])
     expect(within(card).getByLabelText<HTMLInputElement>(en.customDisplayName).placeholder).toBe('Team Gateway')
-    const protocol = within(card).getByLabelText<HTMLSelectElement>(en.customApi)
-    expect([...protocol.options].map(option => option.value)).toEqual(['openai-completions', 'openai-responses', 'anthropic-messages'])
-    expect(protocol.value).toBe('anthropic-messages')
+    const protocol = within(card).getByLabelText<HTMLButtonElement>(en.customApi)
+    expect(selectMenuOptions(protocol)).toEqual([en.protocolOpenAiCompletions, en.protocolOpenAiResponses, en.protocolAnthropicMessages])
+    expect(selectLabel(protocol)).toBe(en.protocolAnthropicMessages)
     expect(mutate).not.toHaveBeenCalled()
   })
 
@@ -478,7 +478,6 @@ describe('ModelsSection', () => {
     // The open row drops its Edit button, so the row is found before the click.
     const card = edit.closest('li')!
     fireEvent.click(edit)
-    fireEvent.click(within(card).getByText(en.customized))
     const url = within(card).getByLabelText<HTMLInputElement>(en.baseUrl)
     // A bundle's row keeps the composed base as the layer a cleared field returns to.
     expect([url.value, url.placeholder]).toEqual(['', 'https://bundle.example/v1'])
@@ -496,7 +495,6 @@ describe('ModelsSection', () => {
     const edit = screen.getByRole('button', { name: providerCopy(en.editProvider, TEAM_TARGET) })
     const card = within(edit.closest('li')!)
     fireEvent.click(edit)
-    fireEvent.click(card.getByText(en.customized))
     const url = (): HTMLInputElement => card.getByLabelText<HTMLInputElement>(en.baseUrl)
     fireEvent.change(url(), { target: { value: 'https://typed.example/v1' } })
     expect(url().value).toBe('https://typed.example/v1')
@@ -505,7 +503,6 @@ describe('ModelsSection', () => {
     // written into the second row's namespace.
     await withProviderRows(scripted, 'hub-team-2')
     await act(async () => { await controller.load() })
-    fireEvent.click(card.getByText(en.customized))
     expect([url().value, url().placeholder]).toEqual(['', 'https://hub-2.example/v1'])
   })
 
@@ -553,7 +550,6 @@ describe('ModelsSection', () => {
       await act(async () => { read.resolve(remoteOk({})); await refreshing })
     }
     await screen.findByLabelText(en.keyInput)
-    fireEvent.click(screen.getByText(en.customized))
     const url = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     expect(url.value).toBe('https://current.example')
     fireEvent.change(url, { target: { value: 'https://next.example' } })
@@ -602,7 +598,6 @@ describe('ModelsSection', () => {
     const key = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
     expect(key).not.toBe(oldKey)
     expect(key.value).toBe('')
-    fireEvent.click(screen.getByText(en.customized))
     const url = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     expect(url.value).toBe('https://recovered.example')
     fireEvent.change(url, { target: { value: 'https://after-retry.example' } })
@@ -771,8 +766,9 @@ describe('ModelsSection', () => {
     // is the catalog form alone: no mode switch, no custom panel.
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByRole('textbox', { name: en.customRoute })).toBeNull()
-    expect(screen.queryByRole('option', { name: 'anthropic' })).toBeNull()
-    expect(screen.getByRole('option', { name: 'plain' })).toBeTruthy()
+    const options = selectMenuOptions(screen.getByRole('combobox', { name: en.provider }))
+    expect(options).not.toContain('anthropic')
+    expect(options).toContain('plain')
   })
 
   it('shows a catalog diagnostic while keeping the provider editable', async () => {
@@ -1102,7 +1098,6 @@ describe('ModelsSection', () => {
     const { mutate } = await mountDeepSeekCard({
       mutate: vi.fn(() => Promise.resolve(remoteOk(wireNamespaces()[0]))),
     })
-    fireEvent.click(screen.getByText(en.customized))
     const baseURL = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     // The deepseek placeholder is pinned to the public endpoint, not the
     // effective value (which may reflect a launch-environment override).
@@ -1188,7 +1183,6 @@ describe('ModelsSection', () => {
       readOnly={false}
       onClose={vi.fn()}
     />)
-    fireEvent.click(screen.getByText(en.customized))
     expect(screen.getByLabelText<HTMLInputElement>(en.baseUrl).placeholder)
       .toBe('https://api.deepseek.com/anthropic (Default to use DEEPSEEK_BASE_URL)')
     expect(screen.queryByLabelText(en.customApi)).toBeNull()
@@ -1666,7 +1660,6 @@ describe('ModelsSection', () => {
   it('clears an inherited override with an unset op, never a whole-section replace', async () => {
     // A whole-section replace would clobber sibling overrides to clear one field.
     const { mutate } = await mountDeepSeekCard()
-    fireEvent.click(screen.getByText(en.customized))
     const url = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     expect(url.value).toBe('https://base')
     fireEvent.change(url, { target: { value: '' } })
@@ -1703,7 +1696,6 @@ describe('ModelsSection', () => {
       readOnly={false}
       onClose={() => {}}
     />)
-    fireEvent.click(screen.getByText(en.customized))
     const baseURL = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     expect(baseURL.placeholder).toBe('https://api.deepseek.com/anthropic (Default to use DEEPSEEK_BASE_URL)')
     fireEvent.change(baseURL, { target: { value: 'https://x' } })
@@ -1748,7 +1740,6 @@ describe('ModelsSection', () => {
 
   it('rejects an invalid draft before writing', async () => {
     const { mutate } = await mountDeepSeekCard()
-    fireEvent.click(screen.getByText(en.customized))
     fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'not-a-url' } })
     fireEvent.click(screen.getByText(en.apply))
     await screen.findByText(/baseURL/)
@@ -1763,7 +1754,6 @@ describe('ModelsSection', () => {
     expect(screen.queryByLabelText(en.keyInput)).toBeNull()
     // pi-ai carries Base URL too: the stored override shows as the value and
     // the effective profile endpoint, ahead of the catalog's, as its placeholder.
-    fireEvent.click(screen.getByText(en.customized))
     const url = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
     expect(url.value).toBe('https://proxy')
     expect(url.placeholder).toBe('https://proxy')
@@ -1782,12 +1772,11 @@ describe('ModelsSection', () => {
   it('adds a dormant provider with a derived reference and stores its key', async () => {
     const { mutate, set } = await mountSection()
     fireEvent.click(screen.getByText(en.add))
-    const pick = await screen.findByLabelText<HTMLSelectElement>(en.provider)
-    expect([...pick.options].map(option => option.value)).toEqual(['anthropic', 'broken', 'plain'])
-    expect(pick.value).toBe('anthropic')
+    const pick = await screen.findByLabelText<HTMLButtonElement>(en.provider)
+    expect(selectMenuOptions(pick)).toEqual(['anthropic', 'broken', 'plain', en.providerAddCustom])
+    expect(selectLabel(pick)).toBe('anthropic')
     // A dormant route shows its catalog endpoint and the first variable its
     // provider reads; a typed key still stores under the derived reference.
-    fireEvent.click(screen.getByText(en.customized))
     expect(screen.getByLabelText<HTMLInputElement>(en.baseUrl).placeholder).toBe('https://api.anthropic.com')
     const addKey = screen.getByLabelText<HTMLInputElement>(en.keyInput)
     expect(addKey.placeholder).toBe(en.keyPlaceholderFallback.replace('{hint}', 'ANTHROPIC_AUTH_TOKEN'))
@@ -1862,10 +1851,9 @@ describe('ModelsSection', () => {
   it('switches the add card target and degrades unknown or broken targets loudly', async () => {
     await mountSection()
     fireEvent.click(screen.getByText(en.add))
-    const pick = await screen.findByLabelText<HTMLSelectElement>(en.provider)
-    fireEvent.change(pick, { target: { value: 'broken' } })
+    pickSelectOption(await screen.findByLabelText<HTMLButtonElement>(en.provider), 'broken')
     await screen.findByText(/unresolvable settings path/)
-    fireEvent.change(pick, { target: { value: 'plain' } })
+    pickSelectOption(screen.getByLabelText<HTMLButtonElement>(en.provider), 'plain')
     await waitFor(() => {
       expect(screen.getAllByText(content => content.includes(en.advancedHint)).length).toBeGreaterThan(0)
     })
@@ -1909,7 +1897,6 @@ describe('ModelsSection', () => {
     const { set } = await mountDeepSeekCard({
       mutate: vi.fn(() => Promise.resolve(remoteFail('changed since it was read', 'settings/conflict'))),
     })
-    fireEvent.click(screen.getByText(en.customized))
     fireEvent.change(screen.getByLabelText<HTMLInputElement>(en.baseUrl), { target: { value: 'https://mine' } })
     fireEvent.click(screen.getByText(en.apply))
     await screen.findByText(en.conflict)
@@ -1922,7 +1909,6 @@ describe('ModelsSection', () => {
     await mountDeepSeekCard({
       mutate: vi.fn(() => Promise.resolve(remoteFail('the host refused', 'settings/rejected'))),
     })
-    fireEvent.click(screen.getByText(en.customized))
     fireEvent.change(screen.getByLabelText<HTMLInputElement>(en.baseUrl), { target: { value: 'https://next' } })
     expect(document.querySelector('[data-footer-note]')).toBeNull()
     fireEvent.click(screen.getByText(en.apply))
@@ -2091,24 +2077,12 @@ describe('ModelsSection', () => {
     expect(within(row).getByRole('button', { name: openaiCopy(en.removeProvider) })).toBeTruthy()
   })
 
-  it('folds the model list and the advanced settings without discarding what they hold', async () => {
+  it('folds the model list and keeps base URL visible without discarding what they hold', async () => {
     await mountDeepSeekCard()
     const models = screen.getByRole('button', { name: en.models })
-    const advanced = screen.getByRole('button', { name: en.customized })
-    // The list starts in view. The advanced fields start folded: mounted, but
-    // out of reach of the pointer, the keyboard and assistive technology.
     expect(models.getAttribute('aria-expanded')).toBe('true')
-    expect(advanced.getAttribute('aria-expanded')).toBe('false')
-    const url = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
-    expect(screen.queryByRole('textbox', { name: en.baseUrl })).toBeNull()
-
-    fireEvent.click(advanced)
-    expect(advanced.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByRole('textbox', { name: en.baseUrl })).toBe(url)
+    const url = screen.getByRole<HTMLInputElement>('textbox', { name: en.baseUrl })
     fireEvent.change(url, { target: { value: 'https://kept.example' } })
-    fireEvent.click(advanced)
-    expect(advanced.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('textbox', { name: en.baseUrl })).toBeNull()
     expect(url.value).toBe('https://kept.example')
 
     // An unfolded row and its typed text stay as they were under a folded list.
@@ -2129,11 +2103,8 @@ describe('ModelsSection', () => {
       screen.getByRole('button', { name: title }).querySelector('[data-icon]')?.getAttribute('data-icon')
     // The chevron adds nothing to the heading's name, which stays the title.
     expect(chevron(en.models)).toBe('dsw-icon-chevron-down-outline-regular')
-    expect(chevron(en.customized)).toBe('dsw-icon-chevron-right-outline-regular')
     fireEvent.click(screen.getByRole('button', { name: en.models }))
-    fireEvent.click(screen.getByRole('button', { name: en.customized }))
     expect(chevron(en.models)).toBe('dsw-icon-chevron-right-outline-regular')
-    expect(chevron(en.customized)).toBe('dsw-icon-chevron-down-outline-regular')
   })
 
   it('keeps the model list of the create card in view under a heading that does not fold', async () => {
@@ -2167,9 +2138,9 @@ describe('ModelsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: en.add }))
     const panel = within(screen.getByRole('tabpanel', { name: en.addCatalog }))
     const seat = panel.getByTestId('provider-card-seat')
-    // Below the provider it describes, above the fields that edit it.
-    expect(precedes(panel.getByLabelText(en.provider), seat)).toBe(true)
+    // Below the provider picker and key row, or above the editor fields.
     expect(precedes(seat, panel.getByLabelText(en.keyInput))).toBe(true)
+    expect(precedes(panel.getByLabelText(en.provider), panel.getByLabelText(en.keyInput))).toBe(true)
   })
 
   it('opens the add card on the catalog mode with both modes offered', async () => {
@@ -2290,7 +2261,7 @@ describe('ModelsSection', () => {
     const catalog = screen.getByRole<HTMLButtonElement>('tab', { name: en.addCatalog })
     expect(catalog.disabled).toBe(false)
     fireEvent.click(catalog)
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: en.provider }).value).toBe('anthropic')
+    expect(selectLabel(screen.getByRole<HTMLButtonElement>('combobox', { name: en.provider }))).toBe('anthropic')
     expect(within(screen.getByRole('tabpanel', { name: en.addCatalog })).getByLabelText(en.keyInput)).toBeTruthy()
   })
 
@@ -2318,7 +2289,7 @@ describe('ModelsSection', () => {
   it('forgets the catalog target when the custom form closes, so a later refresh opens no row editor', async () => {
     const { face, controller, mirror } = await mountSection()
     fireEvent.click(screen.getByRole('button', { name: en.add }))
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: en.provider }).value).toBe('anthropic')
+    expect(selectLabel(screen.getByRole<HTMLButtonElement>('combobox', { name: en.provider }))).toBe('anthropic')
     fireEvent.click(screen.getByRole('tab', { name: en.addCustom }))
     fireEvent.click(within(screen.getByRole('tabpanel', { name: en.addCustom })).getByText(en.cancel))
     expect(screen.queryByRole('tablist')).toBeNull()
@@ -2871,7 +2842,6 @@ it.each([
   expect(screen.getByLabelText<HTMLInputElement>(en.keyInput).placeholder)
     .toBe(en.keyPlaceholderFallback.replace('{hint}', envRef))
   expect(document.querySelector('[id$="-credential-hint"]')).toBeNull()
-  fireEvent.click(screen.getByText(en.customized))
   expect(screen.getByRole<HTMLButtonElement>('button', { name: en.fetchModels }).disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: en.apply }))
   await waitFor(() => { expect(closed).toHaveBeenCalledWith(true) })
@@ -3126,7 +3096,6 @@ it('offers a plain key field to a route the adapter reports no authentication or
   renderPiAiEditor('zombie', wireNamespaces().find(view => view.ns === 'llm-pi-ai')!)
   expect(screen.getByLabelText<HTMLInputElement>(en.keyInput).placeholder).toBe(en.keyPlaceholder)
   expect(authHelpText()).toBeNull()
-  fireEvent.click(screen.getByText(en.customized))
   expect(screen.getByLabelText<HTMLInputElement>(en.baseUrl).placeholder).toBe(en.baseUrlDefault)
 })
 
@@ -3137,7 +3106,6 @@ it('shows endpoint configuration variables without presenting them as credential
   })
   expect(authHelpText()).toContain('AZURE_OPENAI_API_KEY')
   expect(authHelpText()).not.toContain('AZURE_OPENAI_BASE_URL')
-  fireEvent.click(screen.getByText(en.customized))
   const input = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
   expect(input.placeholder).toBe(en.baseUrlConfigured)
   expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent)
@@ -3178,7 +3146,6 @@ it('keeps an inherited profile endpoint ahead of dynamic provider configuration'
   renderPiAiEditor('azure', { ...namespace, value: { providers: { azure: { baseURL: 'https://team.example/openai/v1' } } } }, {
     baseURLEnv: ['AZURE_OPENAI_BASE_URL'],
   })
-  fireEvent.click(screen.getByText(en.customized))
   const input = screen.getByLabelText<HTMLInputElement>(en.baseUrl)
   expect(input.placeholder).toBe('https://team.example/openai/v1')
   expect(input.getAttribute('aria-describedby')).toBeNull()

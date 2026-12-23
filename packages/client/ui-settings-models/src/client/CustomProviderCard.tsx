@@ -19,6 +19,7 @@ import { deriveKeyRef } from './store.ts'
 import { useInvalidFocus } from './useInvalidFocus.ts'
 import { protocolLabel } from './protocol-label.ts'
 import { protocolNeedsKey, protocolReasoningLevels } from './protocol-rules.ts'
+import { SelectMenu } from './SelectMenu.tsx'
 import type { ModelsOperations } from './operations.ts'
 import type { en, ModelsKey } from './locales.ts'
 import styles from './ModelsSection.module.css'
@@ -76,6 +77,8 @@ export interface CustomProviderCardProps {
   operations: ModelsOperations
   /** Section copy. */
   t: (key: keyof typeof en) => string
+  /** Optional prefill text supplied when switching from the catalog provider picker. */
+  seed?: { readonly seq: number; readonly text: string }
   /** Disable writes (read-only settings provider). */
   readOnly: boolean
   /** Close the card; `changed` reports whether a provider was created. */
@@ -98,6 +101,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
   const [openedAt] = useState(() => props.revision)
   const [route, setRoute] = useState('')
   const [displayName, setDisplayName] = useState('')
+  const [appliedSeedSeq, setAppliedSeedSeq] = useState<number | undefined>(undefined)
   const [baseURL, setBaseURL] = useState('')
   const [protocol, setProtocol] = useState(protocols[0] ?? '')
   const [keyDraft, setKeyDraft] = useState('')
@@ -112,6 +116,15 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
    * the credential alone.
    */
   const [committed, setCommitted] = useState(false)
+  if (props.seed !== undefined && props.seed.seq !== appliedSeedSeq && !committed) {
+    setAppliedSeedSeq(props.seed.seq)
+    const text = props.seed.text.trim()
+    if (text.length > 0) {
+      const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      if (ROUTE_PATTERN.test(slug) && !taken.includes(slug)) setRoute(slug)
+      setDisplayName(text)
+    }
+  }
   /** Refused creates so far, and the requirements the last one found unmet. */
   const [refused, setRefused] = useState<{ attempt: number; unmet: ReadonlySet<Requirement> }>({ attempt: 0, unmet: new Set() })
   const card = useInvalidFocus(refused.attempt)
@@ -257,15 +270,13 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
       <div className={styles['fieldPair']}>
         <div className={styles['field']}>
           <span className={styles['fieldLabel']}>{t('customApi')}</span>
-          <select
-            className={`${styles['input']} ${styles['selectInput']}`}
+          <SelectMenu
             value={protocol}
             aria-label={t('customApi')}
             disabled={profileDisabled}
-            onChange={(event) => { setProtocol(event.target.value) }}
-          >
-            {protocols.map(choice => <option key={choice} value={choice}>{protocolLabel(t, choice)}</option>)}
-          </select>
+            options={protocols.map(choice => ({ value: choice, label: protocolLabel(t, choice) }))}
+            onChange={setProtocol}
+          />
         </div>
         <div className={styles['field']}>
           <span className={styles['fieldLabel']}>{t('baseUrl')}</span>
