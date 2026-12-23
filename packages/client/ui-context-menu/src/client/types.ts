@@ -45,10 +45,12 @@ export interface ContextMenuTargetMap {
 export type ContextMenuTarget = {
   [K in keyof ContextMenuTargetMap]: { readonly kind: K; readonly value: ContextMenuTargetMap[K] }
 }[keyof ContextMenuTargetMap]
-/** Owner data for the shared ellipsis button; labels are already localized. */
+/** Owner data for the shared menu button; labels are already localized. */
 export interface ContextMenuButtonProps {
   readonly target: ContextMenuTarget
   readonly label: string
+  /** Menu trigger icon. Defaults to the ellipsis. */
+  readonly glyph?: 'ellipsis' | 'sliders'
   /**
    * Control geometry, styled by this package. `sm` is the compact toolbar control: a 28px square around a 15px
    * secondary glyph, with a label tooltip. `row` is a list-row action: a 24px target whose margins keep a 16px layout

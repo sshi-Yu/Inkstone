@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFailed, onTestFinished
 import { createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { launchWebScaffold, seedSession, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
+import { compareOrRefreshGolden, launchWebScaffold, seedSession, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
 import { saveFailureShot } from './support.ts'
 
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/fresh-round-trip/session.v3.jsonl', import.meta.url))
@@ -135,12 +135,7 @@ function docking(page: Page) {
 /** Open the seeded Session through the sidebar and wait for the panel's dock probe. */
 async function openSeed(page: Page): Promise<void> {
   const session = page.locator(`[data-row-key="session:${SEED_ID}"]`)
-  await expect.poll(async () => {
-    if (await session.isVisible()) return true
-    const group = page.locator('[role="treeitem"][aria-expanded]').first()
-    if (await group.count() > 0 && await group.getAttribute('aria-expanded') === 'false') await group.click()
-    return session.isVisible()
-  }, { timeout: 15_000 }).toBe(true)
+  await page.locator('[data-row-key^="workspace:"]').first().press('ArrowRight')
   await session.click()
   await page.locator('[data-session-panel-probe]').waitFor({ state: 'attached', timeout: 30_000 })
 }
@@ -389,6 +384,62 @@ describe.skipIf(MODE === 'record')('web e2e: Session panel layout', () => {
     await shows(page, 'docked')
     expect(await layout(page)).toMatchObject({ before: 32, after: DOCK_GUTTER, expanded: 'true', panel: { width: 300, clear: 40, edge: 8 } })
     expect(tripwire.pageErrors).toEqual([])
+  })
+
+  it('aligns the Windows session overlay with the header tools as the preview opens and closes', async () => {
+    const desktop = await newPanelPage(browser)
+    onTestFinished(() => desktop.close())
+    onTestFailed(() => saveFailureShot(desktop, 'session-panel-caption'))
+    await desktop.emulateMedia({ reducedMotion: 'reduce' })
+    await desktop.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
+    await openSeed(desktop)
+    await desktop.evaluate(() => {
+      const root = document.documentElement
+      root.dataset.platform = 'win32'
+      root.dataset.windowsTitlebar = ''
+      root.style.setProperty('--dsh-windows-titlebar-height', '40px')
+    })
+    const toggle = desktop.locator('[data-session-panel-toggle]')
+    const menu = desktop.locator('[data-conversation-header-utilities]').getByRole('button', { name: 'More actions', exact: true })
+    const overlay = desktop.locator('[data-session-panel="overlay"]')
+    const checkpoints: string[] = []
+    const check = async (caption: 'chat' | 'preview', width: number, theme: 'light' | 'dark'): Promise<void> => {
+      await desktop.setViewportSize({ width, height: 840 })
+      await desktop.emulateMedia({ colorScheme: theme })
+      await desktop.locator(`[data-windows-caption="${caption}"]:not([data-animating])`).waitFor()
+      await shows(desktop, null)
+      await toggle.click()
+      await shows(desktop, 'overlay')
+      await desktop.mouse.move(5, 240)
+      if (process.env.DSH_WEB_SCREENSHOTS === '1') {
+        await desktop.screenshot({ path: `.artifacts/session-tools-${caption}-${width}.png`, animations: 'disabled' })
+      }
+      const geometry = await overlay.evaluate((element) => {
+        const group = document.querySelector('[data-conversation-header-utilities]')!.getBoundingClientRect()
+        const panel = element.getBoundingClientRect()
+        return {
+          gap: Math.round(panel.top - group.bottom),
+          end: Math.round(panel.right - group.right),
+          visible: panel.left >= 8 && panel.right <= innerWidth - 8
+            && element.contains(document.elementFromPoint(panel.left + 20, panel.top + 20)),
+        }
+      })
+      expect(geometry).toEqual({ gap: 8, end: 0, visible: true })
+      checkpoints.push(`${caption} ${width}: gap ${geometry.gap}px, end offset ${geometry.end}px`)
+      await desktop.keyboard.press('Escape')
+      await shows(desktop, null)
+    }
+    await desktop.locator('[data-sidebar-right-expand]').click()
+    await check('preview', 1440, 'light')
+    await desktop.locator('[data-sidebar-right-toggle]:visible').click()
+    await check('chat', 1120, 'dark')
+    await check('chat', 390, 'light')
+    await menu.click()
+    await desktop.getByRole('menu').waitFor()
+    await desktop.keyboard.press('Escape')
+    await expect.poll(() => menu.getAttribute('aria-expanded')).toBe('false')
+    await compareOrRefreshGolden(fileURLToPath(new URL('./expected/session-panel-layout/caption.expected.md', import.meta.url)),
+      checkpoints.join('\n'), MODE)
   })
 
   it('resizes the transcript from either width handle beside the docked panel, moving only its start edge', async () => {

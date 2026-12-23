@@ -33,7 +33,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     useContextMenu: UseContextMenu
   }
   interface SlotFactoryMap {
-    /** Ellipsis button hidden only while its target kind has no registered contributions. */
+    /** Menu button hidden only while its target kind has no registered contributions. */
     'contextMenu.button': { scope: 'root'; props: ContextMenuButtonProps; inject: ContextMenuButtonInjected }
   }
   interface SlotMap {

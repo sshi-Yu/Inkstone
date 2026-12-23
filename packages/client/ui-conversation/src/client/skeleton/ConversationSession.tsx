@@ -215,11 +215,11 @@ export function ConversationSessionHeader({
                 {renderSlot('conversation.session.header.actions', {})}
               </div>
             </div>
-            <div className={css.headerUtilities}>
+            <div className={css.headerUtilities} data-conversation-header-utilities="">
               {renderSlot('conversation.session.header.utilities', {})}
               {renderFactorySlot('contextMenu.button', {
                 target: { kind: 'sessionHeader', value: { sessionId } },
-                label: t('header.more'), size: 'sm',
+                label: t('header.more'), size: 'sm', glyph: 'sliders',
               })}
             </div>
           </>

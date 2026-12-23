@@ -253,8 +253,10 @@ describe('SessionPanel.module.css docking geometry', () => {
     })
   })
 
-  it('floats the overlay narrower than the docked panel, at the same edge inset', () => {
-    expect(declarationsOf(".panel[data-session-panel='overlay']")['width']).toBe('min(280px, calc(100% - 2 * var(--panel-edge)))')
+  it('caps the overlay at 280px and leaves room on both sides in narrow windows', () => {
+    const overlay = declarationsOf(".panel[data-session-panel='overlay']")
+    expect(overlay['--overlay-width']).toBe('280px')
+    expect(overlay['width']).toBe('min(var(--overlay-width), calc(100% - 2 * var(--panel-edge)))')
   })
 })
 

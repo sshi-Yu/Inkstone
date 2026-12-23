@@ -1,5 +1,5 @@
-/** Shared ellipsis control for explicit context-menu targets. */
-import { Button, IconEllipsisOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+/** Shared menu control for explicit context-menu targets. */
+import { Button, IconEllipsisOutlineRegular, IconSlidersTwoOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useId } from 'react'
 import type { MouseEvent, PointerEvent } from 'react'
@@ -28,12 +28,13 @@ export interface ContextMenuButtonInjected {
  * @param props - Localized owner data and framework-bound menu facts.
  * @returns An available target's menu trigger.
  */
-export function ContextMenuButton({ target, label, size, opener, useOpener, useRegisteredKinds, toggle }: FactoryComponentPropsOf<'contextMenu.button'>) {
+export function ContextMenuButton({ target, label, glyph, size, opener, useOpener, useRegisteredKinds, toggle }: FactoryComponentPropsOf<'contextMenu.button'>) {
   const ownId = useId()
   const id = opener ?? ownId
   const expanded = useOpener(opener => opener === id)
   const available = useRegisteredKinds(kinds => kinds.includes(target.kind))
   if (!available) return null
+  const Icon = glyph === 'sliders' ? IconSlidersTwoOutlineRegular : IconEllipsisOutlineRegular
   const attributes = {
     'data-context-menu-trigger': '',
     'aria-label': label,
@@ -48,9 +49,9 @@ export function ContextMenuButton({ target, label, size, opener, useOpener, useR
     },
   }
   if (size !== 'sm') {
-    return <button {...attributes} className={size === 'row' ? css.row : undefined} type="button"><IconEllipsisOutlineRegular /></button>
+    return <button {...attributes} className={size === 'row' ? css.row : undefined} type="button"><Icon /></button>
   }
   return <Tooltip label={label} side="bottom" align="end" portal>
-    <Button {...attributes} size="sm" className={css.toolbar} icon={<IconEllipsisOutlineRegular />} />
+    <Button {...attributes} size="sm" className={css.toolbar} icon={<Icon />} />
   </Tooltip>
 }

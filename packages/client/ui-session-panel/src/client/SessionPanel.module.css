@@ -120,8 +120,18 @@
 /* Over the transcript the panel is narrower than docked, so it covers less of
    the transcript, and takes the prominent elevation. */
 .panel[data-session-panel='overlay'] {
-  width: min(280px, calc(100% - 2 * var(--panel-edge)));
+  --overlay-width: 280px;
+  width: min(var(--overlay-width), calc(100% - 2 * var(--panel-edge)));
   box-shadow: var(--dsw-elevation-prominent);
+}
+
+@supports (position-anchor: --dsh-conversation-utilities) {
+  :global([data-windows-caption] [data-conversation-variant='main']) .panel[data-session-panel='overlay']:not(:global([data-conversation-variant='embedded'] *)) {
+    position: fixed;
+    position-anchor: --dsh-conversation-utilities;
+    top: calc(anchor(bottom) + var(--panel-edge));
+    right: clamp(var(--panel-edge), anchor(right), 100% - var(--overlay-width) - var(--panel-edge));
+  }
 }
 
 /* The dock probe tells the plugin whether the docked panel has room without

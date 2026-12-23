@@ -98,7 +98,7 @@ describe('SessionPanelToggle', () => {
 
   /** Whether the button shows the panel's own glyph. */
   function panelGlyph(button: HTMLElement): boolean {
-    return shown(button.querySelector('svg:not([data-glyph])')!)
+    return shown(button.querySelector('[data-icon="dsw-icon-info-outline-regular"]')!)
   }
 
   /** Whether the glow circles the button's border. */

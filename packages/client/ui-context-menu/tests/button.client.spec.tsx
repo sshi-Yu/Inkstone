@@ -65,7 +65,7 @@ it('shows the label tooltip on the compact toolbar button but not on row or cont
   runtime.ctx.provide('shortcuts', { catalog: createSnapshotStore([]) } as never)
   runtime.ctx.provide('locale', { register: () => () => {}, bind: () => (key: string) => key } as never)
   await runtime.root.declare({}, ({ renderFactorySlot }) => <>
-    {renderFactorySlot('contextMenu.button', { target: target('header'), label: 'Header menu', size: 'sm' })}
+    {renderFactorySlot('contextMenu.button', { target: target('header'), label: 'Header menu', size: 'sm', glyph: 'sliders' })}
     {renderFactorySlot('contextMenu.button', { target: target('row'), label: 'Row menu', size: 'row' })}
     {renderFactorySlot('contextMenu.button', { target: target('panel'), label: 'Panel row menu' })}
   </>)
@@ -76,11 +76,14 @@ it('shows the label tooltip on the compact toolbar button but not on row or cont
   const view = runtime.renderRoot()
   for (const name of ['Row menu', 'Panel row menu']) {
     const row = view.getByRole('button', { name })
+    expect(row.querySelector('[data-icon="dsw-icon-ellipsis-outline-regular"]')).not.toBeNull()
     fireEvent.pointerEnter(row)
     fireEvent.focus(row)
     expect(view.queryByRole('tooltip')).toBeNull()
   }
-  fireEvent.focus(view.getByRole('button', { name: 'Header menu' }))
+  const header = view.getByRole('button', { name: 'Header menu' })
+  expect(header.querySelector('[data-icon="dsw-icon-sliders-two-outline-regular"]')).not.toBeNull()
+  fireEvent.focus(header)
   expect(view.getByRole('tooltip').textContent).toBe('Header menu')
 })
 
