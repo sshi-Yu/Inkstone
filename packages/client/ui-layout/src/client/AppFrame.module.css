@@ -149,10 +149,6 @@
   --dsh-sidebar-top: max(var(--dsh-windows-caption-height), var(--dsh-windows-titlebar-height));
 }
 
-:global(html[data-platform='win32']) .frame[data-windows-caption] .sidebarCol {
-  --dsh-sidebar-top: var(--dsh-workbench-inset);
-}
-
 .centerCol {
   grid-column: 2;
   grid-row: 1;

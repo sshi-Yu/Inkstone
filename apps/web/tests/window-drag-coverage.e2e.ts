@@ -472,6 +472,77 @@ describe('web e2e: macOS window drag coverage', () => {
     } finally { await page.close() }
   })
 
+  it('keeps the Windows sidebar actions in place and clickable across caption states', async () => {
+    const { page, tripwire } = await desktopPage('win32')
+    try {
+      const actions = page.locator('[data-sidebar-caption]')
+      const toggle = actions.locator('[data-sidebar-toggle]')
+      const create = actions.getByRole('button', { name: 'New session', exact: true })
+      await toggle.waitFor()
+      if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+      const measure = async (state: string) => {
+        await page.mouse.move(420, 200)
+        await page.locator('[data-windows-caption]:not([data-animating])').waitFor()
+        await actions.evaluate(async (element) => {
+          await Promise.allSettled(element.getAnimations({ subtree: true })
+            .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+            .map(animation => animation.finished))
+        })
+        if (process.env.DSH_WEB_SCREENSHOTS === '1') {
+          await page.screenshot({ path: `.artifacts/sidebar-caption-${state}.png`, clip: { x: 0, y: 0, width: 440, height: 200 }, animations: 'disabled' })
+        }
+        const buttons = await actions.locator('button').evaluateAll(elements => elements.map((element) => {
+          const box = element.getBoundingClientRect()
+          const icon = element.querySelector('svg')!.getBoundingClientRect()
+          const x = icon.x + icon.width / 2
+          const y = icon.y + icon.height / 2
+          return {
+            x, y, height: box.height,
+            clickable: element.contains(document.elementFromPoint(x, y)),
+            region: getComputedStyle(element).getPropertyValue('-webkit-app-region'),
+          }
+        }))
+        expect(buttons).toHaveLength(2)
+        for (const button of buttons) {
+          expect(button.clickable).toBe(true)
+          expect(button.region).toBe('no-drag')
+          expect(button.height).toBeGreaterThanOrEqual(24)
+        }
+        expect(buttons[0]!.x).toBeLessThan(buttons[1]!.x)
+        expect(buttons[0]!.y).toBe(buttons[1]!.y)
+        return buttons.map(({ x, y }) => ({ x, y }))
+      }
+      const expanded = await measure('expanded')
+      expect(await create.textContent()).toContain('New Session')
+      expect(await page.locator('[data-slot="sidebar.brand.mark"]').count()).toBe(0)
+      const group = await actions.boundingBox()
+      const card = await actions.locator('..').boundingBox()
+      expect(group!.x).toBe(card!.x)
+      expect(group!.width).toBe(card!.width)
+      expect(group!.y + group!.height).toBeLessThan(card!.y)
+      await toggle.click()
+      await page.locator('[data-windows-caption][data-sidebar-collapsed]').waitFor()
+      const collapsed = await measure('collapsed')
+      expect(await create.textContent()).toBe('')
+      expect(await toggle.evaluate(element => document.activeElement === element)).toBe(true)
+      await page.keyboard.press('Tab')
+      expect(await create.evaluate(element => document.activeElement === element)).toBe(true)
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Enter')
+      await page.locator('[data-windows-caption]:not([data-sidebar-collapsed])').waitFor()
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+      await page.setViewportSize({ width: 980, height: 720 })
+      await page.locator('[data-windows-caption][data-sidebar-collapsed]').waitFor()
+      await toggle.click()
+      await page.locator('[data-windows-caption]:not([data-sidebar-collapsed])').waitFor()
+      expect(await measure('reopened')).toEqual(expanded)
+      expect(collapsed).toEqual(expanded)
+      expect(tripwire.pageErrors).toEqual([])
+    } finally {
+      await page.close()
+    }
+  })
+
   it('keeps the macOS sidebar toggle stationary as its expanded content starts fading', async () => {
     const { page, tripwire } = await desktopPage()
     try {

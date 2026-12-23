@@ -169,6 +169,7 @@ export function SidebarRoot({
     return () => { window.clearTimeout(timer) }
   }, [collapsed, drawer])
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
+  const windowsCaption = windowsTitlebar && document.documentElement.dataset.platform === 'win32'
   const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
   const [scrollHandoff] = useState(createScrollHandoff)
   const sectionHookContext = useMemo<SidebarSectionHookContext>(
@@ -247,11 +248,12 @@ export function SidebarRoot({
     <Tooltip label={toggleLabel} shortcutKeys={shortcut?.keys} delayMs={500} side={captionTooltipSide} portal={drawer}>
       <button
         data-sidebar-toggle
-        data-with-new-session={(windowsTitlebar && !wide && canStartSession) || undefined}
+        data-with-new-session={(windowsCaption && canStartSession) || undefined}
         data-modal-autofocus={drawer || undefined}
         type="button"
         className={clsx(css.iconButton, css.toggle)}
         aria-label={toggleLabel}
+        aria-expanded={windowsCaption ? !collapsed : undefined}
         aria-keyshortcuts={shortcut?.aria}
         onClick={() => { toggleSidebar() }}
       >
@@ -289,7 +291,7 @@ export function SidebarRoot({
       {/* macOS hiddenInset titlebar: the strip shares the row with the
           traffic lights and keeps the toggle at the sidebar's top-right. */}
       {darwinDesktop && <div className={css.topStrip} data-window-drag={!collapsed || drawer || undefined}>{toggle}</div>}
-      <div className={css.logoRow} data-window-drag>
+      {!windowsCaption && <div className={css.logoRow} data-window-drag>
         {wide && (() => {
           const identity = (
             <span className={css.brandIdentity} aria-hidden>
@@ -332,12 +334,12 @@ export function SidebarRoot({
             )
         })()}
         {!darwinDesktop && toggle}
-      </div>
+      </div>}
 
-      {/* The label fades before the hover/focus shortcut, including on translucent backgrounds. */}
-      {canStartSession && (
-        <div className={css.newSessionRow}>
-          {renderSlot('sidebar.session.action', { wide }, {
+      {(windowsCaption || canStartSession) && (
+        <div className={windowsCaption ? css.captionActions : css.newSessionRow} data-sidebar-caption={windowsCaption || undefined}>
+          {windowsCaption && toggle}
+          {canStartSession && renderSlot('sidebar.session.action', { wide }, {
             children: (
               <Tooltip label={t('session.new.label')} shortcutKeys={newShortcut?.keys} delayMs={500} side={captionTooltipSide} disabled={wide}>
                 <button
@@ -348,7 +350,7 @@ export function SidebarRoot({
                   onClick={openNewSession}
                 >
                   <span className={css.newSessionLabelMask}><span className={css.newSessionContent}>
-                    {wide
+                    {wide && !windowsCaption
                       ? <IconNewChatOutlineMedium size={14} />
                       : <IconNewChatOutlineRegular size={windowsTitlebar ? 16 : 18} />}
                     {wide && <span className={clsx(css.newSessionLabel, css.wide)}>{t('session.new')}</span>}

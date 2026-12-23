@@ -52,13 +52,14 @@ function makeHeaderProps(): HeaderLeadingControlsProps {
   }
 }
 
-function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts = [], panels = [], content }: {
+function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts = [], panels = [], content, canStartSession = true }: {
   collapsed?: boolean
   width?: number
   drawer?: boolean
   shortcuts?: readonly ShortcutCatalogEntry[]
   panels?: readonly SidebarPanelMetadata[]
   content?: ReactNode
+  canStartSession?: boolean
 } = {}) {
   const startSession = vi.fn()
   const toggleSidebar = vi.fn()
@@ -82,6 +83,7 @@ function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts 
       useShortcuts={selector => selector(shortcuts)}
       useContextMenu={contextMenuHook()} {...responsiveHooks()} {...themeHooks()} useResource={useResource} useWorkspaces={neverHook}
       {...allowAllAccess}
+      useRemoteAccess={action => action !== 'session/create' || canStartSession}
       startSession={startSession} toggleSidebar={toggleSidebar} trackEntryClick={trackEntryClick} t={t}
       renderFactorySlot={() => null}
       renderSlot={((
@@ -536,28 +538,49 @@ it.each([undefined, 'darwin', 'win32'] as const)('shows the collapsed-header New
   expect(screen.queryByRole('button', { name: en['session.new.label'] }) !== null).toBe(platform !== undefined)
 })
 
-describe('Windows caption New Session analytics', () => {
+describe('Windows caption controls', () => {
   afterEach(() => { document.documentElement.removeAttribute('data-windows-titlebar') })
 
-  it('reports the collapsed caption New Session as a titlebar click', () => {
+  it('keeps the focused toggle and a single New Session action through collapse and expansion', () => {
+    document.documentElement.dataset.platform = 'win32'
     document.documentElement.setAttribute('data-windows-titlebar', '')
-    const b = mountShell({ collapsed: true, width: 0 })
+    const shell = mountShell()
+    expect(screen.queryByTestId('custom-brand-mark')).toBeNull()
+    expect(screen.queryByTestId('custom-brand-name')).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Collapse sidebar' })
+    const action = screen.getByRole('button', { name: 'New session' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(action.textContent).toContain(en['session.new'])
+    fireEvent.click(action)
+    act(() => { toggle.focus() })
+    fireEvent.click(toggle)
+    expect(shell.toggleSidebar).toHaveBeenCalledOnce()
+    shell.rerender({ collapsed: true, width: 0 })
+    expect(document.activeElement).toBe(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(action.textContent).toBe('')
     fireEvent.click(screen.getByRole('button', { name: 'New session' }))
-    expect(b.startSession).toHaveBeenCalledOnce()
-    expect(b.trackEntryClick).toHaveBeenCalledExactlyOnceWith({ menu_name: 'new_session', position: 'titlebar' })
+    expect(shell.startSession).toHaveBeenCalledTimes(2)
+    expect(shell.trackEntryClick.mock.calls).toEqual([
+      [{ menu_name: 'new_session', position: 'sidebar' }],
+      [{ menu_name: 'new_session', position: 'titlebar' }],
+    ])
+    shell.rerender({ collapsed: false, width: 300 })
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBe(toggle)
+    expect(screen.getByRole('button', { name: 'New session' })).toBe(action)
+    expect(action.textContent).toContain(en['session.new'])
   })
 
-  it('reports the expanded brand and New Session button as sidebar clicks', () => {
+  it.each([false, true])('keeps only the toggle without create access (collapsed=%s)', (collapsed) => {
+    document.documentElement.dataset.platform = 'win32'
     document.documentElement.setAttribute('data-windows-titlebar', '')
-    const b = mountShell()
-    const starters = screen.getAllByRole('button', { name: 'New session' })
-    expect(starters).toHaveLength(2)
-    for (const button of starters) fireEvent.click(button)
-    expect(b.startSession).toHaveBeenCalledTimes(2)
-    expect(b.trackEntryClick.mock.calls).toEqual([
-      [{ menu_name: 'new_session', position: 'sidebar' }],
-      [{ menu_name: 'new_session', position: 'sidebar' }],
-    ])
+    const shell = mountShell({ collapsed, canStartSession: false })
+    const toggle = screen.getByRole('button', { name: collapsed ? 'Open sidebar' : 'Collapse sidebar' })
+    expect(toggle.hasAttribute('data-with-new-session')).toBe(false)
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
+    expect(screen.queryByTestId('session-action-seat')).toBeNull()
+    fireEvent.click(toggle)
+    expect(shell.toggleSidebar).toHaveBeenCalledOnce()
   })
 })
 
@@ -573,6 +596,7 @@ describe('Windows caption tooltips', () => {
     'drops the sidebar toggle bubble below the caption (collapsed=%s)',
     (collapsed) => {
       vi.useFakeTimers()
+      document.documentElement.dataset.platform = 'win32'
       document.documentElement.setAttribute('data-windows-titlebar', '')
       mountShell({ collapsed, width: collapsed ? 0 : 300 })
       hover(screen.getByRole('button', { name: collapsed ? 'Open sidebar' : 'Collapse sidebar' }))
@@ -582,6 +606,7 @@ describe('Windows caption tooltips', () => {
 
   it('drops the collapsed New Session bubble below the caption as well', () => {
     vi.useFakeTimers()
+    document.documentElement.dataset.platform = 'win32'
     document.documentElement.setAttribute('data-windows-titlebar', '')
     mountShell({ collapsed: true, width: 0 })
     hover(screen.getByRole('button', { name: 'New session' }))

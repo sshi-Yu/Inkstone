@@ -40,66 +40,13 @@
   padding: 18px 10px 6px;
 }
 
-/* The brand stays in the sidebar; fixed caption controls survive zero-width collapse. */
 :global([data-windows-titlebar]) .root .logoRow {
   height: 40px;
   margin: 0;
   padding: 0;
 }
 
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) {
-  padding-top: 10px;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .logoRow {
-  height: auto;
-  min-height: 44px;
-  padding: 2px 4px 4px 6px;
-  align-items: center;
-  justify-content: space-between;
-  overflow: visible;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brand {
-  flex: 0 1 auto;
-  height: auto;
-  padding: 4px;
-  margin-left: -2px;
-  border-radius: var(--dsw-radius-sm);
-  color: var(--dsw-alias-label-primary);
-  -webkit-app-region: no-drag;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandIdentity {
-  gap: 0;
-  height: 32px;
-  transform: none;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandName {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandMark {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  transform: none;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .brandMark img {
-  width: 32px;
-  height: 32px;
-}
-
-:global([data-windows-titlebar]) .toggle {
+:global(html:not([data-platform='win32'])[data-windows-titlebar]) .toggle {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
   left: 12px;
@@ -107,21 +54,6 @@
   color: var(--dsw-alias-label-tertiary);
   transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-app-region: no-drag;
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .toggle {
-  position: relative;
-  top: auto;
-  left: auto;
-  z-index: auto;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--dsw-radius-xs);
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .toggle:active {
-  transform: scale(0.92);
 }
 
 @media (hover: hover) {
@@ -168,7 +100,7 @@
   --dsh-windows-menu-start: 84px;
 }
 
-:global([data-windows-titlebar]) .collapsed .newSession {
+:global(html:not([data-platform='win32'])[data-windows-titlebar]) .collapsed .newSession {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
   left: 48px;
@@ -190,60 +122,6 @@
   height: 28px;
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-secondary);
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle {
-  box-sizing: border-box;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-bg-layer-1);
-  transition: background-color 140ms ease, color 140ms ease, opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle[data-with-new-session] {
-  border-right: none;
-  border-radius: var(--dsw-radius-sm) 0 0 var(--dsw-radius-sm);
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle[data-with-new-session]::after {
-  content: '';
-  position: absolute;
-  top: 7px;
-  right: 0;
-  bottom: 7px;
-  width: 0.5px;
-  background: var(--dsw-alias-border-l2);
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession {
-  left: 40px;
-  box-sizing: border-box;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-left: none;
-  border-radius: 0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0;
-  background: var(--dsw-alias-bg-layer-1);
-  transition: background-color 140ms ease, color 140ms ease, opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@starting-style {
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle,
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession {
-    opacity: 0;
-    transform: translateX(-8px) scale(0.94);
-  }
-}
-
-@media (hover: hover) {
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle:hover,
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-primary);
-  }
-}
-
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle:active,
-:global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession:active {
-  transform: scale(0.94);
 }
 
 :global([data-windows-titlebar]) .collapsed .toggle .panelIcon {
@@ -721,6 +599,80 @@
   }
 }
 
+.captionActions {
+  position: fixed;
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: var(--dsh-workbench-inset);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  -webkit-app-region: no-drag;
+}
+
+.root:not(.collapsed) .captionActions:has(.toggle[data-with-new-session]) {
+  width: calc(var(--dsh-windows-sidebar-width) - var(--dsh-workbench-inset));
+}
+
+.root .captionActions .toggle,
+.root .captionActions :where(:scope, *) .newSession {
+  width: 28px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  transition: var(--dsh-icon-transition, none);
+  -webkit-app-region: no-drag;
+}
+
+.root .captionActions .toggle[data-with-new-session] {
+  border-radius: var(--dsw-radius-sm) 0 0 var(--dsw-radius-sm);
+}
+
+.captionActions .toggle[data-with-new-session]::after {
+  content: '';
+  position: absolute;
+  inset: 6px 0 6px auto;
+  width: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.root .captionActions :where(:scope, *) .newSession {
+  border-radius: 0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0;
+  padding-inline: 6px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.captionActions :where(:scope, *) .newSessionContent {
+  justify-content: flex-start;
+}
+
+.captionActions :where(:scope, *) .newSessionLabel {
+  text-overflow: ellipsis;
+}
+
+.captionActions :where(:scope, *) .newSessionShortcut {
+  padding-inline: 6px 2px;
+}
+
+.captionActions :where(:scope, *) .newSession:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .root .captionActions .toggle:hover,
+  .root .captionActions :where(:scope, *) .newSession:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
 .scrollRegion {
   margin-top: 4px;
   position: relative;
@@ -1057,10 +1009,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .toggle,
-  :global(html[data-platform='win32'][data-windows-titlebar]) .collapsed .newSession,
-  :global(html[data-platform='win32'][data-windows-titlebar]) .root:not(.collapsed) .toggle,
-  :global([data-windows-titlebar]) .toggle,
+  .root .captionActions .toggle,
+  .root .captionActions :where(:scope, *) .newSession,
+  :global(html:not([data-platform='win32'])[data-windows-titlebar]) .toggle,
   .panelRow,
   .panelUnpin,
   .iconButton,

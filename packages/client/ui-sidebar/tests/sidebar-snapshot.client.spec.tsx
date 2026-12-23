@@ -112,19 +112,23 @@ describe('sidebar shell snapshots', () => {
   })
 
   it('renders Windows caption controls in expanded and collapsed states', async () => {
+    document.documentElement.dataset.platform = 'win32'
     document.documentElement.setAttribute('data-windows-titlebar', '')
     const { runtime } = await bench({ locale: 'en' })
     try {
       const slot = runtime.renderSlot('sidebar', { collapsed: false, width: 300, drawer: false, animating: false })
-      const actions = slot.view.getAllByRole('button', { name: 'New session' })
-      expect(actions).toHaveLength(2)
-      expect(actions.every(action => !action.hasAttribute('aria-haspopup'))).toBe(true)
+      const toggle = slot.view.getByRole('button', { name: 'Collapse sidebar' })
+      const action = slot.view.getByRole('button', { name: 'New session' })
+      expect(action.hasAttribute('aria-haspopup')).toBe(false)
+      expect(slot.container.querySelector('[data-slot="sidebar.brand.mark"]')).toBeNull()
       expect(slot.container).toMatchSnapshot('windows expanded')
       slot.update({ collapsed: true, width: 0, drawer: false, animating: false })
-      expect(slot.view.getAllByRole('button', { name: 'New session' })).toHaveLength(1)
+      expect(slot.view.getByRole('button', { name: 'Open sidebar' })).toBe(toggle)
+      expect(slot.view.getByRole('button', { name: 'New session' })).toBe(action)
       expect(slot.container).toMatchSnapshot('windows collapsed')
     } finally {
       await runtime.dispose()
+      delete document.documentElement.dataset.platform
       document.documentElement.removeAttribute('data-windows-titlebar')
     }
   })

@@ -226,10 +226,12 @@ async function qualify() {
     await waitFor(composerReady, 'unobstructed workspace composer', 45_000)
     if (trayOnly) {
       await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
-        const images = Array.from(document.images).filter(image => image.src.includes('/dsh-client-ui-brand-inkstone/assets/'))
-        return images.some(image => image.hasAttribute('data-inkstone-welcome'))
-          && images.some(image => !image.hasAttribute('data-inkstone-welcome')) && images.every(image => image.naturalWidth > 0)
-      })()`), 'Inkstone sidebar and home artwork')
+        const welcome = document.querySelector('img[data-inkstone-welcome]')
+        const actions = document.querySelector('[data-sidebar-caption]')
+        return welcome?.naturalWidth > 0 && welcome.src.includes('/dsh-client-ui-brand-inkstone/assets/')
+          && actions?.querySelector('button[data-sidebar-toggle]') && actions.querySelectorAll('button').length === 2
+          && !document.querySelector('[data-slot="sidebar.brand.mark"]')
+      })()`), 'Inkstone home artwork and Windows sidebar controls')
       const motion = await mainWindow.webContents.executeJavaScript(`(() => {
         const style = getComputedStyle(document.body)
         const press = style.getPropertyValue('--dsh-duration-press').trim()
