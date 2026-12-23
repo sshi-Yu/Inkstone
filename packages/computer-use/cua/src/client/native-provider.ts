@@ -12,12 +12,12 @@ const PROVIDER_PLATFORMS: ReadonlyMap<string, CuaKeyPlatform> = new Map([
 ])
 
 /**
- * Read the operating systems of the enabled native providers.
+ * Identify enabled native providers from Loader state without reading plugin resources or presets.
  * @param inventory Host plugin inventory Remote.
  * @returns One operating system per enabled native provider in inventory order, or the failed read.
  */
 export async function readNativePlatforms(inventory: Context['remote']['pluginInventory']): Promise<RemoteResult<CuaKeyPlatform[]>> {
-  const result = await inventory.list()
+  const result = await inventory.list('status')
   if (!result.ok) return result
   const platforms = result.value.entries.flatMap((entry) => {
     const platform = entry.enabled ? PROVIDER_PLATFORMS.get(entry.moduleName) : undefined

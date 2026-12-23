@@ -1183,9 +1183,7 @@ export class PluginManagerController {
         ])
         if (generation !== this.generation) return
         if (!bundles.ok || !plugins.ok) {
-          // A refused manager read does not say whether the Host runs the plugin manager; the inventory does. It is read
-          // only here because every inventory call reads each plugin's display metadata from disk.
-          const inventory = await this.ctx.remote.pluginInventory.list()
+          const inventory = await this.ctx.remote.pluginInventory.list('status')
           if (generation !== this.generation) return
           if (inventory.ok && inventory.value.managementAvailable !== true) {
             this.hasCachedInventory = false

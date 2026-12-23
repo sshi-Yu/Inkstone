@@ -1,5 +1,6 @@
 /** Read-only projection of the current Cordis Loader plugin entries. */
 
+import { scheduler } from 'node:timers/promises'
 import type { Context, FiberState } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 // Type-only: the optional agent-preset roster resolved through `ctx.get`.
@@ -65,12 +66,12 @@ export class PluginInventoryGateway extends TypertRemoteService {
    * preset's composition rows, because those rows — not the Loader's own
    * entries — are where a deployment that mounts the roster runs its
    * model-facing plugins.
-   * @returns Current non-group Loader entries in Loader order, with optional display metadata
-   * and per-preset compositions when a roster is composed.
+   * @param view - `status` reads only Loader state and management availability. Omit for the full inventory.
+   * @returns Current non-group Loader entries in Loader order, with display metadata and preset compositions in the full view.
    */
   @Remote('list')
-  async list(): Promise<PluginInventorySnapshot> {
-    return readPluginInventory(this.ctx, (specifier, parentURL) => this.ctx.get('pluginPackages')?.metaOf(specifier, parentURL))
+  async list(view?: 'status' | 'full'): Promise<PluginInventorySnapshot> {
+    return readPluginInventory(this.ctx, (specifier, parentURL) => this.ctx.get('pluginPackages')?.metaOf(specifier, parentURL), view)
   }
 }
 
@@ -78,48 +79,63 @@ export default PluginInventoryGateway
 
 /** Read current Loader entries and optional preset compositions.
  * @param ctx Context with the Loader service.
- * @param metaOf Display metadata for a module specifier and resolution base, or undefined when there is none.
+ * @param metaOf Display metadata read once per module specifier and resolution base in this snapshot.
+ * @param view Request `status` to skip package resources and preset compositions. Defaults to `full`.
  * @returns Current entry states, read from the Loader on every call, with the display metadata `metaOf` supplies.
  */
 export async function readPluginInventory(
   ctx: Context,
   metaOf: (specifier: string, parentURL: string) => PluginLocalizedMeta | undefined,
+  view?: 'status' | 'full',
 ): Promise<PluginInventorySnapshot> {
-  const entries: PluginInventoryEntry[] = []
+  const pending: { base: string | undefined; entry: PluginInventoryEntry }[] = []
   for (const entry of ctx.loader.entries()) {
     if (entry.options.group) continue
-    const base = entry.parent.tree.ctx.baseUrl
-    const meta = base === undefined ? undefined : metaOf(entry.options.name, base)
     const fiber = entry.fiber
     const fiberPhase = fiber === undefined ? null : FIBER_PHASE[fiber.state]
     let diagnostic: string | undefined
     if (fiber !== undefined && fiberPhase === 'failed') {
       try { await fiber.await() } catch (error) { diagnostic = error instanceof Error ? error.message : String(error) }
     }
-    entries.push({
-      entryId: pluginEntryId(entry.id),
-      moduleName: entry.options.name,
-      enabled: !entry.disabled,
-      fiberPhase,
-      ...diagnostic === undefined ? {} : { diagnostic },
-      ...meta === undefined ? {} : { meta },
+    pending.push({
+      base: entry.parent.tree.ctx.baseUrl,
+      entry: {
+        entryId: pluginEntryId(entry.id),
+        moduleName: entry.options.name,
+        enabled: !entry.disabled,
+        fiberPhase,
+        ...diagnostic === undefined ? {} : { diagnostic },
+      },
     })
   }
-  const presets = ctx.get('agentPresets')
   const management = ctx.get('pluginManager') === undefined ? {} : { managementAvailable: true }
-  if (presets === undefined) return { entries, ...management }
-  const agentPresets: AgentPresetPluginGroup[] = (await presets.compositionInventory()).map(
-    composition => ({
-      ...composition,
-      rows: composition.rows.map(({ fiberState, ...row }) => {
-        const meta = ctx.baseUrl === undefined ? undefined : metaOf(row.moduleName, ctx.baseUrl)
-        return {
-          ...row,
-          fiberPhase: fiberState === undefined ? null : FIBER_PHASE[fiberState],
-          ...meta === undefined ? {} : { meta },
-        }
-      }),
-    }),
-  )
+  if (view === 'status') return { entries: pending.map(({ entry }) => entry), ...management }
+  const compositions = await ctx.get('agentPresets')?.compositionInventory()
+  const metadata = new Map<string, PluginLocalizedMeta | undefined>()
+  const display = async (specifier: string, base: string | undefined) => {
+    if (base === undefined) return undefined
+    const key = JSON.stringify([base, specifier])
+    if (!metadata.has(key)) {
+      if (metadata.size > 0) await scheduler.yield()
+      metadata.set(key, metaOf(specifier, base))
+    }
+    return metadata.get(key)
+  }
+  const entries: PluginInventoryEntry[] = []
+  for (const { entry, base } of pending) {
+    const meta = await display(entry.moduleName, base)
+    entries.push(meta === undefined ? entry : { ...entry, meta })
+  }
+  if (compositions === undefined) return { entries, ...management }
+  const agentPresets: AgentPresetPluginGroup[] = []
+  for (const composition of compositions) {
+    const rows = []
+    for (const { fiberState, ...row } of composition.rows) {
+      const meta = await display(row.moduleName, ctx.baseUrl)
+      rows.push({ ...row, fiberPhase: fiberState === undefined ? null : FIBER_PHASE[fiberState],
+        ...meta === undefined ? {} : { meta } })
+    }
+    agentPresets.push({ ...composition, rows })
+  }
   return { entries, agentPresets, ...management }
 }

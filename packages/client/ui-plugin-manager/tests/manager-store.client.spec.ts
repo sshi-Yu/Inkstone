@@ -479,6 +479,7 @@ describe('PluginManagerController', () => {
     plugins.listBundles.mockResolvedValueOnce(refused('gateway/invocation-unavailable', 'no active Remote method exports this endpoint'))
     inventory.list.mockResolvedValueOnce(ok({ entries: [] }))
     await controller.load()
+    expect(inventory.list).toHaveBeenCalledWith('status')
     expect(state()).toMatchObject({ status: 'unavailable', packages: [] })
     plugins.listBundles.mockResolvedValueOnce(refused('gateway/invocation-unavailable', 'no active Remote method exports this endpoint'))
     inventory.list.mockResolvedValueOnce(refused('gateway/internal', 'offline'))

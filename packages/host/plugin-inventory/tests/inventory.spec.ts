@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setImmediate } from 'node:timers/promises'
 import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import { PluginPackages, readPluginMeta, type RuntimeResolution } from '@deepsee
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import type { AgentPresetRegistry } from '@deepseek-ai/dsh-agent-preset-registry'
-import PluginInventoryGateway from '../src/index.ts'
+import PluginInventoryGateway, { readPluginInventory } from '../src/index.ts'
 
 const contexts: Context[] = []
 const roots: string[] = []
@@ -66,6 +67,44 @@ function metadataFixture(mode: 'native' | 'runtime') {
 }
 
 describe('PluginInventoryGateway', () => {
+  it('reads live Loader status without resolving package metadata or composing presets', async () => {
+    const { ctx, inventory } = await harness(pathToFileURL(join(tmpdir(), 'entry.mjs')).href)
+    await ctx.plugin(PluginPackages, {})
+    const metadata = vi.spyOn(ctx.get('pluginPackages')!, 'metaOf')
+    const compositionInventory = vi.fn(async () => [])
+    ctx.provide('agentPresets', { compositionInventory } as Partial<AgentPresetRegistry> as never)
+    const entryId = await ctx.loader.create({ name: 'cordis:active' })
+    expect(await inventory.list('status')).toEqual({
+      entries: [{ entryId, moduleName: 'cordis:active', enabled: true, fiberPhase: 'active' }],
+    })
+    await ctx.loader.update(entryId, { disabled: true })
+    expect((await inventory.list('status')).entries).toMatchObject([{ entryId, enabled: false, fiberPhase: null }])
+    expect(metadata).not.toHaveBeenCalled()
+    expect(compositionInventory).not.toHaveBeenCalled()
+    expect((await inventory.list()).agentPresets).toEqual([])
+    expect(metadata).toHaveBeenCalledOnce()
+    expect(compositionInventory).toHaveBeenCalledOnce()
+  })
+
+  it('services pending I/O between distinct metadata reads and refreshes metadata on the next list', async () => {
+    const { ctx } = await harness(pathToFileURL(join(tmpdir(), 'entry.mjs')).href)
+    for (const name of ['first', 'first', 'second']) await ctx.loader.create({ name, disabled: true })
+    const order = [...ctx.loader.entries()].map(entry => entry.options.name)
+    const [first, second] = new Set(order)
+    const events: string[] = []
+    const read = (name: string) => {
+      events.push(name)
+      if (events.length === 1) void setImmediate().then(() => { events.push('io') })
+      return name === 'first' ? undefined : { title: { en: 'Second' } }
+    }
+    const snapshot = await readPluginInventory(ctx, read)
+    expect(events).toEqual([first, 'io', second])
+    expect(snapshot.entries.map(entry => entry.moduleName)).toEqual(order)
+    expect(snapshot.entries.find(entry => entry.moduleName === 'second')?.meta).toEqual({ title: { en: 'Second' } })
+    const refreshed = await readPluginInventory(ctx, () => ({ title: { en: 'Changed' } }))
+    expect(refreshed.entries.map(entry => entry.meta?.title)).toEqual([{ en: 'Changed' }, { en: 'Changed' }, { en: 'Changed' }])
+  })
+
   it.each(['native', 'runtime'] as const)('reads local metadata while the package entry remains disabled with %s resolution', async (mode) => {
     const { dir, baseUrl, resolution, expectUnlinked } = metadataFixture(mode)
     mkdirSync(join(dir, 'locale'), { recursive: true })
