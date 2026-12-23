@@ -20,7 +20,7 @@
 .navigation { display: inline-flex; flex: none; align-items: center; gap: 2px; }
 .position { min-width: 4ch; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .tools { display: inline-flex; flex: none; gap: 2px; align-items: center; }
-.navigation + .tools::before { content: ''; width: 1px; height: 14px; margin-right: 4px; background: var(--dsw-alias-border-l2); }
+.navigation + .tools::before { content: ''; width: 0.5px; height: 14px; margin-right: 4px; background: var(--dsw-alias-border-l2); }
 .step, .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 6px; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .step:disabled { color: var(--dsw-alias-label-tertiary); opacity: 0.55; cursor: default; }
 .tool svg { width: 15px; height: 15px; }
