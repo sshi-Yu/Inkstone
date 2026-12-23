@@ -1,6 +1,7 @@
 /** Resolve target-owned Desktop outputs and shared package caches. */
 
 import { isAbsolute, join, resolve } from 'node:path'
+import { INKSTONE_PREVIEW_ID, INKSTONE_PREVIEW_PRODUCT } from '../src/inkstone/preview.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_ROOT = join(APP_ROOT, '.desktop-build')
@@ -47,7 +48,7 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
   if (!cacheRoot.trim() || !isAbsolute(cacheRoot) || cacheRoot.includes('\0')) {
     throw new Error('desktop package: DSH_DESKTOP_PACKAGE_CACHE_DIR must be a nonempty absolute directory')
   }
-  const root = join(BUILD_ROOT, 'targets', target)
+  const root = join(BUILD_ROOT, environment.DSH_DESKTOP_APP_ID === INKSTONE_PREVIEW_ID ? 'inkstone' : 'targets', target)
   const packed = join(root, 'packed')
   return {
     root,
@@ -102,14 +103,16 @@ export function preparedElectronExecutable(directory, platform) {
  * Locate the executable and resources installed by electron-builder's directory target.
  * @param {string} artifacts Target artifact output directory.
  * @param {import('./desktop-build-paths.mjs').DesktopBuildTarget} target Desktop build target.
+ * @param {NodeJS.ProcessEnv} environment Packaging environment identifying the Windows executable.
  * @returns {{ executable: string, resources: string }} Paths used to smoke the assembled application.
  */
-export function unpackedDesktopPaths(artifacts, target) {
+export function unpackedDesktopPaths(artifacts, target, environment = process.env) {
   assertSupportedTarget(target)
   if (target === 'win-x64' || target === 'linux-x64') {
     const windows = target === 'win-x64'
     const root = join(artifacts, windows ? 'win-unpacked' : 'linux-unpacked')
-    return { executable: join(root, windows ? 'DeepSeek Harness.exe' : 'deepseek-harness'), resources: join(root, 'resources') }
+    const product = environment.DSH_DESKTOP_APP_ID === INKSTONE_PREVIEW_ID ? INKSTONE_PREVIEW_PRODUCT : 'DeepSeek Harness'
+    return { executable: join(root, windows ? `${product}.exe` : 'deepseek-harness'), resources: join(root, 'resources') }
   }
   const root = join(artifacts, target === 'mac-arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app', 'Contents')
   return { executable: join(root, 'MacOS', 'DeepSeek Harness'), resources: join(root, 'Resources') }

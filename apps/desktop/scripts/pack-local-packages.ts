@@ -12,13 +12,13 @@ import { packFamilyMembers, parsePackConcurrency } from '../../../scripts/releas
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
-    options: { out: { type: 'string' }, concurrency: { type: 'string' } },
+    options: { out: { type: 'string' }, concurrency: { type: 'string' }, inkstone: { type: 'boolean' } },
     allowPositionals: false,
   })
   if (values.out === undefined) throw new Error('desktop local pack: --out must name the package staging directory')
   const concurrency = parsePackConcurrency(values.concurrency)
   const root = process.cwd()
-  const environment = resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'local')
+  const environment = resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), values.inkstone ? 'inkstone' : 'local')
   readClientBuildRecord(root, environment)
   const destination = resolve(root, values.out)
   const packed = await packFamilyMembers(root, releaseFamily('dsh'), destination, concurrency)

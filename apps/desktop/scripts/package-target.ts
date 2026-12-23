@@ -200,6 +200,7 @@ export function resolveDesktopPackageTarget(
 
 interface DesktopPackageInvocation {
   readonly target: DesktopPackageTarget
+  readonly inkstone: boolean
   readonly directory: boolean
   readonly prepareOnly: boolean
   readonly unsigned: boolean
@@ -236,6 +237,7 @@ export function parseDesktopPackageInvocation(
       dir: { type: 'boolean', default: false },
       'prepare-only': { type: 'boolean', default: false },
       unsigned: { type: 'boolean', default: false },
+      inkstone: { type: 'boolean', default: false },
       'skip-notarization': { type: 'boolean', default: false },
       check: { type: 'boolean', default: false },
       'build-version': { type: 'string' },
@@ -248,11 +250,18 @@ export function parseDesktopPackageInvocation(
     throw new Error('desktop package: --skip-notarization requires a signed macOS build, without --prepare-only')
   }
   const requestedBuildVersion = values['build-version']?.trim()
+  if (values.inkstone && (name !== 'win-x64' || !values.unsigned)) {
+    throw new Error('desktop package: --inkstone requires win-x64 --unsigned')
+  }
+  if (values.inkstone && requestedBuildVersion === AUTOMATIC_BUILD_VERSION) {
+    throw new Error('desktop package: --inkstone requires a local version, not --build-version auto')
+  }
   if (values['build-version'] !== undefined && (requestedBuildVersion === undefined || requestedBuildVersion === '')) {
     throw new Error('desktop package: --build-version requires a value')
   }
   return {
     target: resolveDesktopPackageTarget(name, hostPlatform, hostArch),
+    inkstone: values.inkstone,
     directory: values.dir,
     prepareOnly: values['prepare-only'],
     unsigned: values.unsigned,
@@ -350,8 +359,8 @@ async function main(): Promise<void> {
   if (invocation.skipNotarization) {
     process.stdout.write('desktop package: skipping notarization and stapling; internal debugging only, not qualified for distribution or update publishing\n')
   }
-  const environment = (target.platform !== 'win32' && invocation.unsigned)
-    ? localUnsignedPackageEnvironment()
+  const environment = (target.platform !== 'win32' && invocation.unsigned) || invocation.inkstone
+    ? localUnsignedPackageEnvironment(process.env, invocation.inkstone)
     : loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
       unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
     })
@@ -410,6 +419,10 @@ async function main(): Promise<void> {
     const output = desktopArtifactOutput(paths, invocation)
     const filename = `deepseek-harness-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
     console.log(`DMG: ${join(output.directory, filename)}`)
+  }
+  if (success && invocation.inkstone) {
+    const paths = desktopTargetBuildPaths(target.name, environment)
+    console.log(`Inkstone Preview: ${paths.unsignedArtifacts}`)
   }
 }
 
@@ -484,7 +497,8 @@ export async function packageTarget(
         { cwd: APP_ROOT, env: electronBuilderEnv, timeoutMs: 60_000 })
     })
   }
-  await execute(invocation.unsigned ? ['run', 'build', '--profile', 'local'] : ['run', 'build:official'], buildEnv, REPOSITORY_ROOT)
+  const localProfile = invocation.inkstone ? 'inkstone' : 'local'
+  await execute(invocation.unsigned ? ['run', 'build', '--profile', localProfile] : ['run', 'build:official'], buildEnv, REPOSITORY_ROOT)
   if (target.platform === 'darwin' || target.platform === 'win32') await execute(['run', 'build:native', '--arch', target.arch], buildEnv)
   let preparationFailure: { error: unknown } | undefined
   const executePreparation = async (args: readonly string[], env: NodeJS.ProcessEnv, cwd?: string): Promise<void> => {
@@ -517,7 +531,7 @@ export async function packageTarget(
   const pack = async (): Promise<void> => {
     await executePreparation([
       ...(invocation.unsigned
-        ? ['exec', 'tsx', 'apps/desktop/scripts/pack-local-packages.ts']
+        ? ['exec', 'tsx', 'apps/desktop/scripts/pack-local-packages.ts', ...(invocation.inkstone ? ['--inkstone'] : [])]
         : ['run', 'release:pack', '--family', 'dsh']),
       '--out', buildPaths.packedDsh, ...packArguments,
     ], buildEnv, REPOSITORY_ROOT)

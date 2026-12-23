@@ -15,6 +15,8 @@ describe('desktop build paths', () => {
     const arm64 = desktopTargetBuildPaths('mac-arm64')
     const x64 = desktopTargetBuildPaths('mac-x64')
     const windows = desktopTargetBuildPaths('win-x64')
+    const environment = { DSH_DESKTOP_APP_ID: 'Inkstone.Preview' }
+    const preview = desktopTargetBuildPaths('win-x64', environment)
     const mutableKeys = [
       'root',
       'artifacts',
@@ -31,8 +33,12 @@ describe('desktop build paths', () => {
     ] as const
 
     for (const key of mutableKeys) {
-      expect(new Set([arm64[key], x64[key], windows[key]]).size).toBe(3)
+      expect(new Set([arm64[key], x64[key], windows[key], preview[key]]).size).toBe(4)
     }
+    expect(preview.runtime).toContain(join('inkstone', 'win-x64', 'runtime'))
+    expect(preview.downloads).toBe(windows.downloads)
+    expect(unpackedDesktopPaths(preview.unsignedArtifacts, 'win-x64', environment).executable)
+      .toBe(join(preview.unsignedArtifacts, 'win-unpacked', 'Inkstone Preview.exe'))
     expect(arm64.artifacts).toContain(join('targets', 'mac-arm64', 'artifacts'))
     expect(x64.dsh).toContain(join('targets', 'mac-x64', 'dsh'))
     expect(windows.runtime).toContain(join('targets', 'win-x64', 'runtime'))

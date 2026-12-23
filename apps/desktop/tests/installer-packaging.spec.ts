@@ -57,6 +57,59 @@ describe('installer preparation preserves application dependencies', () => {
       publish: [{ provider: 'generic', url: 'https://download.deepseek.com/dsh-desk/feeds/linux-x64/', channel }] })
   })
 
+  it('uses per-user NSIS without Harness protocol, update metadata or cleanup scripts for Inkstone Preview', async () => {
+    execute.mockClear()
+    write.mockClear()
+    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+    const env = { DSH_DESKTOP_APP_ID: 'Inkstone.Preview', DSH_DESKTOP_UNSIGNED: '1' }
+    const config = createElectronBuilderConfig(env, 'win32', 'x64')
+    expect(config).toMatchObject({
+      appId: 'Inkstone.Preview', productName: 'Inkstone Preview', protocols: [], publish: null,
+      extraMetadata: { name: 'inkstone-preview', dshDesktopAppId: 'Inkstone.Preview', productName: 'Inkstone Preview',
+        author: { name: 'Inkstone Preview' }, description: 'Inkstone desktop preview for Windows' },
+      nsis: { perMachine: false, allowElevation: false, deleteAppDataOnUninstall: false, createDesktopShortcut: true,
+        createStartMenuShortcut: true, differentialPackage: false, runAfterFinish: false },
+      win: { forceCodeSigning: false, target: ['nsis'] },
+    })
+    expect(config.nsis).not.toHaveProperty('include')
+    expect(config.nsis).not.toHaveProperty('installerSidebar')
+    expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+    expect(config.extraMetadata).not.toHaveProperty('dshDesktopUpdateChannel')
+    expect(config.directories.output).toContain(join('inkstone', 'win-x64', 'unsigned-artifacts'))
+    expect(config.files).toContainEqual({
+      from: join(config.directories.output, '..', 'lib', 'native', 'win32-x64'),
+      to: 'lib/native/win32-x64',
+      filter: ['shared-texture-hop.node', 'shared-texture-ingress.node', 'frame-forwarding.node', 'frame-forwarding.json', 'frame-forwarding.LICENSE'],
+    })
+    expect(config.artifactName).toBe('inkstone-preview-${version}-${os}-${arch}-unsigned.${ext}')
+    expect(config.win.icon).toBe(config.extraResources.find(resource => resource.to === 'tray.ico')?.from)
+    expect(await config.beforeBuild()).toBe(true)
+    expect(execute).not.toHaveBeenCalled()
+    expect(write).not.toHaveBeenCalled()
+    expect(() => createElectronBuilderConfig({ ...env, DSH_DESKTOP_UNSIGNED: '0' }, 'win32', 'x64')).toThrow('unsigned Windows x64')
+    expect(() => createElectronBuilderConfig(env, 'linux', 'x64')).toThrow('unsigned Windows x64')
+  })
+
+  it('writes a SHA-256 sidecar only for completed preview installers', async () => {
+    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+    const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'Inkstone.Preview', DSH_DESKTOP_UNSIGNED: '1' }, 'win32', 'x64')
+    const directory = mkdtempSync(join(tmpdir(), 'inkstone-checksum-'))
+    const file = join(directory, 'preview.exe')
+    write.mockClear()
+    try {
+      writeFileSync(file, 'abc')
+      await config.artifactBuildCompleted({ file: `${file}.blockmap` })
+      expect(write).not.toHaveBeenCalled()
+      await config.artifactBuildCompleted({ file })
+      expect(write).toHaveBeenCalledWith(`${file}.sha256`, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  preview.exe\n')
+      await expect(config.artifactBuildCompleted({ file: join(directory, 'missing.exe') })).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(write).toHaveBeenCalledOnce()
+    } finally {
+      write.mockClear()
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it.each(['win32', 'darwin'] as const)('rejects a missing production policy before signing on %s', async (platform) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     expect(() => createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.example.installer',
@@ -98,12 +151,15 @@ describe('installer preparation preserves application dependencies', () => {
         expect(config.nsis.installerLanguages).toEqual(readInstallerLocales().map(locale => locale.id))
       }
       const aboutIcon = config.extraResources.find(resource => resource.to === 'icon.png')
-      expect(aboutIcon).toBeDefined()
-      expect(readFileSync(aboutIcon!.from)).toEqual(readFileSync(new URL('../resources/icon-windows.png', import.meta.url)))
+      if (platform === 'win32') expect(aboutIcon).toBeUndefined()
+      else expect(readFileSync(aboutIcon!.from)).toEqual(readFileSync(new URL('../resources/icon-windows.png', import.meta.url)))
       // Only the Windows package carries the tray bitmaps; macOS keeps the Dock.
       const trayIcon = config.extraResources.find(resource => resource.to === 'tray.ico')
       if (platform === 'win32') {
         expect(readFileSync(trayIcon!.from)).toEqual(readFileSync(new URL('../resources/tray-windows.ico', import.meta.url)))
+        expect(config.win.icon).toBe(trayIcon!.from)
+        expect(config.nsis.createDesktopShortcut).toBe(true)
+        expect(config.nsis.createStartMenuShortcut).toBe(true)
       } else {
         expect(trayIcon).toBeUndefined()
       }

@@ -13,6 +13,7 @@ import { resolveMacOSPackageSettings } from './macos-package-settings.mjs'
 import { resolveWindowsSignatureCacheDirectory } from './windows-signature-cache-directory.mjs'
 import { resolveWindowsPackageSettings } from './windows-package-settings.mjs'
 import { resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
+import { INKSTONE_PREVIEW_ID } from '../src/inkstone/preview.ts'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SHARED_SETTING = /^(?:DSH_DESKTOP_(?:APP_ID|AUTO_UPDATE_ENV|NPM_REGISTRY|MANDATORY_UPDATE_(?:CONFIG|(?:TEST|PROD)_ORIGIN))|DOWNLOAD_TEST_RELEASE_ID|DOWNLOAD_PROD_EO_ZONE_ID|DOWNLOAD_(?:TEST|PROD)_(?:ORIGIN|COS_BUCKET|COS_SECRET_ID|COS_SECRET_KEY))$/u
@@ -24,12 +25,14 @@ const AMBIENT_RELEASE_SETTING = /^(?:DSH_DESKTOP_(?:APP_ID|AUTO_UPDATE_ENV|MANDA
 /**
  * Select local unsigned build defaults without reading dotenv files or inheriting release settings.
  * @param {NodeJS.ProcessEnv} environment Parent environment, retained for build tools and networking.
- * @returns {NodeJS.ProcessEnv} Unsigned build environment with the standard application identifier and no update policy.
+ * @param {boolean} inkstone Select the isolated Windows preview without a release channel.
+ * @returns {NodeJS.ProcessEnv} Unsigned build environment without an update policy.
  */
-export function localUnsignedPackageEnvironment(environment = process.env) {
+export function localUnsignedPackageEnvironment(environment = process.env, inkstone = false) {
   return {
-    ...Object.fromEntries(Object.entries(environment).filter(([name]) => !AMBIENT_RELEASE_SETTING.test(name))),
-    DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
+    ...Object.fromEntries(Object.entries(environment).filter(([name]) => !AMBIENT_RELEASE_SETTING.test(name)
+      && !(inkstone && /^(?:DSH_PACKAGING_.*|DSH_DESKTOP_UPDATE_CHANNEL|PACKAGE_.*)$/iu.test(name)))),
+    DSH_DESKTOP_APP_ID: inkstone ? INKSTONE_PREVIEW_ID : 'com.deepseek.harness',
     DSH_DESKTOP_UNSIGNED: '1',
   }
 }
@@ -119,12 +122,15 @@ function requireReadableFile(environment, name) {
  * Validate the packaging mode before preparation without invoking a token or Apple's services.
  * @param {NodeJS.ProcessEnv} environment Selected local defaults or file-owned release settings.
  * @param {{ platform: 'win32' | 'darwin' | 'linux', arch: string }} target Selected release target.
- * @param {{ unsigned?: boolean, prepareOnly?: boolean, skipNotarization?: boolean }} options Explicit packaging mode.
+ * @param {{ unsigned?: boolean, prepareOnly?: boolean, skipNotarization?: boolean, inkstone?: boolean }} options Explicit packaging mode.
  * @returns {void}
  */
 export function validateDesktopPackageEnvironment(environment, target, options = {}) {
   resolveDesktopTargetBuildPaths(environment, target.platform, target.arch)
-  resolveDesktopAppId(environment)
+  const preview = resolveDesktopAppId(environment) === INKSTONE_PREVIEW_ID
+  if (preview !== Boolean(options.inkstone) || (preview && (!options.unsigned || target.platform !== 'win32' || target.arch !== 'x64'))) {
+    throw new Error('desktop package: Inkstone.Preview is reserved for --inkstone win-x64 --unsigned')
+  }
   resolveNpmRegistry(environment)
   if (target.platform === 'linux') {
     if (!options.unsigned) {
@@ -133,7 +139,7 @@ export function validateDesktopPackageEnvironment(environment, target, options =
     }
     return
   }
-  if (target.platform !== 'darwin' || !options.unsigned) resolveDesktopPolicyEnvironment(environment)
+  if (!preview && (target.platform !== 'darwin' || !options.unsigned)) resolveDesktopPolicyEnvironment(environment)
   if (target.platform === 'darwin') resolveMacOSPackageSettings(environment)
   else resolveWindowsPackageSettings(environment)
   if (options.unsigned) return

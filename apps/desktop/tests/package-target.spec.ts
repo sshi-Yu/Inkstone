@@ -51,6 +51,15 @@ describe('desktop package target', () => {
       .toThrow(/at most one target/u)
   })
 
+  it('restricts Inkstone to local unsigned Windows builds with an offline version', () => {
+    expect(parseDesktopPackageInvocation(['--inkstone', '--unsigned', '--dir'], 'win32', 'x64'))
+      .toMatchObject({ inkstone: true, unsigned: true, directory: true, target: { name: 'win-x64' } })
+    expect(() => parseDesktopPackageInvocation(['--inkstone'], 'win32', 'x64')).toThrow('win-x64 --unsigned')
+    expect(() => parseDesktopPackageInvocation(['--inkstone', '--unsigned'], 'darwin', 'arm64')).toThrow('win-x64 --unsigned')
+    expect(() => parseDesktopPackageInvocation(['--inkstone', '--unsigned', '--build-version', 'auto'], 'win32', 'x64'))
+      .toThrow('local version')
+  })
+
   it('parses a build version, including the separator a pnpm run script forwards', () => {
     expect(parseDesktopPackageInvocation(['mac-arm64'], 'darwin', 'arm64').requestedBuildVersion).toBeUndefined()
     expect(parseDesktopPackageInvocation(['mac-arm64', '--build-version', '0.1.6-alpha.2.20260921.1'], 'darwin', 'arm64')

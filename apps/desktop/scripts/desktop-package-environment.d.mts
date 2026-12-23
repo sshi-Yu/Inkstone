@@ -3,9 +3,10 @@
 /**
  * Select local unsigned build defaults without reading dotenv files or inheriting release settings.
  * @param environment Parent environment, retained for build tools and networking.
- * @returns Unsigned build environment with the standard application identifier and no update policy.
+ * @param inkstone Select the isolated Windows preview without a release channel.
+ * @returns Unsigned build environment without an update policy.
  */
-export function localUnsignedPackageEnvironment(environment?: NodeJS.ProcessEnv): NodeJS.ProcessEnv
+export function localUnsignedPackageEnvironment(environment?: NodeJS.ProcessEnv, inkstone?: boolean): NodeJS.ProcessEnv
 
 /**
  * Read a machine preset when selected, otherwise the target's required dotenv; no ambient release fallback.
@@ -36,5 +37,5 @@ export function loadDesktopPackageEnvironment(
 export function validateDesktopPackageEnvironment(
   environment: NodeJS.ProcessEnv,
   target: { platform: 'win32' | 'darwin' | 'linux', arch: string },
-  options?: { unsigned?: boolean, prepareOnly?: boolean, skipNotarization?: boolean },
+  options?: { unsigned?: boolean, prepareOnly?: boolean, skipNotarization?: boolean, inkstone?: boolean },
 ): void

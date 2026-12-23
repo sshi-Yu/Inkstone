@@ -25,7 +25,7 @@ function write(root: string, path: string, text: string): void {
   writeFileSync(join(root, path), text)
 }
 
-function fixture(profile: 'local' | 'official' = 'local'): string {
+function fixture(profile: 'local' | 'official' | 'inkstone' = 'local'): string {
   const root = mkdtempSync(join(tmpdir(), 'dsh-local-desktop-pack-'))
   roots.push(root)
   write(root, 'package.json', JSON.stringify({ name: 'desktop-pack-fixture', version: '1.2.3', private: true }))
@@ -35,7 +35,7 @@ function fixture(profile: 'local' | 'official' = 'local'): string {
   }))
   write(root, 'packages/client/probe/lib/index.js', 'export const probe = true\n')
   write(root, 'packages/client/probe/lib/client.js', 'export const client = true\n')
-  write(root, 'apps/web/dist/index.html', '<title>DSH Local Build</title>\n')
+  write(root, 'apps/web/dist/index.html', profile === 'inkstone' ? '<title>Inkstone</title>\n' : '<title>DSH Local Build</title>\n')
   writeClientBuildRecord(root, resolveClientBuildEnvironment(metadata, profile))
   return root
 }
@@ -72,14 +72,22 @@ afterEach(async () => {
   for (const root of roots.splice(0)) removeFixtureSafely(root)
 }, testTimeout)
 
-it('packs local client artifacts without a release publication record', async () => {
-  const root = fixture()
-  const result = await pack(root)
+it.each(['local', 'inkstone'] as const)('packs %s client artifacts without a release publication record', async (profile) => {
+  const root = fixture(profile)
+  const result = await pack(root, false, profile === 'inkstone' ? ['--inkstone'] : [])
   expect(result.code, result.output).toBe(0)
   expect(readdirSync(join(root, 'packed'))).toEqual(['deepseek-ai-dsh-probe-1.2.3.tgz'])
   expect(packedIdentity(join(root, 'packed/deepseek-ai-dsh-probe-1.2.3.tgz')))
     .toEqual({ name: '@deepseek-ai/dsh-probe', version: '1.2.3' })
   expect(existsSync(join(root, 'packed', PUBLISH_ORDER_FILE))).toBe(false)
+}, testTimeout)
+
+it('rejects ordinary local artifacts when staging the Inkstone preview', async () => {
+  const root = fixture()
+  const result = await pack(root, false, ['--inkstone'])
+  expect(result.code).not.toBe(0)
+  expect(result.output).toMatch(/DSH_CLIENT_TITLE/)
+  expect(existsSync(join(root, 'packed'))).toBe(false)
 }, testTimeout)
 
 it.each(['official', 'stale', 'missing'] as const)('rejects %s client artifacts before replacing local packages', async (kind) => {

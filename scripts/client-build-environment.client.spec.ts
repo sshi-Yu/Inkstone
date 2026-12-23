@@ -161,6 +161,9 @@ describe('client build environment', () => {
       ...(dirty === 'true' ? { DSH_CLIENT_GIT_DIRTY: 'true' } : {}),
     })
     expect(clientBuildProcessEnvironment(parent, local)).toEqual(local)
+    const preview = resolveClientBuildEnvironment(parent, 'inkstone')
+    expect(preview).toEqual({ ...local, DSH_CLIENT_TITLE: 'Inkstone' })
+    expect(clientBuildProcessEnvironment(parent, preview)).toEqual(preview)
     expect(resolveClientBuildEnvironment({ ...parent, DSH_BUILD_CLIENT_PROFILE: 'local' })).toEqual(local)
     expect(resolveClientBuildEnvironment({ ...parent, ...local }, 'official')).toEqual({
       DSH_CLIENT_BUILD_PROFILE: 'official',

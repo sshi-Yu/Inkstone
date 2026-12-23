@@ -140,6 +140,20 @@ describe('Desktop local packaging configuration', () => {
     expect(parent.DSH_DESKTOP_APP_ID).toBe('com.example.release')
   })
 
+  it('isolates the Windows preview from release settings without relaxing the regular Windows policy', () => {
+    const preview = localUnsignedPackageEnvironment({ ...RELEASE, PATH: 'tools', DSH_PACKAGING_PRESET: 'production',
+      DSH_DESKTOP_UPDATE_CHANNEL: 'nightly', DSH_DESKTOP_WINDOWS_CER_FILE: 'release.cer', WIN_CSC_LINK: 'release.pfx' }, true)
+    expect(preview).toEqual({ PATH: 'tools', DSH_DESKTOP_APP_ID: 'Inkstone.Preview', DSH_DESKTOP_UNSIGNED: '1' })
+    const mode = { unsigned: true, inkstone: true }
+    expect(() => { validateDesktopPackageEnvironment(preview, WINDOWS, mode) }).not.toThrow()
+    expect(() => { validateDesktopPackageEnvironment(preview, WINDOWS, { unsigned: true }) }).toThrow('reserved')
+    expect(() => { validateDesktopPackageEnvironment(preview, MACOS, mode) }).toThrow('reserved')
+    expect(() => { validateDesktopPackageEnvironment(preview, WINDOWS, { inkstone: true }) }).toThrow('reserved')
+    expect(() => { validateDesktopPackageEnvironment(RELEASE, WINDOWS, mode) }).toThrow('reserved')
+    expect(() => { validateDesktopPackageEnvironment(localUnsignedPackageEnvironment({}), WINDOWS, { unsigned: true }) })
+      .toThrow('DSH_DESKTOP_MANDATORY_UPDATE')
+  })
+
   it('takes cache concurrency from the Windows file and defaults to four without ambient overrides', async () => {
     await withDirectory(async (directory) => {
       const parent = { DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY: '8' }

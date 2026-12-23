@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { afterEach, expect, it, vi } from 'vitest'
 import { packageTarget, parseDesktopPackageInvocation } from '../scripts/package-target.ts'
+import { localUnsignedPackageEnvironment } from '../scripts/desktop-package-environment.mjs'
 import { withMacOSNotarizationProxy } from '../scripts/macos-notarization-proxy.ts'
 import { packageMacOSArtifacts } from '../scripts/package-macos.ts'
 import { withWindowsSigningStage } from '../scripts/windows-signing-stage.mjs'
@@ -248,6 +249,22 @@ it.each(['preflight:windows-signing', 'run build:official', 'run build:native --
   await expect(packageTarget(parseDesktopPackageInvocation(['win-x64'], 'win32', 'x64'), environment, run)).rejects.toThrow('stage refused')
   expect(stages.at(-1)).toBe(failure)
   expect(stages.filter(stage => stage === failure)).toHaveLength(1)
+  expect(writeFileSync).not.toHaveBeenCalled()
+})
+
+it('prepares, packages and smokes the same isolated preview without signing or publishing', async () => {
+  const { run, stages } = supervisor()
+  const invocation = parseDesktopPackageInvocation(['win-x64', '--unsigned', '--inkstone'], 'win32', 'x64')
+  await packageTarget(invocation, localUnsignedPackageEnvironment(environment, invocation.inkstone), run)
+  expect(stages[0]).toBe('run build --profile inkstone')
+  expect(stages.some(stage => stage.startsWith('exec tsx apps/desktop/scripts/pack-local-packages.ts --inkstone '))).toBe(true)
+  expect(stages.slice(-2)).toEqual(['exec electron-builder --config electron-builder.config.mjs --win --x64 --publish never',
+    'exec tsx scripts/smoke-packaged-runtime.ts --unsigned'])
+  for (const call of run.run.mock.calls) {
+    expect(call[3].env).toMatchObject({ DSH_DESKTOP_APP_ID: 'Inkstone.Preview', DSH_DESKTOP_UNSIGNED: '1' })
+    expect(call[3].env).not.toHaveProperty('DSH_DESKTOP_WINDOWS_TOKEN_PIN')
+  }
+  expect(withWindowsSigningStage).not.toHaveBeenCalled()
   expect(writeFileSync).not.toHaveBeenCalled()
 })
 

@@ -1,10 +1,11 @@
 import { readInstallerLocales, renderInstallerStrings } from './installer-locales.mjs'
+import { INKSTONE_PREVIEW_ID, INKSTONE_PREVIEW_PRODUCT } from '../src/inkstone/preview.ts'
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
-import { X509Certificate } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { createHash, X509Certificate } from 'node:crypto'
+import { createReadStream, readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { basename, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -68,8 +69,13 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
-  const policy = !packagesWindows && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
-  if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
+  const preview = appId === INKSTONE_PREVIEW_ID
+  if (preview && (!packagesWindows || resolvedArch !== 'x64' || !unsigned)) {
+    throw new Error('desktop package: Inkstone Preview requires an unsigned Windows x64 build')
+  }
+  const windowsIcon = fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url))
+  const policy = preview || (!packagesWindows && unsigned) ? undefined : resolveDesktopPolicyEnvironment(env)
+  if (packagesWindows && !preview) installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
@@ -77,8 +83,14 @@ export function createElectronBuilderConfig(
   let primaryRuntimeDestination
   let dshDestination
   let windowsCode = []
-  const receiverBase = `lib/native/${resolvedPlatform}-${resolvedArch}/frame-forwarding`
-  const unpack = [`${receiverBase}.json`, '**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@deepseek-ai/node-addon-system-linux-x64/bin/landlock-run', '**/@vscode/ripgrep-*/bin/rg',
+  const appRoot = fileURLToPath(new URL('..', import.meta.url))
+  const nativeRoot = preview ? buildPaths.root : appRoot
+  const nativeDirectory = `lib/native/${resolvedPlatform}-${resolvedArch}`
+  const receiverRecord = relative(appRoot, join(nativeRoot, nativeDirectory, 'frame-forwarding.json')).split(sep).join('/')
+  const addons = sharedTextureAddonNames(resolvedPlatform)
+  const nativeFiles = [...addons.map(name => `${name}.node`),
+    ...(addons.includes('frame-forwarding') ? ['frame-forwarding.json', 'frame-forwarding.LICENSE'] : [])]
+  const unpack = [receiverRecord, '**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@deepseek-ai/node-addon-system-linux-x64/bin/landlock-run', '**/@vscode/ripgrep-*/bin/rg',
     `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`,
     // LaunchServices opens the Computer Use helper as an application, so every file of its bundles stays on disk.
     // Both architectures ship: they form one notarized payload whose manifest staging verifies as a whole.
@@ -117,25 +129,27 @@ export function createElectronBuilderConfig(
   const packaged = resolveDesktopBuildCommit(env)
   return {
     appId,
-    protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
+    protocols: preview ? [] : [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
     extraMetadata: {
       dshDesktopAppId: appId,
-      dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
+      ...preview ? { name: 'inkstone-preview', productName: INKSTONE_PREVIEW_PRODUCT,
+        author: { name: INKSTONE_PREVIEW_PRODUCT }, description: 'Inkstone desktop preview for Windows' }
+        : { dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env) },
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
-    productName: 'DeepSeek Harness',
+    productName: preview ? INKSTONE_PREVIEW_PRODUCT : 'DeepSeek Harness',
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: `${preview ? 'inkstone-preview' : 'deepseek-harness'}-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,
     electronFuses: { runAsNode: true },
     beforeBuild: async () => {
-      if (resolvedPlatform !== 'win32') return true
+      if (!packagesWindows || preview) return true
       await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         fileURLToPath(new URL('./prepare-windows-installer.ps1', import.meta.url)),
         '-OutputDirectory', join(buildPaths.root, 'installer-ui')], {
@@ -157,8 +171,8 @@ export function createElectronBuilderConfig(
       'lib/preload-platform-account.cjs',
       'lib/preload-update-dialog.cjs',
       'lib/preload-welcome.cjs',
-      ...sharedTextureAddonNames(resolvedPlatform).map(name => `lib/native/${resolvedPlatform}-${resolvedArch}/${name}.node`),
-      ...(sharedTextureAddonNames(resolvedPlatform).includes('frame-forwarding') ? [`${receiverBase}.json`, `${receiverBase}.LICENSE`] : []),
+      ...preview ? [{ from: join(nativeRoot, nativeDirectory), to: nativeDirectory, filter: nativeFiles }]
+        : nativeFiles.map(file => `${nativeDirectory}/${file}`),
       'native/shared-texture/win-delay-load.LICENSE',
       'renderer/**/*',
       'package.json',
@@ -171,9 +185,8 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
-      { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
-      // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
-      ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
+      packagesWindows ? { from: windowsIcon, to: 'tray.ico' }
+        : { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
     ],
     mac: {
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
@@ -200,7 +213,7 @@ export function createElectronBuilderConfig(
       writeUpdateInfo: false,
     },
     beforePack: async context => {
-      await verifySharedTextureAddons(fileURLToPath(new URL('..', import.meta.url)), { platform: resolvedPlatform, arch: resolvedArch })
+      await verifySharedTextureAddons(nativeRoot, { platform: resolvedPlatform, arch: resolvedArch })
       const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
       const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const existing = context.packager.config.asarUnpack ?? []
@@ -243,6 +256,7 @@ export function createElectronBuilderConfig(
       verifyMacOSSignatureAfterSign(context, macOSSigning ?? resolveMacOSSigningEnvironment(env))
     },
     artifactBuildCompleted: artifact => {
+      if (preview && artifact.file.endsWith('.exe')) return writePreviewChecksum(artifact.file)
       if (unsigned || !artifact.file.endsWith('.dmg')) return
       if (skipNotarization) {
         verifyMacOSDiskImageSignature(artifact.file, macOSSigning ?? resolveMacOSSigningEnvironment(env))
@@ -255,7 +269,7 @@ export function createElectronBuilderConfig(
       )
     },
     win: {
-      icon: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)),
+      icon: windowsIcon,
       forceCodeSigning: !unsigned,
       signtoolOptions: {
         sign: windowsSigner,
@@ -275,18 +289,31 @@ export function createElectronBuilderConfig(
       target: ['AppImage'],
     },
     nsis: {
+      createDesktopShortcut: true,
+      createStartMenuShortcut: true,
       uninstallDisplayName: '${productName}',
-      installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
-      uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
-      include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),
+      ...preview ? {
+        deleteAppDataOnUninstall: false,
+        runAfterFinish: false,
+      } : {
+        installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+        uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+        include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),
+      },
       oneClick: false,
       perMachine: false,
       allowElevation: false,
       allowToChangeInstallationDirectory: false,
       installerLanguages: readInstallerLocales().map(locale => locale.id),
-      differentialPackage: true,
+      differentialPackage: !preview,
     },
     detectUpdateChannel: false,
     publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],
   }
+}
+
+async function writePreviewChecksum(file) {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(file)) hash.update(chunk)
+  await writeFile(`${file}.sha256`, `${hash.digest('hex')}  ${basename(file)}\n`)
 }

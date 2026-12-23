@@ -1,7 +1,7 @@
 /**
  * Build Desktop's Node-API 8 shared-texture addons with the target C++ toolchain: clang on macOS, MSVC on Windows.
  * The Desktop Host loads frame-forwarding.node and shared-texture-hop.node. Main loads shared-texture-ingress.node.
- * All three are written with their build records to `apps/desktop/lib/native/<platform>-<arch>/`.
+ * All three are written with their build records under `lib/native/` in the app or preview staging directory.
  * Usage: `tsx scripts/build.ts [--arch x64|arm64]`. Headers come from `DSH_NODE_INCLUDE` or Desktop's `node-api-headers`.
  */
 import { spawnSync } from 'node:child_process'
@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nativeBuildEnvironment } from '../../../scripts/native-package-builds.mjs'
+import { desktopTargetBuildPaths } from '../../../scripts/desktop-build-paths.mjs'
+import { INKSTONE_PREVIEW_ID } from '../../../src/inkstone/preview.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const archIndex = process.argv.indexOf('--arch')
@@ -20,7 +22,9 @@ if ((requestedArch !== 'arm64' && requestedArch !== 'x64') || (process.platform 
 }
 const arch: 'arm64' | 'x64' = requestedArch
 const platform = `${process.platform}-${arch}`
-const output = resolve(root, '..', '..', 'lib', 'native', platform)
+const application = process.env.DSH_DESKTOP_APP_ID === INKSTONE_PREVIEW_ID
+  ? desktopTargetBuildPaths('win-x64').root : resolve(root, '..', '..')
+const output = join(application, 'lib', 'native', platform)
 mkdirSync(output, { recursive: true })
 
 const environment = nativeBuildEnvironment(arch)

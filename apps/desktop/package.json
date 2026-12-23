@@ -12,6 +12,7 @@
   "main": "lib/main.js",
   "scripts": {
     "test:installer": "node scripts/test-windows-installer.mjs",
+    "test:installer:inkstone": "node scripts/test-inkstone-installer.mjs",
     "build": "tsc-compat -b && pnpm run bundle",
     "bundle": "tsdown --config-loader native",
     "build:native": "tsx native/shared-texture/scripts/build.ts",
@@ -42,6 +43,7 @@
     "package:linux:x64": "tsx scripts/package-target.ts linux-x64",
     "package:win:x64": "tsx scripts/package-target.ts win-x64",
     "package:win:x64:unsigned": "tsx scripts/package-target.ts win-x64 --unsigned",
+    "package:inkstone": "tsx scripts/package-target.ts win-x64 --unsigned --inkstone",
     "package:win:x64:dir": "tsx scripts/package-target.ts win-x64 --dir",
     "upload:mac:arm64": "tsx scripts/upload-target.ts mac-arm64",
     "upload:mac:x64": "tsx scripts/upload-target.ts mac-x64",

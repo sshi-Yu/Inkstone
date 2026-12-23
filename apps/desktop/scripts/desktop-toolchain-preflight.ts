@@ -48,6 +48,11 @@ async function probeTar(): Promise<string | undefined> {
 async function probeWindowsInstallerToolchain(environment: NodeJS.ProcessEnv): Promise<DesktopToolchainProbeFailure[]> {
   const failures: DesktopToolchainProbeFailure[] = []
   try {
+    await run('dotnet', ['--version'], { env: scrubWindowsSigningEnvironment(environment), windowsHide: true, timeout: 20_000 })
+  } catch (error) {
+    failures.push({ tool: 'dotnet', detail: `The Windows Computer Use helper requires a .NET SDK on PATH: ${error instanceof Error ? error.message : String(error)}` })
+  }
+  try {
     await run('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
       '$ErrorActionPreference="Stop"; if ($PSVersionTable.PSVersion.Major -lt 7) { throw "PowerShell 7 or newer is required" }; Import-Module "$PSHOME/Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1" -ErrorAction Stop; Get-Command Get-AuthenticodeSignature -ErrorAction Stop | Out-Null'],
     { env: scrubWindowsSigningEnvironment(environment), windowsHide: true, timeout: 20_000 })
