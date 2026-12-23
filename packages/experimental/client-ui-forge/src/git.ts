@@ -185,7 +185,7 @@ export async function hasBranch(
 
 /**
  * Bind the Git runner to one Session and directory: every command
- * runs under the Session's sandbox policy with the
+ * uses read-only confinement for sandboxed Sessions, with the
  * scrubbed environment, the fixed command prefix, and `config`'s limits.
  * @param ctx - context that provides `subprocess`, `sandbox`, and `sandboxPolicy`.
  * @param config - executable and process limits.
@@ -198,7 +198,11 @@ export async function hasBranch(
  */
 export function gitIn(ctx: Context, config: GitConfig, session: Session, directory: string, signal: AbortSignal, root?: string): Git {
   const resolved = ctx.sandboxPolicy.resolve({ session })
-  const policy = root === undefined ? resolved : { ...resolved, workspaceRoot: root }
+  const policy: SandboxExecutionPolicy = {
+    ...resolved,
+    mode: resolved.mode === 'workspace-write' ? 'read-only' : resolved.mode,
+    workspaceRoot: root ?? resolved.workspaceRoot,
+  }
   return (name, args, allowedExitCodes = [0], configOverrides = {}) =>
     runGit(ctx, config, policy, directory, name, args, signal, allowedExitCodes, configOverrides)
 }

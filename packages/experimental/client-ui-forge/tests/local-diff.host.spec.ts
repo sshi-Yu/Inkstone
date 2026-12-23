@@ -332,6 +332,33 @@ describe('baseBranches', () => {
 })
 
 describe('localDiff', () => {
+  it('refreshes a 300-file review with staged additions, a rename, a deletion and an untracked binary', async () => {
+    const repo = await repository(await directory())
+    await commitAt(repo, 'obsolete.txt', '2025-01-01T00:00:00Z')
+    await git(repo, 'mv', 'tracked.txt', 'renamed.txt')
+    await git(repo, 'rm', 'obsolete.txt')
+    const additions = Array.from({ length: 297 }, (_, index) => `entry-${index}.txt`)
+    await Promise.all(additions.map(path => writeFile(join(repo, path), `${path}\n`)))
+    await git(repo, 'add', '--', '*.txt')
+    await writeFile(join(repo, 'image.bin'), Uint8Array.of(0, 1, 2))
+    const ctx = await context(repo)
+    const session = await plainSession(repo)
+    const review = () => localDiff(ctx, CONFIG, session, repo, null, { kind: 'uncommitted' }, LAYERS, signal)
+    const initial = await review()
+    expect(initial.omitted).toBe(0)
+    expect(initial.files).toHaveLength(300)
+    expect(initial.files).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'renamed.txt', status: 'renamed', previousPath: 'tracked.txt' }),
+      expect.objectContaining({ path: 'obsolete.txt', status: 'deleted' }),
+      expect.objectContaining({ path: 'image.bin', binary: true, untracked: true }),
+      expect.objectContaining({ path: 'entry-296.txt', status: 'added', additions: 1 }),
+    ]))
+    await writeFile(join(repo, 'entry-296.txt'), 'first\nsecond\n')
+    const refreshed = await review()
+    expect(refreshed.files).toHaveLength(300)
+    expect(refreshed.files.find(file => file.path === 'entry-296.txt')?.additions).toBe(2)
+  })
+
   it.each([
     [{ kind: 'branch', base: null, commits: null }, 'origin/main', ['committed.txt added', 'staged.txt added', 'tracked.txt modified', 'untracked.txt added untracked']],
     [{ kind: 'uncommitted' }, null, ['staged.txt added', 'tracked.txt modified', 'untracked.txt added untracked']],

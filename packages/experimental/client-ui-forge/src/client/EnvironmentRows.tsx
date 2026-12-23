@@ -28,6 +28,8 @@ export interface CheckoutRowInjected {
    * unless an automatic refresh of this Session ran in the last 10 seconds.
    */
   readonly refreshIfStale: () => void
+  /** Start a user-requested inspection regardless of the last automatic refresh. */
+  readonly retryCheckout: () => Promise<void>
   /** Check the removed worktree of the Session out again, reporting the outcome. */
   readonly restore: () => void
 }
@@ -69,13 +71,14 @@ export type LocalChangesRowProps =
  * @returns the row, or null before the first inspection and outside a Git checkout.
  */
 export function CheckoutRow({
-  sessionId, usePanel, useHost, useContextMenu, renderFactorySlot, refreshIfStale, restore, t,
+  sessionId, usePanel, useHost, useContextMenu, renderFactorySlot, refreshIfStale, retryCheckout, restore, t,
 }: CheckoutRowProps): ReactNode {
   const state = usePanel(snapshot => snapshot.state)
   const home = useHost(facts => facts.home)
   const { getTriggerProps } = useContextMenu()
   const nameRef = useRef<HTMLSpanElement>(null)
   const marquee = useHoverMarquee(nameRef)
+  const retry = useCallback((): void => { void retryCheckout() }, [retryCheckout])
   useEffect(() => {
     refreshIfStale()
     const onVisibility = (): void => { if (document.visibilityState === 'visible') refreshIfStale() }
@@ -96,7 +99,10 @@ export function CheckoutRow({
           <span data-row-part="icon" aria-hidden="true"><IconWarningTriangleOutlineRegular size={16} /></span>
           <span data-row-part="content"><span className={css.envName}>{t('checkout.failed')}</span></span>
         </span>
-        <span data-row-part="trailing"><ReasonButton reason={state.checkout.message} label={t('reason.show')} /></span>
+        <span data-row-part="trailing">
+          <Button size="sm" variant="outline" onClick={retry}>{t('retry')}</Button>
+          <ReasonButton reason={state.checkout.message} label={t('reason.show')} />
+        </span>
       </div>
     )
   }

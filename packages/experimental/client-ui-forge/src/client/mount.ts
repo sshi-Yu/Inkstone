@@ -394,6 +394,7 @@ function registerUi(ctx: Context): void {
   const checkoutFace = (sessionId: SessionId): CheckoutRowInjected => ({
     hooks: { panel: storesOf(sessionId).panel.hooks.panel, host },
     refreshIfStale: storesOf(sessionId).refreshIfStale,
+    retryCheckout: refreshOf(sessionId),
     restore: () => {
       void restore(sessionId).then((message) => {
         if (message !== undefined) notices.report('toast.restoreFailed', { params: { message } })

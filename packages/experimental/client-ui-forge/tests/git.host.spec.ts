@@ -70,7 +70,7 @@ describe('Session permissions for Git inspection', () => {
     await expect(hasBranch(ctx, CONFIG, current, repo, 'main', live())).resolves.toBe(true)
 
     expect(record.calls).toHaveLength(mode === 'danger-full-access' ? 0 : 8)
-    expect(record.calls.every(call => call.policy.mode === mode)).toBe(true)
+    expect(record.calls.every(call => call.policy.mode === 'read-only' && call.policy.sessionId === current.id)).toBe(true)
     expect(await readFile(index)).toEqual(before)
     expect((await stat(index)).mtimeMs).toBe(beforeStat.mtimeMs)
     await expect(access(join(repo, '.git', 'index.lock'))).rejects.toThrow()
@@ -130,7 +130,7 @@ describe('inspectCheckout', () => {
       'symbolic-ref --quiet HEAD',
     ])
     for (const call of record.calls) {
-      expect(call.policy).toMatchObject({ mode: 'workspace-write', workspaceRoot: repo })
+      expect(call.policy).toMatchObject({ mode: 'read-only', workspaceRoot: repo })
       expect(call.argv.slice(1, 1 + GIT_PREFIX.length)).toEqual(GIT_PREFIX)
     }
   })
@@ -336,7 +336,7 @@ describe('hasBranch', () => {
       'show-ref --verify --quiet refs/heads/dsh/0a1b2c3d',
     ])
     for (const call of record.calls) {
-      expect(call.policy).toMatchObject({ mode: 'workspace-write', workspaceRoot: repo })
+      expect(call.policy).toMatchObject({ mode: 'read-only', workspaceRoot: repo })
       expect(call.argv.slice(1, 1 + GIT_PREFIX.length)).toEqual(GIT_PREFIX)
     }
   })
@@ -371,7 +371,7 @@ describe('hasBranch', () => {
 })
 
 const sandboxUsable = await (async () => {
-  if (!posix) return false
+  if (!posix && process.platform !== 'win32') return false
   const probe = new Context()
   try {
     await probe.plugin(LocalSandbox)
@@ -386,18 +386,18 @@ const sandboxUsable = await (async () => {
 })()
 
 describe.skipIf(!sandboxUsable)('Git inspection under the local sandbox', () => {
-  it('reads a checkout under read-only confinement without writing its index', async () => {
+  it('inspects a workspace-write checkout under read-only confinement without writing its index', async () => {
     const root = await directory()
     const repo = await repository(root)
     await writeFile(join(repo, 'tracked.txt'), 'changed\n')
     const index = join(repo, '.git', 'index')
     const before = await stat(index)
     const ctx = await context(sandboxRecord(), repo, true)
-    const readOnly = await session(repo)
-    setSandboxMode(readOnly, 'read-only')
+    const writable = await session(repo)
+    setSandboxMode(writable, 'workspace-write')
     const confine = vi.spyOn(ctx.sandbox, 'confine')
 
-    await expect(inspectCheckout(ctx, CONFIG, readOnly, repo, live())).resolves.toEqual({
+    await expect(inspectCheckout(ctx, CONFIG, writable, repo, live())).resolves.toEqual({
       checkout: { root: repo, branch: 'main', linked: false, commit: await git(repo, 'rev-parse', '--short', 'HEAD') },
       commonDir: join(repo, '.git'), upstream: null, remotes: [],
     })

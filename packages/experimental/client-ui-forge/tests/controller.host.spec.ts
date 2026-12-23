@@ -1687,7 +1687,7 @@ describe('forgePanel removed worktrees', () => {
     const probe = opened.sandbox.calls.findLast(call => call.argv.includes('show-ref'))
     // The worktree service's linked-worktree grant registered the repository's Git directory when the Session entered the worktree.
     const grants = process.platform === 'win32' ? [granted] : [join(repo, '.git'), granted]
-    expect(probe?.policy).toMatchObject({ mode: 'workspace-write', workspaceRoot: repo, additionalWritableRoots: grants })
+    expect(probe?.policy).toMatchObject({ mode: 'read-only', workspaceRoot: repo, additionalWritableRoots: grants })
     const pruning = hold(opened.sandbox, 'list')
     const resetting = hold(opened.sandbox, 'reset')
     const restoring = opened.ctx.forgePanel.restoreWorktree(opened.session, signal)

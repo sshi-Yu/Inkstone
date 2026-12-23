@@ -70,7 +70,7 @@ describe('diff helper restrictions', () => {
           ['filter.demo.clean', ''], ['filter.demo.process', ''], ['filter.demo.required', 'false'],
         ]))
       }
-      expect(b.record.calls.filter(call => call.argv.includes('diff')).map(call => call.policy.mode)).toEqual([mode, mode])
+      expect(b.record.calls.filter(call => call.argv.includes('diff')).map(call => call.policy.mode)).toEqual(['read-only', 'read-only'])
       await expect(access(b.marker)).rejects.toThrow()
     } finally { spawn.mockRestore() }
   })

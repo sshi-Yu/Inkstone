@@ -393,7 +393,7 @@ describe('ChangeRequestsActions', () => {
 })
 
 /** The checkout row props a test supplies; the rest come from the slot runtime. */
-type CheckoutKeys = 'sessionId' | 'usePanel' | 'useHost' | 'useContextMenu' | 'renderFactorySlot' | 'refreshIfStale' | 'restore' | 't'
+type CheckoutKeys = 'sessionId' | 'usePanel' | 'useHost' | 'useContextMenu' | 'renderFactorySlot' | 'refreshIfStale' | 'retryCheckout' | 'restore' | 't'
 
 describe('CheckoutRow', () => {
   function row(state: ForgePanelState | null, home?: string) {
@@ -401,6 +401,7 @@ describe('CheckoutRow', () => {
     const host = createSnapshotStore<RemoteHostFacts>({ home, isLoopback: true })
     const restore = vi.fn<() => void>()
     const refreshIfStale = vi.fn<() => void>()
+    const retryCheckout = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     const opened: ContextMenuTarget[] = []
     const renderFactorySlot = vi.fn((_name: string, input: { label: string }) => <button type="button">{input.label}</button>)
     const props = {
@@ -410,12 +411,13 @@ describe('CheckoutRow', () => {
       useContextMenu: contextMenuHook((target: ContextMenuTarget) => { opened.push(target) }),
       renderFactorySlot,
       refreshIfStale,
+      retryCheckout,
       restore,
       t,
     } as Pick<CheckoutRowProps, CheckoutKeys> as CheckoutRowProps
     const view = render(<CheckoutRow {...props} />)
     return {
-      view, restore, refreshIfStale, opened, renderFactorySlot,
+      view, restore, refreshIfStale, retryCheckout, opened, renderFactorySlot,
       element: () => view.container.querySelector<HTMLElement>('[data-forge-checkout]'),
     }
   }
@@ -455,7 +457,8 @@ describe('CheckoutRow', () => {
     const element = b.element() as HTMLElement
     expect(element.hasAttribute('data-failed')).toBe(true)
     expect(rowParts(element)).toBe('body(icon content) trailing')
-    expect(element.textContent).toBe(en['checkout.failed'])
+    fireEvent.click(within(element).getByRole('button', { name: en.retry }))
+    expect(b.retryCheckout).toHaveBeenCalledOnce()
     expect(within(element).getByText(en['checkout.failed']).hasAttribute('tabindex')).toBe(false)
     const reason = within(element).getByRole('button', { name: en['reason.show'] })
     vi.useFakeTimers()
