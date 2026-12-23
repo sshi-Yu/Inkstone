@@ -4,7 +4,13 @@
 
 这份设计稿用于比较工作台布局与品牌图形。用浏览器直接打开 `workbench.html`，保留同级 `files/` 目录。文件树、对话、审查状态和窗口操作均为本页示例；刷新后复位，不读取工作区、不连接模型、不操作真实窗口。
 
+## 启动样稿 · 留白成河
+
+用浏览器打开[留白成河](river.html)，保留同级 `files/` 目录。首屏停在 36 / 58，点击「重播」从标志展开到山水，再随小舟进入工作台。「失败」会模拟 Git 审查插件超时，点击状态行查看详情，关闭后可重试或跳过。切换「宣纸」「夜砚」查看日夜配色，在「标志对比」查看两版图形的实际尺寸。样稿不连接实际插件，也不发送消息。
+
 ## 品牌图形
+
+以下是早期稿。应用使用[砚山回澜](../../packages/client/ui-brand-inkstone/src/client/assets/inkstone.svg)、[小尺寸标识](../../packages/client/ui-brand-inkstone/src/client/assets/inkstone-small.svg)和[留白成河](../../packages/client/ui-brand-inkstone/src/client/assets/river.svg)，由[品牌插件](../../packages/client/ui-brand-inkstone/README.zh.md)提供。
 
 | 初稿 | 精修稿 | 首页插画 |
 | --- | --- | --- |

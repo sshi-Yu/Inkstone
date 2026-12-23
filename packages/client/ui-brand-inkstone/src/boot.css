@@ -1,0 +1,94 @@
+[data-dsh-startup] {
+  --dsh-boot-mark-day: url('./client/assets/inkstone.svg?no-inline');
+  --dsh-boot-mark-night: url('./client/assets/inkstone.svg?no-inline#night');
+  --dsh-boot-river-day: url('./client/assets/river.svg?no-inline');
+  --dsh-boot-river-night: url('./client/assets/river.svg?no-inline#night');
+  --dsh-boot-ferry-day: url('./client/assets/ferry.svg?no-inline');
+  --dsh-boot-ferry-night: url('./client/assets/ferry.svg?no-inline#night');
+  --boot-mark: var(--dsh-boot-mark-day);
+  --boot-river: var(--dsh-boot-river-day);
+  --boot-ferry: var(--dsh-boot-ferry-day);
+  color-scheme: light;
+  color: light-dark(#172f31, #e2eee4);
+  font: 13px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-ds-theme-source='light']) [data-dsh-startup] {
+    color-scheme: dark;
+    --boot-mark: var(--dsh-boot-mark-night);
+    --boot-river: var(--dsh-boot-river-night);
+    --boot-ferry: var(--dsh-boot-ferry-night);
+  }
+}
+
+body[data-ds-dark-theme] [data-dsh-startup] {
+  color-scheme: dark;
+  --boot-mark: var(--dsh-boot-mark-night);
+  --boot-river: var(--dsh-boot-river-night);
+  --boot-ferry: var(--dsh-boot-ferry-night);
+}
+
+[data-startup-scene] {
+  position: relative;
+  flex: none;
+  width: min(96%, 132dvh, 1200px);
+  aspect-ratio: 5 / 2;
+  background: var(--boot-river) center / contain no-repeat;
+  overflow: hidden;
+}
+
+[data-startup-scene]::before {
+  content: '';
+  position: absolute;
+  top: 68%;
+  left: 16%;
+  width: 10%;
+  aspect-ratio: 2;
+  background: var(--boot-ferry) center / contain no-repeat;
+  translate: calc(var(--dsh-boot-progress, 1) * 520%) 0;
+  pointer-events: none;
+}
+
+[data-startup-title] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24em;
+  max-width: 96%;
+  font: 400 clamp(32px, 4.1vw, 58px)/1.15 Georgia, 'Times New Roman', 'Songti SC', SimSun, serif;
+  letter-spacing: -0.045em;
+  text-align: center;
+}
+
+[data-startup-title]:lang(zh) {
+  font-family: 'Songti SC', 'STSong', SimSun, serif;
+  letter-spacing: 0.08em;
+}
+
+[data-startup-title]::before {
+  content: '';
+  flex: none;
+  width: 1.26em;
+  aspect-ratio: 1;
+  background: var(--boot-mark) center / contain no-repeat;
+}
+
+[data-startup-status] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 9px 0;
+  color: light-dark(#53675f, #abc3c3);
+  letter-spacing: 0.055em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-startup-scene]::before { animation: inkstone-moor 3.6s ease-in-out infinite; }
+}
+
+@keyframes inkstone-moor {
+  50% { transform: translateY(-2px) rotate(-1.5deg); }
+}

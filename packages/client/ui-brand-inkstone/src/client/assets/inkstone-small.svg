@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" role="img" aria-labelledby="name">
+  <title id="name">Inkstone</title>
+  <style>#night:target { color: #e2eee4; --sun: #ff896b; }</style>
+  <g id="night" color="#142f31" fill="currentColor">
+    <path d="M1 18C0 4 15-4 26 5C16 0 5 6 3 15ZM2 18L10 8Q11 7 12 8L18 15C12 14 7 20 2 18ZM17 17L25 12L31 17Q31 21 28 24Q27 19 17 19L23 17Z"/>
+    <path d="M2 21Q7 22 14 18C7 25 24 21 25 27Q11 37 2 21Z"/>
+    <circle cx="21.5" cy="8" r="4" fill="var(--sun,#d44224)"/>
+  </g>
+</svg>

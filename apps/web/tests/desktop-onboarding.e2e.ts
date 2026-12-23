@@ -258,15 +258,23 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
       ] as const) {
         await page.setViewportSize({ width, height })
         await page.emulateMedia({ colorScheme, reducedMotion })
-        await expect.poll(() => mark.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('mark-v2')
+        await expect.poll(() => mark.evaluate(element => getComputedStyle(element).backgroundImage)).toMatch(/\/assets\/river-[\w-]+\.svg/)
         await expect.poll(() => mark.evaluate(element => getComputedStyle(element).backgroundImage.includes('#night'))).toBe(colorScheme === 'dark')
         const emblem = await mark.evaluate(async (element) => {
-          const image = new Image()
-          image.src = getComputedStyle(element).backgroundImage.slice(5, -2)
-          await image.decode()
+          const ferry = getComputedStyle(element, '::before')
+          const seal = getComputedStyle(element.nextElementSibling!, '::before')
+          for (const style of [getComputedStyle(element), ferry, seal]) {
+            const image = new Image()
+            image.src = style.backgroundImage.slice(5, -2)
+            await image.decode()
+          }
           const box = element.getBoundingClientRect()
-          return { center: box.left + box.width / 2, top: box.top, moving: getComputedStyle(element, '::before').animationName !== 'none' }
+          return { center: box.left + box.width / 2, top: box.top, moving: ferry.animationName !== 'none', ferry: ferry.backgroundImage, seal: seal.backgroundImage }
         })
+        expect(emblem.ferry).toMatch(/\/assets\/ferry-[\w-]+\.svg/)
+        expect(emblem.seal).toMatch(/\/assets\/inkstone-[\w-]+\.svg/)
+        expect(emblem.ferry.includes('#night')).toBe(colorScheme === 'dark')
+        expect(emblem.seal.includes('#night')).toBe(colorScheme === 'dark')
         const label = await status.boundingBox()
         if (label === null) throw new Error('Loading status has no layout box')
         expect(emblem.center).toBeCloseTo(width / 2, 0)

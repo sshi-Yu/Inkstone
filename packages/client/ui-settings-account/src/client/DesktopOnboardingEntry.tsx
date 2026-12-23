@@ -1,5 +1,5 @@
 /** Framework-hook projection into the desktop introduction's pure view. */
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 // Type-only: the `useMediaQuery` standard prop merge.
@@ -28,6 +28,13 @@ export function DesktopOnboardingEntry({ useOnboarding, useAccount, useMediaQuer
   PropsRuntime<'shell.overlay'> & PropsLocale<'settings.account'> & InjectFace<DesktopOnboardingInjected>) {
   const Portal = useDocumentPortal()
   const locale = props.t('onboardingArtworkLocale')
+  const translate = props.t
+  const product = process.env.DSH_CLIENT_TITLE === 'Inkstone' ? translate('brand.inkstone') : process.env.DSH_CLIENT_TITLE
+  const original = translate('onboardingBrand')
+  const onboardingCopy = useCallback<DesktopOnboardingProps['t']>((key) => {
+    const text = translate(key)
+    return product ? text.replaceAll(original, () => product) : text
+  }, [translate, original, product])
   const colorScheme = useTheme(snapshot => snapshot.active.colorScheme)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const state = useOnboarding(value => value)
@@ -65,6 +72,7 @@ export function DesktopOnboardingEntry({ useOnboarding, useAccount, useMediaQuer
   const current = displayed ?? state
   return <Portal>
     <DesktopOnboarding {...props} locale={locale} colorScheme={colorScheme} state={pendingCompletion ? { ...current, status: 'saving' } : current}
+      t={onboardingCopy}
       account={account} exiting={exiting} reducedMotion={reducedMotion} />
   </Portal>
 }

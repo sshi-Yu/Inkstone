@@ -49,7 +49,7 @@ export function productWebBundleIsolation(repository: string, webRoot: string): 
       return {
         experimental: {
           renderBuiltUrl(filename, context) {
-            inputs.assetReference(filename, context.hostId, context.type)
+            inputs.assetReference(filename.replace(/#.*$/, ''), context.hostId, context.type)
             return renderBuiltUrl?.(filename, context)
           },
         },

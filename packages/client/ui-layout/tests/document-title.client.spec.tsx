@@ -30,6 +30,34 @@ function titleSources() {
 }
 
 describe('DocumentTitle', () => {
+  it('keeps both install names independent of the session title when switching languages', () => {
+    const { sessionId, sessions, props } = titleSources()
+    const manifest = document.createElement('link')
+    manifest.rel = 'manifest'
+    manifest.dataset.inkstone = ''
+    const apple = document.createElement('meta')
+    apple.name = 'apple-mobile-web-app-title'
+    document.head.append(manifest, apple)
+    const initial = document.documentElement.lang
+    try {
+      document.documentElement.lang = 'zh-CN'
+      const view = render(<DocumentTitle {...props} productTitle="砚台" />)
+      act(() => { sessions.update((state) => { state.byId[sessionId]!.title = 'Inkstone notes' }) })
+      expect(document.title).toBe('Inkstone notes — 砚台')
+      expect(manifest.getAttribute('href')).toBe('./manifest.zh.webmanifest')
+      expect(apple.content).toBe('砚台')
+      document.documentElement.lang = 'en'
+      view.rerender(<DocumentTitle {...props} productTitle="Inkstone" />)
+      expect(document.title).toBe('Inkstone notes — Inkstone')
+      expect(manifest.getAttribute('href')).toBe('./manifest.webmanifest')
+      expect(apple.content).toBe('Inkstone')
+    } finally {
+      document.documentElement.lang = initial
+      manifest.remove()
+      apple.remove()
+    }
+  })
+
   it('projects a durable title and restores the product title', () => {
     const { sessionId, sessions, props } = titleSources()
     document.title = 'stale title'

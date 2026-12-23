@@ -66,9 +66,9 @@
 
 :global(html[data-platform='win32'][data-windows-titlebar]) {
   --dsh-windows-caption-fill: transparent;
-  --dsh-windows-controls-size: 94px;
-  --dsh-windows-controls-inset: 12px;
-  --dsh-windows-controls-width: calc(var(--dsh-windows-controls-size) + var(--dsh-windows-controls-inset));
+  --dsh-windows-controls-size: 92px;
+  --dsh-windows-controls-inset: 6px;
+  --dsh-windows-controls-width: calc(var(--dsh-windows-controls-size) + var(--dsh-windows-controls-inset) + 4px);
   --dsh-windows-caption-height: var(--dsh-windows-titlebar-height);
 }
 
@@ -79,6 +79,7 @@
 
 :global([data-windows-titlebar]) .frame[data-windows-caption] {
   padding-top: 0;
+  background: var(--dsw-alias-bg-document-preview);
   --dsh-caption-start: 0px;
   --dsh-caption-end: var(--dsh-windows-controls-width);
 }
@@ -145,8 +146,17 @@
   border-right: none;
 }
 
+:global([data-windows-titlebar]) .frame[data-windows-caption] .centerCol {
+  background: transparent;
+}
+
 .frame[data-windows-caption] .sidebarCol {
   --dsh-sidebar-top: max(var(--dsh-windows-caption-height), var(--dsh-windows-titlebar-height));
+  --dsh-sidebar-card-shadow: none;
+}
+
+:global(html:not([data-platform='darwin'])) .frame[data-windows-caption]:not([data-sidebar-drawer], [data-sidebar-collapsed]) .sidebarCol {
+  --dsh-sidebar-card-shadow: none;
 }
 
 .centerCol {

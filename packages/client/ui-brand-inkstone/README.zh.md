@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本插件为 Web 和 Desktop 客户端提供 Inkstone 侧栏标识，并在独立空白对话页显示山水插画。配色跟随当前浅色或深色主题。点击插画会短暂显示涟漪，启用减少动态效果时不显示。此交互不改变工作区选择、草稿或模型请求。
+本插件为 Web 和 Desktop 客户端提供 Inkstone 砚山标识、山水插画和工作台配色。独立空白对话页根据主题显示日景或月夜。点击插画会短暂显示涟漪，启用减少动态效果时不显示。此交互不改变工作区选择、草稿或模型请求。
 
 ## 目录
 
@@ -25,21 +25,23 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-[Web 应用组合](../../bundle/web-app/README.zh.md)启用 `ui-brand-inkstone`，停用 `ui-brand-official`。同一时间只启用一个品牌。本地构建默认将 `DSH_CLIENT_TITLE` 设为 `Inkstone`；显式指定构建标题会同时改变侧栏名称和页面标题。
+[Web 应用组合](../../bundle/web-app/README.zh.md)启用 `ui-brand-inkstone`，停用 `ui-brand-official`。同一时间只启用一个品牌。`DSH_CLIENT_TITLE` 默认为 `Inkstone`，中文界面显示“砚台”，其他语言显示 Inkstone。侧栏和页面标题原样显示其他自定义构建名称。
 
 -----
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-桌面端加载设置时，通过主题变量 `--dsh-brand-mark` 显示山日标识，与侧栏共用本地 SVG 和深色版本。
+Web 入口在插件激活前引入 [boot.css](src/boot.css)。加载插件和读取桌面设置时，砚山标识、山水和小舟共用本地素材地址、尺寸和停靠点，无需从 Host 请求插画。
 
 <details>
 <summary>实现细节——点击展开</summary>
 
-[主题变量](src/client/tokens.ts)集中定义亮暗配色、过渡时长、缓动曲线和按压反馈。共享主题不安装 Inkstone 默认值。组件保留各自的选择器、回退样式和减少动态效果的规则。切换品牌不会替换工作台布局。
+[主题变量](src/client/tokens.ts)集中定义亮暗配色、过渡时长、缓动曲线和按压反馈。外观选择器同时展示江面日景与月夜，不受当前配色影响。组件保留各自的回退样式和减少动态效果的规则。
 
-[注册入口](src/client/index.ts)覆盖主题配色，并填充 `sidebar.brand.mark`、`sidebar.brand.name` 和 `conversation.hero.brand.mark`。卸载插件会撤销配色覆盖和注册项。[图形组件](src/client/Brand.tsx)在收起的侧栏与嵌入对话中使用小标识，在独立首页显示山水插画。两份 SVG 在深色模式下均使用 `#night` 配色。启动时若图片首次加载失败，每个已挂载的图片组件会重试一次。
+修改砚山标识后，在仓库根目录运行 `pnpm --filter @deepseek-ai/dsh-web-frontend run render:app-icons`。浏览器标签使用跟随系统配色的简化标识，已安装的 Web 应用使用纸色底板上的完整标识。[Windows 图标生成器](../../../apps/desktop/README.zh.md)使用相同的矢量图和渐变。
+
+[注册入口](src/client/index.ts)覆盖主题配色，并填充 `sidebar.brand.mark`、`sidebar.brand.name` 和 `conversation.hero.brand.mark`。卸载插件会撤销配色覆盖和注册项。[图形组件](src/client/Brand.tsx)在尺寸小于 40 像素时使用简化标识，较大尺寸使用完整标识。深色模式下 SVG 使用 `#night` 配色。启动时若图片首次加载失败，每个已挂载的图片组件会重试一次。
 
 </details>
 

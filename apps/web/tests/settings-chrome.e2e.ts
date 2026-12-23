@@ -19,7 +19,7 @@ import {
   acknowledgeReloadConnectionLoss, assertFixtureInventory, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { openSettings, ZH_BROWSER_LOCALE, saveFailureShot } from './support.ts'
+import { openSettings, REPO_ROOT, ZH_BROWSER_LOCALE, saveFailureShot } from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/settings-chrome', import.meta.url))
@@ -272,13 +272,16 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(controlBox!.y).toBeLessThan(permissionBox!.y + permissionBox!.height)
 
     const cubes = dialog.getByRole('button', { name: /浅色|深色|跟随系统/ })
-    const choices = await cubes.evaluateAll(nodes => nodes.map(node => ({
-      top: node.getBoundingClientRect().top, fits: node.scrollWidth <= node.clientWidth,
-    })))
+    const choices = await cubes.evaluateAll(nodes => nodes.map((node) => {
+      const preview = node.querySelector('[data-preference]')!.getBoundingClientRect()
+      return { top: node.getBoundingClientRect().top, fits: node.scrollWidth <= node.clientWidth,
+        visible: preview.height > 0 && preview.width > 0 && preview.right <= innerWidth }
+    }))
     expect(choices).toHaveLength(3)
-    expect(choices.every(choice => choice.fits && choice.top === choices[0]!.top)).toBe(true)
+    expect(choices.every(choice => choice.visible && choice.fits && choice.top === choices[0]!.top)).toBe(true)
     const title = await dialog.getByText('外观', { exact: true }).boundingBox()
     expect(choices[0]!.top).toBeGreaterThanOrEqual(title!.y + title!.height)
+    if (process.env.DSH_WEB_SCREENSHOTS === '1') await dialog.screenshot({ path: join(REPO_ROOT, '.artifacts/inkstone-appearance-phone.png') })
 
     await cells.first().focus()
     for (let index = 1; index < await cells.count(); index += 1) {
@@ -416,7 +419,7 @@ describe('web e2e: settings modal and General preferences', () => {
     let reload: ReturnType<Page['reload']> | undefined
     try {
       reload = page.reload({ waitUntil: 'domcontentloaded' })
-      const loading = page.getByText('Loading plugins…', { exact: true })
+      const loading = page.getByRole('progressbar', { name: '正在加载插件…' })
       await loading.waitFor({ timeout: 10_000 })
       const state = await loading.evaluate((element) => {
         const boot = element.closest('[data-dsh-boot]')
@@ -424,12 +427,14 @@ describe('web e2e: settings modal and General preferences', () => {
         return {
           attr: document.body.hasAttribute('data-ds-dark-theme'),
           background: getComputedStyle(boot).backgroundColor,
+          night: getComputedStyle(element).backgroundImage.includes('#night'),
           colorScheme: getComputedStyle(document.documentElement).colorScheme,
         }
       })
       expect(state).toEqual({
         attr: true,
-        background: 'rgb(22, 24, 23)',
+        background: 'rgb(16, 28, 32)',
+        night: true,
         colorScheme: 'dark',
       })
     } finally {
@@ -499,6 +504,22 @@ describe('web e2e: settings modal and General preferences', () => {
     await dialog.waitFor({ timeout: 10_000 })
     const darkCube = dialog.getByRole('button', { name: '深色' })
     expect(await darkCube.getAttribute('aria-pressed')).toBe('false')
+    const previews = async () => dialog.locator('[data-preference]').evaluateAll(nodes => nodes.map(node => ({
+      mode: node.getAttribute('data-preference'),
+      day: getComputedStyle(node).backgroundImage.includes('url(') && !getComputedStyle(node).backgroundImage.includes('#night'),
+      night: getComputedStyle(node).backgroundImage.includes('#night'),
+      split: getComputedStyle(node, '::after').backgroundImage.includes('#night'),
+    })))
+    const palettes = await previews()
+    expect(palettes).toEqual([
+      { mode: 'light', day: true, night: false, split: false },
+      { mode: 'dark', day: false, night: true, split: false },
+      { mode: 'system', day: true, night: false, split: true },
+    ])
+    if (process.env.DSH_WEB_SCREENSHOTS === '1') await dialog.screenshot({ path: join(REPO_ROOT, '.artifacts/inkstone-appearance-light.png') })
+    await dialog.getByRole('button', { name: '浅色' }).focus()
+    await page.keyboard.press('Tab')
+    expect(await darkCube.evaluate(node => node.matches(':focus-visible') && getComputedStyle(node).outlineStyle !== 'none')).toBe(true)
     await selectTheme(darkCube, 'dark')
     // The full cascade: pressed state, Host-backed preference, body attribute,
     // alias token flip — all from one real user gesture.
@@ -509,6 +530,8 @@ describe('web e2e: settings modal and General preferences', () => {
     expect(dark.legacy).toBeNull()
     expect(dark.token).not.toBe(light.token)
     expectThemeColorSynchronized(dark)
+    expect(await previews()).toEqual(palettes)
+    if (process.env.DSH_WEB_SCREENSHOTS === '1') await dialog.screenshot({ path: join(REPO_ROOT, '.artifacts/inkstone-appearance-dark.png') })
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
       .toContain('preference: dark')
     await page.keyboard.press('Escape')
@@ -829,6 +852,13 @@ describe('web e2e: settings modal and General preferences', () => {
     // markup's `en` must already have been replaced — asserting it here (rather
     // than only in an English scenario) is what makes the check discriminating.
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('zh-CN')
+    const inkstone = await page.locator('link[rel="manifest"][data-inkstone]').count() === 1
+    const checkProduct = async (title: string, href: string): Promise<void> => {
+      await expect.poll(() => page.title()).toBe(title)
+      expect(await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')).toBe(title)
+      expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe(href)
+    }
+    if (inkstone) await checkProduct('砚台', './manifest.zh.webmanifest')
     // The Language selector pill shows the active locale's own name.
     const selector = zhDialog.getByRole('button', { name: '中文' })
     expect(await selector.getAttribute('aria-haspopup')).toBe('menu')
@@ -841,6 +871,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await enDialog.waitFor({ timeout: 10_000 })
     // ...and the attribute follows that switch, in the assembled app.
     await expect.poll(() => page.evaluate(() => document.documentElement.lang), { timeout: 5_000 }).toBe('en')
+    if (inkstone) await checkProduct('Inkstone', './manifest.webmanifest')
     expect(await enDialog.getByRole('button', { name: 'General' }).getAttribute('aria-current')).toBe('true')
     await enDialog.getByText(`Current version: ${version}`, { exact: true }).waitFor()
     await expect.poll(() => enDialog.getByText('Appearance', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
@@ -880,6 +911,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'English' }).click()
     await page.getByRole('menuitem', { name: '中文' }).click()
     await page.getByRole('dialog', { name: '设置' }).waitFor({ timeout: 10_000 })
+    if (inkstone) await checkProduct('砚台', './manifest.zh.webmanifest')
     expect(await page.evaluate(() => localStorage.getItem('dsh.locale'))).toBeNull()
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
       .toContain('preference: zh')

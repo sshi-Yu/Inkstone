@@ -153,6 +153,15 @@ function syncDocumentLanguage(snapshot: LocaleSnapshot): void {
   if (document.documentElement.lang !== language) document.documentElement.lang = language
 }
 
+function rememberStartupLanguage(snapshot: LocaleSnapshot): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(`dsh.boot.language:${window.location.pathname}`, snapshot.active)
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error
+  }
+}
+
 /**
  * Dictionary registry plus locale preference. Lookup walks the active
  * language's declared fallback chain in the entry namespace, then repeats it
@@ -586,6 +595,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
   ctx.effect(() => locale.register(COMMON_NS, { zh, en, ja, es, fr, de, ru, pt }), 'locale: common dictionaries')
   ctx.effect(() => locale.register(SETTINGS_NS, { zh: settingsZh, en: settingsEn, ja: settingsJa, es: settingsEs, fr: settingsFr, de: settingsDe, ru: settingsRu, pt: settingsPt }), 'locale: settings dictionaries')
   ctx.provide('locale', locale)
+  ctx.on('locale/change', rememberStartupLanguage)
+  if (bootstrap !== undefined || host.getSnapshot().value !== undefined) rememberStartupLanguage(locale.getSnapshot())
   if (bridge !== undefined) {
     ctx.on('locale/change', (snapshot) => { bridge.onChange(snapshot.active) })
     bridge.onChange(locale.getSnapshot().active)

@@ -18,71 +18,35 @@
 }
 
 .loading {
-  --loading-accent: var(--dsw-alias-state-business-primary);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 16px;
   width: 100%;
   min-height: min-content;
-  padding: 48px 24px;
-  background: radial-gradient(420px circle at 50% 44%, color-mix(in srgb, var(--loading-accent) 12%, transparent), transparent 68%);
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsw-font-family);
+  padding: 18px 0;
+  background: var(--dsw-alias-bg-base);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.loadingMark {
-  position: relative;
-  flex: none;
-  width: 96px;
-  height: 96px;
-  background: var(--dsh-brand-mark, none) center / 56px 56px no-repeat;
+.loadingStatus::before,
+.loadingStatus::after {
+  content: '';
+  width: 32px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  opacity: 0.45;
 }
 
-.loadingMark::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-top-color: var(--loading-accent);
-  border-radius: 50%;
-  corner-shape: round;
-}
+.loadingStatus::after { transform: scaleX(-1); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loadingMark::before { animation: loadingOrbit 1.6s linear infinite; }
+  .loadingStatus { animation: pageEnter 180ms ease-out 120ms backwards; }
 }
 
-@keyframes loadingOrbit {
-  to { transform: rotate(1turn); }
-}
-
-.loadingName {
-  max-width: 100%;
-  font: 500 18px/24px var(--dsw-font-family-brand);
-  letter-spacing: 0.06em;
-}
-
-.loadingStatus {
-  max-width: 100%;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.loadingStatus::before {
-  content: '';
-  display: block;
-  height: 2px;
-  width: 152px;
-  max-width: 100%;
-  margin: 0 auto 16px;
-  background: linear-gradient(90deg, transparent, var(--dsw-alias-border-selected), transparent);
-}
+.loadingStatus { max-width: 96%; }
 
 .content {
   position: absolute;

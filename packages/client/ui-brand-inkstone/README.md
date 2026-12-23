@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This plugin gives the Web and Desktop clients an Inkstone sidebar mark and a mountain landscape on the standalone blank conversation. It follows the active light or dark theme. Clicking the landscape adds temporary ripples unless reduced motion is enabled. It does not change workspace selection, drafts or requests to the model.
+This plugin supplies the Inkstone seal, river landscape and workbench colours for Web and Desktop. The standalone blank conversation shows the landscape in daylight or moonlight. Clicking it adds temporary ripples unless reduced motion is enabled. The interaction leaves workspace selection, drafts and model requests unchanged.
 
 ## Table of Contents
 
@@ -25,21 +25,23 @@ This plugin gives the Web and Desktop clients an Inkstone sidebar mark and a mou
 <a id="use-this-package"></a>
 ## Use this package
 
-The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inkstone` and disables `ui-brand-official`. Enable only one brand at a time. Local builds use `Inkstone` as the default `DSH_CLIENT_TITLE`; an explicit build title changes both the sidebar name and the document title.
+The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inkstone` and disables `ui-brand-official`. Enable only one brand at a time. The default `DSH_CLIENT_TITLE` is `Inkstone`. Chinese displays 砚台 and other languages display Inkstone. The sidebar and document title preserve other build titles verbatim.
 
 -----
 
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 
-The `--dsh-brand-mark` theme token supplies the compact mountain and sun to the desktop settings wait screen. It uses the same local SVG and dark variant as the sidebar.
+The Web entry imports [boot.css](src/boot.css) before plugin activation. The plugin and desktop settings loading screens use the same local seal, landscape and ferry URLs, dimensions and docking point. Neither screen needs to fetch artwork from the Host.
 
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The [theme tokens](src/client/tokens.ts) set the light and dark palettes, transition durations, easing and press feedback. The shared theme does not install Inkstone defaults. Components keep their own selectors, fallback styles and reduced-motion rules. Changing the brand does not replace the workspace layout.
+The [theme tokens](src/client/tokens.ts) set the light and dark palettes, transition durations, easing and press feedback. The Appearance selector previews the river in daylight and moonlight independently of the active palette. Components keep their own fallback styles and reduced-motion rules.
 
-The [registration](src/client/index.ts) installs a theme override and fills `sidebar.brand.mark`, `sidebar.brand.name` and `conversation.hero.brand.mark`. Disposing the plugin removes its overrides and registrations. The [artwork components](src/client/Brand.tsx) use the compact mark in the rail and embedded conversations. The standalone home uses the landscape. Both SVGs select their `#night` colours in dark mode. Each mounted image retries once if its first load fails during startup.
+After editing the seals, run `pnpm --filter @deepseek-ai/dsh-web-frontend run render:app-icons` from the repository root. Browser tabs use the compact seal in the OS palette. Installed Web apps use the detailed seal on paper. The [Windows icon generator](../../../apps/desktop/README.md) uses the same vectors and gradient.
+
+The [registration](src/client/index.ts) installs a theme override and fills `sidebar.brand.mark`, `sidebar.brand.name` and `conversation.hero.brand.mark`. Disposing the plugin removes its overrides and registrations. The [artwork components](src/client/Brand.tsx) use a simplified seal below 40 pixels and the detailed seal at larger sizes. The SVGs select their `#night` colours in dark mode. Each mounted image retries once if its first load fails during startup.
 
 </details>
 

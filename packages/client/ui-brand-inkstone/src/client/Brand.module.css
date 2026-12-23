@@ -32,7 +32,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: min(304px, 38vh, 100%);
+  width: min(400px, 43vh, 100%);
   border-radius: var(--dsw-radius-md);
   cursor: pointer;
   overflow: hidden;
@@ -69,12 +69,22 @@
   pointer-events: none;
   width: 100%;
   height: auto;
-  animation: inkstone-lake-breathe 7.2s ease-in-out infinite;
 }
 
-@keyframes inkstone-lake-breathe {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+.landscapeStage::after {
+  content: '';
+  position: absolute;
+  top: 68%;
+  left: 66%;
+  width: 12%;
+  aspect-ratio: 2;
+  background: var(--dsh-brand-ferry, none) center / contain no-repeat;
+  pointer-events: none;
+  animation: inkstone-drift 4.8s ease-in-out infinite;
+}
+
+@keyframes inkstone-drift {
+  50% { transform: translateY(-1px) rotate(-1.5deg); }
 }
 
 .ripple {
@@ -119,7 +129,7 @@
     cursor: default;
   }
 
-  .landscape {
+  .landscapeStage::after {
     animation: none;
   }
 

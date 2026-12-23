@@ -25,6 +25,8 @@ This package provides the Web GUI's three-column AppFrame, edge-column widths, a
 <a id="use-this-package"></a>
 ## Use this package
 
+In Inkstone builds, the window title and Web installation name follow the interface language. Chinese displays 砚台. A selected session can prefix the window title, but its name stays out of the installation metadata.
+
 Desktop Mod+B toggles the left sidebar through the same layout action used by its controls. The shortcut remains available inside the navigation drawer, is unavailable behind other modal dialogs, and yields to terminal input.
 
 The root slot composes the sidebar, main content, and right column. An empty `sidebar` slot reserves no column, rail, drawer or handle. The sidebar spans 216–420px, defaults to 240px and retains a 56px rail when collapsed at widths of 768px and above. Below 768px, without a desktop caption, it uses a modal drawer; the header retains the reopen controls and navigation closes the drawer. Below 1024px it collapses automatically, and opening the right panel collapses a manually expanded sidebar.

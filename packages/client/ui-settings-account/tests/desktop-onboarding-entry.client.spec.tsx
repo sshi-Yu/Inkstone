@@ -41,6 +41,16 @@ afterEach(() => {
   appRoot.remove()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+it.each([['Inkstone', '砚台'], ['Custom desk', 'Custom desk']])('keeps the %s title through settings and first run', (title, display) => {
+  vi.stubEnv('DSH_CLIENT_TITLE', title)
+  const view = mount(false, true)
+  expect(document.querySelector('[data-startup-title]')?.textContent).toBe(display)
+  view.resolve()
+  expect(screen.getByRole('heading').textContent).toContain(display)
+  expect(document.querySelector('[data-desktop-onboarding]')?.textContent).not.toContain('DeepSeek Harness')
 })
 
 function mount(initiallyDone = false, initiallyLoading = false, reducedMotion = false, colorScheme: 'light' | 'dark' = 'light') {
@@ -64,7 +74,7 @@ function mount(initiallyDone = false, initiallyLoading = false, reducedMotion = 
   const element = () => <DesktopOnboardingEntry {...globals}
     setVisible={setVisible} useOnboarding={select => select(state)} useAccount={select => select(account)}
     update={async () => true} complete={async () => true} retry={async () => true}
-    t={key => key in zh ? zh[key as AccountKey] : key} />
+    t={key => key === 'brand.inkstone' ? '砚台' : key in zh ? zh[key as AccountKey] : key} />
   const view = render(element())
   act(() => { vi.runOnlyPendingTimers() })
   return {

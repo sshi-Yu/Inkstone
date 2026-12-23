@@ -3,8 +3,9 @@ import { useRef, useState, type MouseEvent } from 'react'
 import type { GlobalStandardProps, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { HeroBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import mark from './assets/mark-v2.svg'
-import sunset from './assets/sunset-birds.svg'
+import mark from './assets/inkstone.svg'
+import compact from './assets/inkstone-small.svg'
+import river from './assets/river.svg'
 import css from './Brand.module.css'
 
 type Appearance = Pick<GlobalStandardProps, 'useTheme'>
@@ -16,14 +17,15 @@ interface Ripple {
 
 function Artwork({ useTheme, size, landscape = false }: Appearance & { size: number; landscape?: boolean }) {
   const dark = useTheme(snapshot => snapshot.active.colorScheme === 'dark')
-  const asset = landscape ? sunset : mark
+  const emblem = size < 40 ? compact : mark
+  const asset = landscape ? river : emblem
   const [retried, setRetried] = useState(false)
   const [ripples, setRipples] = useState<readonly Ripple[]>([])
   const rippleId = useRef(0)
   const img = (
     <img key={Number(retried)} className={landscape ? css.landscape : css.art} alt="" draggable={false}
       data-inkstone-welcome={landscape ? '' : undefined} src={dark ? `${asset}#night` : asset}
-      width={landscape ? 320 : size} height={landscape ? 112 : size}
+      width={landscape ? 400 : size} height={landscape ? 160 : size}
       onError={retried ? undefined : () => { setRetried(true) }} />
   )
   if (!landscape) return img
@@ -60,11 +62,12 @@ export function InkstoneMark({ size, useTheme }: SidebarBrandMarkOwnerProps & Ap
 }
 
 /**
- * @param props - Shared translations for builds without a configured title.
+ * @param props - Shared translations for the active product name.
  * @returns The same product name as the document title.
  */
 export function InkstoneName({ t }: PropsLocale<'common'>) {
-  return <span className={css.name}>{process.env.DSH_CLIENT_TITLE ?? t('brand.localBuild')}</span>
+  const title = process.env.DSH_CLIENT_TITLE
+  return <span className={css.name}>{title === 'Inkstone' ? t('brand.inkstone') : title ?? t('brand.localBuild')}</span>
 }
 
 /**

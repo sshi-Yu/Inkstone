@@ -121,6 +121,22 @@ describe('locale apply', () => {
     expect(inject).toEqual(['slots', 'remote', 'configForms'])
   })
 
+  it('remembers the displayed language per mount without requiring writable browser storage', async () => {
+    const b = await bench()
+    const setItem = vi.fn()
+    vi.stubGlobal('window', { location: { pathname: '/workspace/' }, localStorage: { setItem } })
+    vi.stubGlobal('navigator', { languages: ['en-US'], language: 'en-US' })
+    await b.ctx.plugin({ inject: [...inject], apply }).await()
+    const locale = b.ctx.get('locale') as LocaleRuntime
+    const translate = locale.bind('common')
+    locale.setLocale('zh')
+    expect(translate('brand.inkstone')).toBe('砚台')
+    expect(setItem).toHaveBeenLastCalledWith('dsh.boot.language:/workspace/', 'zh')
+    setItem.mockImplementation(() => { throw new DOMException('unavailable', 'SecurityError') })
+    locale.setLocale('en')
+    expect(translate('brand.inkstone')).toBe('Inkstone')
+  })
+
   it('provides the service with base + settings dictionaries and registers the row (declaration before or after apply)', async () => {
     const before = await bench()
     declareItems(before.slots)

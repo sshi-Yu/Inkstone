@@ -67,9 +67,13 @@ const pressed = (name: RegExp): string | null =>
   screen.getByRole('button', { name }).getAttribute('aria-pressed')
 
 describe('AppearanceRow', () => {
-  it('renders the title and three cubes with the preference cube selected', () => {
+  it('keeps the palette previews out of the button names and selects the saved preference', () => {
     mount('dark')
     expect(screen.getByText('Appearance')).toBeDefined()
+    for (const name of ['Light', 'Dark', 'System']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.querySelector('[aria-hidden="true"][data-preference]')?.getAttribute('data-preference')).toBe(name.toLowerCase())
+    }
     expect(pressed(/Dark/)).toBe('true')
     expect(pressed(/Light/)).toBe('false')
     expect(pressed(/System/)).toBe('false')

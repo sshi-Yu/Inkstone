@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inkstone · 留白成河</title>
+  <link rel="icon" href="files/mark-v2.svg">
+  <link rel="stylesheet" href="files/river.css">
+  <script defer src="files/landscape.js"></script>
+  <script defer src="files/river.js"></script>
+</head>
+<body data-theme="day" data-page="boot">
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+      <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14a9 9 0 0 1-10.8-11A9.1 9.1 0 1 0 20.7 14Z"/></symbol>
+      <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+      <symbol id="small" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5Z" fill="currentColor"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.5"/></symbol>
+      <symbol id="redo" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+      <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></symbol>
+      <symbol id="new" viewBox="0 0 24 24"><path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M18 3l3 3-10 10-4 1 1-4Z"/></symbol>
+      <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M5 21V3h9l5 5v13ZM14 3v6h5M9 13h6m-6 4h4"/></symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+      <symbol id="bird" viewBox="0 0 36 16"><path d="M0 4Q10 2 18 10Q23 2 35 0Q24 4 19 14L16 13Q11 6 0 4Z"/></symbol>
+      <symbol id="classic" viewBox="0 0 96 96">
+        <path d="M10 47.5C13.6 37 31.8 20.5 46 20.5C52.3 20.5 55.7 24.4 54.4 30.1C52.5 38.9 38.3 46.2 26.7 49.6C17.9 52.2 8.1 53.5 10 47.5Z"/>
+        <path d="M6 69.5C6 61.5 16.3 58.9 27.9 55.9C48.8 50.5 61.2 35.5 74.4 35.5C83.7 35.5 90 42.5 90 52.5C90 70.3 69.5 86 37.5 86C18.6 86 6 79.6 6 69.5Z"/>
+        <circle cx="69" cy="18" r="10" fill="var(--sun)"/>
+      </symbol>
+      <symbol id="riverMark" viewBox="0 0 96 96">
+        <path d="M5 58C10 44 25 15 42 15C54 15 59 31 65 36C55 35 48 38 42 43C34 51 22 58 5 58Z"/>
+        <path d="M5 69C29 68 40 58 51 49C64 39 74 40 83 53C91 65 93 76 86 80C74 87 13 85 5 69Z"/>
+        <circle cx="73" cy="21" r="11" fill="var(--sun)"/>
+      </symbol>
+    </defs>
+  </svg>
+  <header class="tools">
+    <nav aria-label="预览页面">
+      <button data-view="boot" aria-current="page">启动预览</button>
+      <button data-view="marks">标志对比</button>
+      <button data-view="desk">工作台</button>
+    </nav>
+    <div class="appearance">
+      <div class="switch" role="group" aria-label="配色">
+        <button data-color="day" aria-label="宣纸" aria-pressed="true"><svg><use href="#sun"/></svg><span>宣纸</span></button>
+        <button data-color="night" aria-label="夜砚" aria-pressed="false"><svg><use href="#moon"/></svg><span>夜砚</span></button>
+      </div>
+      <button class="icon" id="expand" aria-label="沉浸预览" title="沉浸预览"><svg><use href="#full"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="boot" aria-label="启动动画样稿">
+      <div class="boot-center">
+        <div id="artSlot">
+          <div id="art" aria-hidden="true">
+            <canvas width="2400" height="960"></canvas>
+            <svg class="scene" viewBox="0 0 1200 480">
+              <g id="wings">
+                <use href="#bird" x="472" y="105" width="34" height="15" transform="rotate(-7 472 105)"/>
+                <use href="#bird" x="519" y="84" width="22" height="10" transform="rotate(10 519 84)"/>
+                <use href="#bird" x="528" y="123" width="18" height="8" transform="rotate(-12 528 123)"/>
+              </g>
+              <g id="boat">
+                <g class="wake" fill="none" stroke="currentColor" stroke-linecap="round">
+                  <path d="M-20 1q-56 1-105 5m116-4-60 5m18 3 24-2m62-5 22 2"/>
+                  <path d="M-110 1h31m-110 8h34m73 3h16m83-8h12m-14 6h17" opacity=".56"/>
+                </g>
+                <g class="vessel">
+                  <path d="M-44-9Q-32-3-7-4Q31-3 44-11L34-2Q29 1-26 0Q-36-1-44-9Z"/>
+                  <path d="M-26-5Q-26-19-18-20L-5-20Q3-20 6-4Z"/>
+                  <path d="M-12-6Q-13-18-6-19Q-1-21 3-6" fill="var(--sheet)" opacity=".6"/>
+                  <path d="m-25-11 15 0m-12-5 14 0" stroke="var(--sheet)" stroke-width=".8" opacity=".55"/>
+                  <path d="M15-4l3-8-2-3 3-10 5 1-1 11 4 9h-3l-4-6-2 6Z"/>
+                  <circle cx="21" cy="-26" r="2.5"/><path d="m14-27 7-5 7 5Z"/>
+                  <path d="M20-22l8 6m-1 0L6 6m21-22 10-10M-29-5v-19h4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                  <rect x="-28" y="-23" width="5.5" height="7" rx="2.5" fill="var(--sun)"/>
+                </g>
+                <path d="M-32 4h62l-8 2-49 1Zm9 6 40-1-5 3h-24Zm3 6h20l-5 2h-14Z" opacity=".24"/>
+              </g>
+              <g id="opening"><path/><path/><circle fill="var(--sun)"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="identity">
+          <h1>Inkstone<svg class="seal" viewBox="0 0 28 32" aria-hidden="true"><path d="M2 2 25 1 27 29 3 31Z" fill="currentColor"/><path d="M5 8h7m-3 0L5 19m3-4h4v9H8Zm7 3V7h7v11m-4-8v7q0 6-5 8m6-5v5h4v-3" fill="none" stroke="var(--sheet)" stroke-width="1.65"/></svg></h1>
+          <button id="status" aria-haspopup="dialog" title="查看加载详情"><span id="phase"></span><span id="count"></span><svg><use href="#down"/></svg></button>
+          <div id="recovery" hidden><button id="retry" class="primary">重试</button><button id="skip">暂时跳过</button></div>
+        </div>
+      </div>
+    </section>
+    <section id="marks" aria-label="标志对比" hidden>
+      <div class="compare">
+        <header><h2>砚山标志</h2><button id="mono" aria-pressed="false"><svg><use href="#tick"/></svg>单色预览</button></header>
+        <div class="samples">
+          <figure><figcaption>原标精修</figcaption><div data-mark="classic"></div></figure>
+          <figure><figcaption>留白成河</figcaption><div data-mark="riverMark"></div></figure>
+        </div>
+        <div class="lockup"><svg aria-hidden="true"><use href="#riverMark"/></svg>Inkstone</div>
+      </div>
+    </section>
+    <section id="desk" aria-label="工作台样稿" hidden>
+      <div class="workspace">
+        <div class="side-actions"><button class="icon" id="fold" aria-label="切换侧栏" title="切换侧栏"><svg><use href="#panel"/></svg></button><button class="icon" id="fresh" aria-label="新对话" title="新对话"><svg><use href="#new"/></svg></button></div>
+        <aside><h3>Inkstone</h3><button id="review">工作台配色审查</button><button id="draft">新对话</button></aside>
+        <article>
+          <div id="greeting"><div id="miniature"></div><h2>今天想从哪里开始？</h2></div>
+          <div id="thread" hidden><p id="question"></p><h2>工作台配色审查</h2><p>选中项沿用淡墨色，焦点用朱砂描边。右侧可以对比色值和变更。</p><button id="files"><svg><use href="#file"/></svg>查看示例文件</button></div>
+          <form>
+            <textarea aria-label="示例输入框" placeholder="输入一条消息…" rows="2" maxlength="160"></textarea>
+            <div><span>仅演示交互，不发送消息</span><button type="submit" class="icon primary" aria-label="发送示例" disabled><svg><use href="#send"/></svg></button></div>
+          </form>
+        </article>
+        <div class="preview" hidden>
+          <div class="tabs"></div>
+          <div class="filelist"><button>theme.css</button><button>mark.svg</button><button>Git 变更</button></div>
+          <div id="document"></div>
+          <p>单击预览，双击文件或标签固定。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="controls">
+    <button id="restart" class="primary" title="从头播放 · R"><svg><use href="#redo"/></svg>重播</button>
+    <button class="icon" id="toggle" aria-label="继续播放" title="继续播放 · 空格"><svg><use href="#play"/></svg></button>
+    <div role="group" aria-label="模拟启动场景">
+      <button data-mode="normal" aria-pressed="true">标准</button><button data-mode="fast" aria-pressed="false">快速</button><button data-mode="slow" aria-pressed="false">慢速</button><button data-mode="error" aria-pressed="false">失败</button>
+    </div>
+  </footer>
+  <dialog aria-labelledby="detailTitle">
+    <header><h2 id="detailTitle">加载详情</h2><button class="icon" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></header>
+    <p id="detailSummary"></p><ol></ol><p id="detailFoot"></p>
+  </dialog>
+</body>
+</html>

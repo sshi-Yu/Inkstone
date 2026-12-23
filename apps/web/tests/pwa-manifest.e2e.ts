@@ -3,9 +3,10 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { chromium, type Page } from 'playwright'
+import { inkstoneSeals } from '../../../scripts/inkstone-artwork.ts'
 import {
   APP_ICON_VARIANTS, ICON_OUTPUT_DIRECTORY, MASKABLE_ARTWORK_SCALE, MASKABLE_SAFE_RADIUS_RATIO,
-  TILE_SOURCE, renderAppIcons, tileDocument,
+  favicons, renderAppIcons, tileDocument,
 } from '../scripts/render-app-icons.ts'
 
 const DIST_ROOT = fileURLToPath(new URL('../dist', import.meta.url))
@@ -25,7 +26,7 @@ async function pixels(page: Page, url: string, size: number) {
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
         const at = (y * size + x) * 4
-        // Measure contrast over white so transparent corners cannot count as whale ink.
+        // Measure contrast over white so transparent corners cannot count as ink.
         const opacity = data[at + 3]! / 255
         const brightness = (data[at]! + data[at + 1]! + data[at + 2]!) * opacity + 765 * (1 - opacity)
         if (brightness >= 384) continue
@@ -63,10 +64,11 @@ function svgUrl(svg: string): string {
 it('ships install metadata with the built web application', async () => {
   const index = await readFile(join(DIST_ROOT, 'index.html'), 'utf8')
   expect(index).toContain('<meta name="viewport" content="width=device-width, initial-scale=1" />')
-  expect(index).toContain('<link rel="manifest" href="./manifest.webmanifest" />')
+  const inkstone = index.includes('<title>Inkstone</title>')
+  expect(index).toContain(`<link rel="manifest"${inkstone ? ' data-inkstone=""' : ''} href="./manifest.webmanifest" />`)
   expect(index).toContain('<link rel="apple-touch-icon" href="./apple-touch-icon.png" />')
   expect(index).toContain('<meta name="mobile-web-app-capable" content="yes" />')
-  expect(index).toContain('<meta name="apple-mobile-web-app-title" content="DSH" />')
+  expect(index).toContain(`<meta name="apple-mobile-web-app-title" content="${inkstone ? 'Inkstone' : 'DSH'}" />`)
   // No `theme-color` here: `ThemePresenter` owns the single metadata node and
   // follows the resolved in-application theme, which a static media query
   // cannot. The manifest's `theme_color` covers the surrounding chrome before
@@ -76,9 +78,9 @@ it('ships install metadata with the built web application', async () => {
   // No `id`: a browser resolves an explicit `id` against the start URL's origin,
   // so only an absent `id`, which defaults to the resolved `start_url`, gives
   // each mount its own identity. `public-mount.e2e.ts` reads the resolved form.
-  expect(manifest).toEqual({
-    name: 'DeepSeek Harness',
-    short_name: 'DSH',
+  const expected = {
+    name: inkstone ? 'Inkstone' : 'DeepSeek Harness',
+    short_name: inkstone ? 'Inkstone' : 'DSH',
     start_url: './',
     scope: './',
     // `standalone` keeps the phone's status bar; `fullscreen` hides it and the
@@ -91,14 +93,19 @@ it('ships install metadata with the built web application', async () => {
       { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
-  })
+  }
+  expect(manifest).toEqual(expected)
+  if (inkstone) {
+    const chinese: unknown = JSON.parse(await readFile(join(DIST_ROOT, 'manifest.zh.webmanifest'), 'utf8'))
+    expect(chinese).toEqual({ ...expected, name: '砚台', short_name: '砚台' })
+  }
 })
 
 it('decodes every generated and shipped icon with full artwork and its intended corner treatment', async () => {
   const browser = await chromium.launch({ headless: true })
   try {
     const page = await browser.newPage()
-    const source = await readFile(TILE_SOURCE, 'utf8')
+    const source = await readFile(inkstoneSeals.source, 'utf8')
     const generated = await renderAppIcons(source)
     const manifest = JSON.parse(await readFile(join(DIST_ROOT, 'manifest.webmanifest'), 'utf8')) as {
       icons: readonly { src: string; sizes: string }[]
@@ -107,7 +114,7 @@ it('decodes every generated and shipped icon with full artwork and its intended 
     expect(generated.map(({ variant }) => [variant.file, `${variant.size}x${variant.size}`]))
       .toEqual(declared.map(icon => [icon.src, icon.sizes]))
     for (const { variant, png } of generated) {
-      const reference = await pixels(page, svgUrl(tileDocument(source)), variant.size)
+      const reference = await pixels(page, svgUrl(tileDocument(source, 'tile')), variant.size)
       expect(reference.ink).toBeGreaterThan(0)
       const scale = variant.kind === 'maskable' ? MASKABLE_ARTWORK_SCALE : 1
       const cornerAlpha = variant.kind === 'rounded' ? 0 : 255
@@ -133,10 +140,10 @@ it('ships fixed-color favicons selected by document media queries', async () => 
   expect(index).toContain('<link rel="icon" type="image/svg+xml" href="./favicon.svg" media="(prefers-color-scheme: light)" />')
   const light = await readFile(join(DIST_ROOT, 'favicon.svg'), 'utf8')
   const dark = await readFile(join(DIST_ROOT, 'favicon-dark.svg'), 'utf8')
-  expect(light).not.toContain('<style>')
-  expect(light).toContain('fill="#000"')
-  expect(dark).toContain('fill="#fff"')
-  expect(dark.replace('fill="#fff"', 'fill="#000"')).toBe(light)
+  const tabs = favicons(await readFile(inkstoneSeals.compact, 'utf8'))
+  expect(light).toBe(tabs['favicon.svg'])
+  expect(dark).toBe(tabs['favicon-dark.svg'])
+  expect(dark).not.toBe(light)
 })
 
 it('preserves fractional coverage along the Apple icon curves', async () => {
@@ -144,7 +151,7 @@ it('preserves fractional coverage along the Apple icon curves', async () => {
   try {
     const page = await browser.newPage()
     const png = await readFile(join(ICON_OUTPUT_DIRECTORY, 'apple-touch-icon.png'))
-    const tile = tileDocument(await readFile(TILE_SOURCE, 'utf8'))
+    const tile = tileDocument(await readFile(inkstoneSeals.source, 'utf8'), 'tile')
     const [generated, direct] = await page.evaluate(async sources => Promise.all(sources.map(async (source) => {
       const image = new Image()
       image.src = source
@@ -183,7 +190,7 @@ it('keeps the shipped maskable artwork inside its opaque platform safe zone', as
   try {
     const page = await browser.newPage()
     const maskable = await readFile(join(DIST_ROOT, 'icon-maskable-512.png'))
-    const tile = tileDocument(await readFile(TILE_SOURCE, 'utf8'))
+    const tile = tileDocument(await readFile(inkstoneSeals.source, 'utf8'), 'tile')
     const size = APP_ICON_VARIANTS.find(variant => variant.kind === 'maskable')!.size
     const scaled = await pixels(page, pngUrl(maskable), size)
     const unscaled = await pixels(page, svgUrl(tile), size)

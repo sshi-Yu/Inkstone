@@ -1,69 +1,73 @@
-/**
- * Framework-free boot page and failure report. It remains available when a
- * client plugin fails because React arrives only with the UI renderer.
- * @module @deepseek-ai/dsh-client-web/src/boot-page
- */
+/** Framework-free startup and failure reporting, available before the locale and renderer plugins. */
 import type { LoaderEntryState } from './loader-status.ts'
 import css from './boot-page.module.css'
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
-
-/** Create a div with one module class and optional text. */
-function div(className: string | undefined, text?: string): HTMLDivElement {
-  const el = document.createElement('div')
-  el.className = className ?? ''
-  if (text !== undefined) el.textContent = text
-  return el
+interface BootCopy {
+  inkstone?: string
+  loading: string
+  activated: string
+  failed: string
 }
 
-function svgElement<Tag extends keyof SVGElementTagNameMap>(tag: Tag, className: string | undefined): SVGElementTagNameMap[Tag] {
-  const element = document.createElementNS(SVG_NS, tag)
-  if (className !== undefined) element.setAttribute('class', className)
+const labels = {
+  en: { loading: 'Loading plugins…', activated: 'Activated plugins', failed: 'Failed to load plugins' },
+  zh: { inkstone: '砚台', loading: '正在加载插件…', activated: '已激活插件', failed: '插件加载失败' },
+  ja: { loading: 'プラグインを読み込み中…', activated: '有効なプラグイン', failed: 'プラグインの読み込みに失敗しました' },
+  es: { loading: 'Cargando complementos…', activated: 'Complementos activados', failed: 'No se pudieron cargar los complementos' },
+  fr: { loading: 'Chargement des extensions…', activated: 'Extensions activées', failed: 'Échec du chargement des extensions' },
+  de: { loading: 'Plugins werden geladen…', activated: 'Aktivierte Plugins', failed: 'Plugins konnten nicht geladen werden' },
+  ru: { loading: 'Загрузка плагинов…', activated: 'Активированные плагины', failed: 'Не удалось загрузить плагины' },
+  pt: { loading: 'Carregando plugins…', activated: 'Plugins ativados', failed: 'Falha ao carregar plugins' },
+} satisfies Record<string, BootCopy>
+
+function bootLanguage(locale: string): keyof typeof labels {
+  const [language] = locale.toLowerCase().split('-')
+  return language === 'zh' || language === 'ja' || language === 'es' || language === 'fr'
+    || language === 'de' || language === 'ru' || language === 'pt' ? language : 'en'
+}
+
+function startupLanguage(): keyof typeof labels {
+  try {
+    const saved = localStorage.getItem(`dsh.boot.language:${location.pathname}`)
+    if (saved !== null && Object.hasOwn(labels, saved)) return bootLanguage(saved)
+  } catch (error) {
+    if (!(error instanceof DOMException)) throw error
+  }
+  return bootLanguage(navigator.language)
+}
+
+function div(className: string | undefined, text?: string): HTMLDivElement {
+  const element = document.createElement('div')
+  element.className = className ?? ''
+  if (text !== undefined) element.textContent = text
   return element
 }
 
-/** Build the inline Inkstone mountain-and-sun emblem so frame 0 needs no extra request. */
-function createEmblem(): SVGSVGElement {
-  const svg = svgElement('svg', css.emblem)
-  svg.setAttribute('viewBox', '0 0 96 96')
-  svg.setAttribute('aria-hidden', 'true')
-
-  const sunGroup = svgElement('g', css.sunLayer)
-  const sun = svgElement('circle', css.sun)
-  sun.setAttribute('cx', '69')
-  sun.setAttribute('cy', '24')
-  sun.setAttribute('r', '10.5')
-  sunGroup.append(sun)
-
-  const ridgeBack = svgElement('path', css.ridgeBack)
-  ridgeBack.setAttribute('d', 'M10.5 49.5C15.2 37.2 32.5 22.5 46.8 22.5C53.6 22.5 56.8 26.8 55.2 32.8C53 41 39.2 47.6 27 50.8C17.8 53.2 8.2 54.8 10.5 49.5Z')
-
-  const ridgeFront = svgElement('path', css.ridgeFront)
-  ridgeFront.setAttribute('d', 'M6.5 70C6.5 61.5 17 58.2 29 55C49.6 49.5 62.2 36.2 75.2 36.2C84.2 36.2 90 43.2 90 52.8C90 70.4 69.8 85 38.2 85C19.2 85 6.5 78.8 6.5 70Z')
-
-  svg.append(sunGroup, ridgeBack, ridgeFront)
-  return svg
-}
+const CROSSING_MS = 960
+const MAX_FRAME_MS = 32
+const HANDOFF_LIMIT_MS = 1500
 
 /** Kernel-owned page mounted below the application's root element. */
 export class BootPage {
-  private readonly root: HTMLDivElement
-  private readonly card: HTMLDivElement
-  private readonly stage: HTMLDivElement
-  private readonly wordmark: HTMLDivElement
-  private readonly progress: HTMLDivElement
-  private readonly progressFill: HTMLDivElement
-  private readonly spinner: HTMLDivElement
-  private readonly statusRow: HTMLDivElement
-  private readonly hint: HTMLDivElement
-  private readonly counter: HTMLDivElement
-  private readonly states = new Map<string, LoaderEntryState>()
+  private readonly root = div(css.boot)
+  private readonly card = div(css.card)
+  private readonly stage = document.createElement('div')
+  private readonly wordmark = document.createElement('div')
+  private readonly status = document.createElement('span')
+  private readonly counter = document.createElement('span')
+  private readonly details = document.createElement('details')
+  private readonly summary = document.createElement('summary')
+  private readonly list = document.createElement('ol')
   private readonly active = new Set<string>()
-  private readonly reducedMotion = typeof window.matchMedia === 'function'
+  private readonly failed = new Set<string>()
+  private readonly copy: BootCopy
+  private readonly motion = typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)') : undefined
-  private readonly onPointerMove: (event: PointerEvent) => void
-  private readonly onPointerLeave: () => void
-  private readonly onStageClick: (event: MouseEvent) => void
+  private frame: number | undefined
+  private previousTime: number | undefined
+  private progress = 0
+  private handoff: (() => void) | undefined
+  private finished = false
   private total = 0
   private failure: string | undefined
 
@@ -72,81 +76,67 @@ export class BootPage {
    * @param container - Application mount point.
    */
   constructor(container: HTMLElement) {
-    this.root = div(css.boot)
+    const language = startupLanguage()
+    this.card.lang = language
+    this.copy = labels[language]
     this.root.dataset.dshBoot = ''
-    this.card = div(css.card)
-
-    this.stage = div(css.stage)
-    const aura = div(css.aura)
-    this.spinner = div(css.spinner)
-    this.spinner.dataset.dshBootSpinner = ''
-    this.stage.append(aura, this.spinner, createEmblem())
-
-    const title = document.title.trim()
-    this.wordmark = div(css.wordmark, title.length > 0 ? title : 'HARNESS')
-
-    this.progress = div(css.progress)
-    this.progressFill = div(css.progressFill)
-    this.progress.append(this.progressFill)
-
-    this.statusRow = div(css.statusRow)
-    this.hint = div(css.hint, 'Loading plugins…')
-    this.counter = div(css.counter)
-    this.statusRow.append(this.hint, this.counter)
-
-    this.card.append(this.stage, this.wordmark, this.progress, this.statusRow)
+    this.card.dataset.dshStartup = ''
+    this.stage.dataset.startupScene = ''
+    this.wordmark.dataset.startupTitle = ''
+    const title = document.title.trim() || 'HARNESS'
+    this.wordmark.textContent = title === 'Inkstone' ? this.copy.inkstone ?? title : title
+    if (title === 'Inkstone') document.title = this.wordmark.textContent
+    this.status.dataset.startupStatus = ''
+    this.stage.setAttribute('role', 'progressbar')
+    this.stage.setAttribute('aria-label', this.copy.loading)
+    this.stage.addEventListener('click', this.ripple)
+    const hint = document.createElement('span')
+    hint.textContent = this.copy.loading
+    this.counter.className = css.counter ?? ''
+    this.status.append(hint, this.counter)
+    this.list.setAttribute('aria-label', this.copy.activated)
+    this.list.tabIndex = 0
+    this.details.append(this.summary, this.list)
+    this.details.addEventListener('toggle', this.showEntries)
+    this.card.append(this.stage, this.wordmark, this.status)
     this.root.append(this.card)
     container.append(this.root)
-
-    this.onPointerMove = (event: PointerEvent): void => {
-      if (this.reducedMotion?.matches || event.pointerType === 'touch') return
-      const nx = (event.clientX / window.innerWidth) * 2 - 1
-      const ny = (event.clientY / window.innerHeight) * 2 - 1
-      this.stage.style.setProperty('--dsh-boot-px', `${(nx * 3).toFixed(2)}px`)
-      this.stage.style.setProperty('--dsh-boot-py', `${(ny * 3).toFixed(2)}px`)
-    }
-    this.onPointerLeave = (): void => {
-      this.stage.style.setProperty('--dsh-boot-px', '0px')
-      this.stage.style.setProperty('--dsh-boot-py', '0px')
-    }
-    this.onStageClick = (event: MouseEvent): void => {
-      if (this.reducedMotion?.matches) return
-      const rect = this.stage.getBoundingClientRect()
-      const ripple = div(css.ripple)
-      ripple.setAttribute('aria-hidden', 'true')
-      ripple.style.left = `${String(event.clientX - rect.left)}px`
-      ripple.style.top = `${String(event.clientY - rect.top)}px`
-      const remove = (): void => { ripple.remove() }
-      ripple.addEventListener('animationend', remove, { once: true })
-      ripple.addEventListener('animationcancel', remove, { once: true })
-      this.stage.append(ripple)
-    }
-
-    this.root.addEventListener('pointermove', this.onPointerMove, { passive: true })
-    this.root.addEventListener('pointerleave', this.onPointerLeave)
-    this.stage.addEventListener('click', this.onStageClick)
-    this.updateProgress()
+    document.addEventListener('visibilitychange', this.refresh)
+    this.motion?.addEventListener('change', this.refresh)
   }
 
   /**
-   * Set the number of loader entries represented by the progress arc.
+   * Set the number of entries represented by the crossing.
    * @param total - Complete boot roster size.
    */
   setTotal(total: number): void {
     this.total = total
-    this.updateProgress()
+    this.paint(this.progress)
+    this.refresh()
   }
 
   /**
-   * Project one loader entry's fiber state.
+   * Count the first activation of each entry, including entries reloaded during startup.
    * @param id - Loader entry name.
    * @param state - Projected fiber state.
    */
   setState(id: string, state: LoaderEntryState): void {
-    this.states.set(id, state)
-    if (state === 'active') this.active.add(id)
-    this.updateProgress()
-    this.render()
+    if (this.finished) return
+    if (state === 'active' && !this.active.has(id)) {
+      this.active.add(id)
+      if (this.active.size === 1) {
+        this.status.replaceWith(this.details)
+        this.summary.append(this.status)
+      }
+      this.refresh()
+      if (this.details.open) this.appendEntry(id)
+    }
+    if (state === 'failed') {
+      this.failed.add(id)
+      this.renderReport()
+    } else if (this.failed.delete(id)) {
+      this.renderReport()
+    }
   }
 
   /**
@@ -155,42 +145,133 @@ export class BootPage {
    */
   fail(message: string): void {
     this.failure = message
-    this.render()
+    this.stopProgress()
+    this.renderReport()
+  }
+
+  /**
+   * Let the ferry arrive after a successful activation audit, including optional failures.
+   * @returns Resolves when the page can be handed to the renderer or has been disposed.
+   */
+  finish(): Promise<void> {
+    if (this.finished || this.total === 0) {
+      this.stopProgress()
+      return Promise.resolve()
+    }
+    return new Promise<void>((resolve) => {
+      const limit = window.setTimeout(() => { this.arrive() }, HANDOFF_LIMIT_MS)
+      this.handoff = () => {
+        window.clearTimeout(limit)
+        resolve()
+      }
+      this.refresh()
+    })
   }
 
   /** Detach the page before or after the UI renderer takes the mount point. */
   dispose(): void {
-    this.root.removeEventListener('pointermove', this.onPointerMove)
-    this.root.removeEventListener('pointerleave', this.onPointerLeave)
-    this.stage.removeEventListener('click', this.onStageClick)
+    this.stopProgress()
+    this.details.removeEventListener('toggle', this.showEntries)
+    this.stage.removeEventListener('click', this.ripple)
     this.root.remove()
   }
 
-  /** Redraw the state-dependent content below the wordmark. */
-  private render(): void {
-    const failed = [...this.states].filter(([, state]) => state === 'failed').map(([id]) => id)
-    if (this.failure === undefined && failed.length === 0) {
+  private readonly ripple = (event: MouseEvent): void => {
+    if (this.motion?.matches) return
+    const rect = this.stage.getBoundingClientRect()
+    const ripple = div(css.ripple)
+    ripple.style.left = `${String(event.clientX - rect.left)}px`
+    ripple.style.top = `${String(event.clientY - rect.top)}px`
+    ripple.addEventListener('animationend', () => { ripple.remove() }, { once: true })
+    ripple.addEventListener('animationcancel', () => { ripple.remove() }, { once: true })
+    this.stage.append(ripple)
+  }
+
+  private readonly showEntries = (): void => {
+    this.list.replaceChildren()
+    if (!this.details.open) return
+    for (const name of this.active) this.appendEntry(name)
+  }
+
+  private appendEntry(name: string): void {
+    const item = document.createElement('li')
+    item.textContent = name
+    this.list.append(item)
+  }
+
+  private renderReport(): void {
+    if (this.failure === undefined && this.failed.size === 0) {
       delete this.root.dataset.dshBootFailed
-      if (this.statusRow.parentElement !== this.card) {
-        this.card.replaceChildren(this.stage, this.wordmark, this.progress, this.statusRow)
-      }
+      this.card.replaceChildren(this.stage, this.wordmark, this.active.size > 0 ? this.details : this.status)
       return
     }
     this.root.dataset.dshBootFailed = ''
     const report = div(css.failed)
     report.setAttribute('role', 'alert')
-    report.append(div(css.failedTitle, 'Failed to load plugins'))
-    for (const id of failed) report.append(div(css.failedItem, id))
+    report.append(div(css.failedTitle, this.copy.failed))
+    for (const name of this.failed) report.append(div(css.failedItem, name))
     if (this.failure !== undefined) report.append(div(css.failedItem, this.failure))
-    this.card.replaceChildren(this.stage, this.wordmark, report)
+    this.card.replaceChildren(this.wordmark, report)
   }
 
-  /** Keep activation progress inside the markup preserved by the renderer during hydration. */
-  private updateProgress(): void {
-    const ratio = this.total === 0 ? 0 : Math.min(this.active.size / this.total, 1)
-    const arc = `${String(Math.round(72 + ratio * 216))}deg`
-    this.spinner.style.setProperty('--dsh-boot-arc', arc)
-    this.card.style.setProperty('--dsh-boot-progress', ratio.toFixed(4))
-    this.counter.textContent = this.total > 0 ? `${String(Math.min(this.active.size, this.total))} / ${String(this.total)}` : ''
+  private get target(): number {
+    return this.handoff === undefined ? Math.min(1, this.active.size / this.total) : 1
+  }
+
+  private readonly refresh = (): void => {
+    if (this.finished || this.total === 0) return
+    if (this.motion === undefined || this.motion.matches || document.hidden || this.progress >= 1) {
+      this.cancelFrame()
+      if (this.handoff !== undefined) this.arrive()
+      else this.paint(this.target)
+    } else if (this.frame === undefined && this.progress < this.target) {
+      this.frame = window.requestAnimationFrame(this.advance)
+    }
+  }
+
+  private readonly advance = (time: number): void => {
+    this.frame = undefined
+    const elapsed = Math.min(MAX_FRAME_MS, time - (this.previousTime ?? time))
+    this.previousTime = time
+    const speed = Math.min(1, 0.32 + (1 - this.progress) * 4)
+    this.paint(Math.min(this.target, this.progress + elapsed * speed / CROSSING_MS))
+    if (this.progress < this.target) this.frame = window.requestAnimationFrame(this.advance)
+    else {
+      this.previousTime = undefined
+      if (this.handoff !== undefined) this.frame = window.requestAnimationFrame(() => { this.arrive() })
+    }
+  }
+
+  private paint(progress: number): void {
+    if (this.total === 0) return
+    this.progress = progress
+    const count = Math.min(this.active.size, Math.round(progress * this.total))
+    this.stage.style.setProperty('--dsh-boot-progress', String(progress))
+    const text = `${String(count)} / ${String(this.total)}`
+    if (this.counter.textContent === text) return
+    this.stage.setAttribute('aria-valuemax', String(this.total))
+    this.stage.setAttribute('aria-valuenow', String(count))
+    this.counter.textContent = text
+  }
+
+  private arrive(): void {
+    this.paint(1)
+    this.stopProgress()
+  }
+
+  private cancelFrame(): void {
+    if (this.frame !== undefined) window.cancelAnimationFrame(this.frame)
+    this.frame = undefined
+    this.previousTime = undefined
+  }
+
+  /** Cancel any pending crossing when the carrier takes ownership or startup ends. */
+  stopProgress(): void {
+    this.finished = true
+    this.cancelFrame()
+    document.removeEventListener('visibilitychange', this.refresh)
+    this.motion?.removeEventListener('change', this.refresh)
+    this.handoff?.()
+    this.handoff = undefined
   }
 }

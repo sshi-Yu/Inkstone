@@ -1,14 +1,21 @@
 /** Reversible Inkstone color and motion values for the shared Web and Desktop workbench. */
 import type { ThemeTokenModes, ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/client'
-import mark from './assets/mark-v2.svg'
+import ferry from './assets/ferry.svg'
+import river from './assets/river.svg'
 
 function shared(value: string): ThemeTokenModes {
   return { light: value, dark: value }
 }
 
+function artwork(url: string): ThemeTokenModes {
+  return { light: `url("${url}")`, dark: `url("${url}#night")` }
+}
+
 /** Values applied by the Inkstone layer in each color scheme. */
 export const inkstoneTokens = {
-  '--dsh-brand-mark': { light: `url("${mark}")`, dark: `url("${mark}#night")` },
+  '--dsh-brand-ferry': artwork(ferry),
+  '--dsh-appearance-light': shared(`url("${river}") center / cover no-repeat #f7f6f0`),
+  '--dsh-appearance-dark': shared(`url("${river}#night") center / cover no-repeat #101c20`),
   '--dsh-ease-out': shared('cubic-bezier(0.23, 1, 0.32, 1)'),
   '--dsh-duration-press': shared('120ms'),
   '--dsh-duration-fast': shared('140ms'),
@@ -32,27 +39,27 @@ export const inkstoneTokens = {
     'transform var(--dsh-duration-press) var(--dsh-ease-out)',
   ].join(', ')),
 
-  '--dsw-alias-bg-base': { light: '#f2f2ed', dark: '#161817' },
-  '--dsw-alias-bg-layer-1': { light: '#fafaf7', dark: '#1f2320' },
-  '--dsw-alias-bg-layer-2': { light: '#ffffff', dark: '#252a27' },
-  '--dsw-alias-bg-layer-3': { light: '#f4f4ef', dark: '#2c312e' },
+  '--dsw-alias-bg-base': { light: '#f7f6f0', dark: '#101c20' },
+  '--dsw-alias-bg-layer-1': { light: '#fffefa', dark: '#1c2b2e' },
+  '--dsw-alias-bg-layer-2': { light: '#ffffff', dark: '#243538' },
+  '--dsw-alias-bg-layer-3': { light: '#f5f4ee', dark: '#2b3e40' },
   '--dsw-alias-bg-module-platform': { light: '#e8e8e0', dark: '#242926' },
   '--dsw-alias-bg-multi-select': { light: '#e8e8e0', dark: '#242926' },
   '--dsw-alias-bg-overlay': { light: '#e5e5dc', dark: '#303632' },
-  '--dsw-alias-bg-document-preview': { light: '#eaeae3', dark: '#161817' },
+  '--dsw-alias-bg-document-preview': { light: '#efeee7', dark: '#101c20' },
   '--dsw-alias-bg-document-selection': { light: 'rgba(179, 66, 43, 0.20)', dark: 'rgba(224, 118, 90, 0.26)' },
   '--dsw-alias-bg-skeleton': { light: 'rgba(30, 37, 33, 0.045)', dark: 'rgba(236, 238, 232, 0.06)' },
   '--dsw-alias-bg-mask-1': { light: 'rgba(20, 24, 21, 0.22)', dark: 'rgba(0, 0, 0, 0.52)' },
   '--dsw-alias-bg-mask-2': { light: 'rgba(20, 24, 21, 0.10)', dark: 'rgba(0, 0, 0, 0.22)' },
-  '--dsw-alias-bg-mask-drop': { light: 'rgba(242, 242, 237, 0.78)', dark: 'rgba(22, 24, 23, 0.74)' },
+  '--dsw-alias-bg-mask-drop': { light: 'rgba(247, 246, 240, 0.78)', dark: 'rgba(16, 28, 32, 0.74)' },
 
-  '--dsw-alias-label-primary': { light: '#1e2521', dark: '#eceee8' },
+  '--dsw-alias-label-primary': { light: '#202e2c', dark: '#ecf0e8' },
   '--dsw-alias-label-primary-dimmed': { light: '#2a322d', dark: '#d6dcd6' },
   '--dsw-alias-label-primary-bluish': { light: '#9d3621', dark: '#f29e86' },
   '--dsw-alias-label-primary-inverted': { light: '#fafaf7', dark: '#1b1f1c' },
-  '--dsw-alias-label-primary-foreground': { light: '#fafaf7', dark: '#161817' },
-  '--dsw-alias-label-secondary': { light: '#505853', dark: '#b4bcb5' },
-  '--dsw-alias-label-tertiary': { light: '#6f7872', dark: '#879189' },
+  '--dsw-alias-label-primary-foreground': { light: '#f7f6f0', dark: '#101c20' },
+  '--dsw-alias-label-secondary': { light: '#495954', dark: '#b4c6c4' },
+  '--dsw-alias-label-tertiary': { light: '#616e69', dark: '#98aeac' },
   '--dsw-alias-label-caption': { light: '#8f9790', dark: '#69726b' },
   '--dsw-alias-label-dimmed': { light: '#bcc1ba', dark: '#4a524c' },
   '--dsw-alias-label-document-preview': { light: '#505853', dark: '#b4bcb5' },
@@ -68,8 +75,8 @@ export const inkstoneTokens = {
   '--dsw-alias-border-l3': { light: 'rgba(30, 37, 33, 0.115)', dark: 'rgba(236, 238, 232, 0.13)' },
   '--dsw-alias-border-l4': { light: 'rgba(30, 37, 33, 0.155)', dark: 'rgba(236, 238, 232, 0.175)' },
   '--dsw-alias-border-selected': { light: 'rgba(179, 66, 43, 0.38)', dark: 'rgba(224, 118, 90, 0.45)' },
-  '--dsw-alias-appearance-selected-border': { light: '#505853', dark: '#879189' },
-  '--dsw-alias-appearance-selected-fill': { light: 'rgba(30, 37, 33, 0.08)', dark: 'rgba(236, 238, 232, 0.10)' },
+  '--dsw-alias-appearance-selected-border': { light: '#b3422b', dark: '#e0765a' },
+  '--dsw-alias-appearance-selected-fill': { light: 'rgba(179, 66, 43, 0.06)', dark: 'rgba(224, 118, 90, 0.10)' },
 
   '--dsw-alias-brand-primary': { light: '#b3422b', dark: '#e0765a' },
   '--dsw-alias-brand-primary-invert': { light: '#1e2521', dark: '#eceee8' },
@@ -100,10 +107,10 @@ export const inkstoneTokens = {
   '--dsw-alias-interactive-bg-hover-solid': { light: '#e4e4dc', dark: '#2f3431' },
   '--dsw-alias-interactive-bg-hover-danger': { light: 'rgba(196, 43, 28, 0.07)', dark: 'rgba(242, 90, 90, 0.15)' },
 
-  '--dsw-alias-settings-card-fill': { light: '#fafaf7', dark: '#222623' },
+  '--dsw-alias-settings-card-fill': { light: '#fffefa', dark: '#1c2b2e' },
   '--dsw-alias-settings-card-stroke': { light: 'rgba(30, 37, 33, 0.09)', dark: 'rgba(236, 238, 232, 0.11)' },
-  '--dsw-alias-card-fill': { light: '#fafaf7', dark: '#222623' },
-  '--dsw-alias-card-fill-hover': { light: '#efefea', dark: '#292e2b' },
+  '--dsw-alias-card-fill': { light: '#fffefa', dark: '#1c2b2e' },
+  '--dsw-alias-card-fill-hover': { light: '#eeefe8', dark: '#263a3c' },
   '--dsw-alias-markdown-citation': { light: '#e7e7df', dark: '#2b302d' },
   '--dsw-alias-markdown-code-block': { light: '#f8f8f3', dark: '#1c201d' },
   '--dsw-alias-markdown-code-block-banner': { light: '#efefea', dark: '#222623' },
@@ -130,14 +137,14 @@ export const inkstoneTokens = {
   '--dsw-alias-hovercard-label-tertiary': { light: '#959e97', dark: '#879189' },
   '--dsw-alias-switch-thumb': { light: '#ffffff', dark: '#eceee8' },
 
-  '--dsw-specific-sidebar-fill': { light: '#eaeae3', dark: '#1b1e1c' },
-  '--dsw-specific-sidebar-nav-item-active': { light: '#dfdfd7', dark: '#2b302d' },
+  '--dsw-specific-sidebar-fill': { light: '#efeee7', dark: '#17262a' },
+  '--dsw-specific-sidebar-nav-item-active': { light: '#dfe6df', dark: '#2a4042' },
   '--dsw-specific-sidebar-nav-item-active-accent': { light: 'rgba(179, 66, 43, 0.11)', dark: 'rgba(224, 118, 90, 0.15)' },
   '--dsw-specific-sidebar-right-flash': { light: '#b3422b', dark: '#e0765a' },
-  '--dsw-specific-input-major': { light: '#fcfcf9', dark: '#212522' },
+  '--dsw-specific-input-major': { light: '#fffefa', dark: '#1c2b2e' },
   '--dsw-specific-login-input': { light: '#f4f4ef', dark: '#1c201e' },
-  '--dsw-specific-bubble': { light: '#e6e6de', dark: '#262b28' },
-  '--dsw-specific-bubble-highlight': { light: '#dcdcd2', dark: '#323834' },
+  '--dsw-specific-bubble': { light: '#e9ebe4', dark: '#223437' },
+  '--dsw-specific-bubble-highlight': { light: '#dce2d8', dark: '#31494b' },
   '--dsw-specific-selector': { light: '#edede6', dark: '#2a2f2c' },
   '--dsw-specific-tip': { light: '#ecece4', dark: '#262b28' },
   '--dsw-specific-guide-hero': { light: '#e4e4dc', dark: '#2c312e' },
@@ -145,8 +152,8 @@ export const inkstoneTokens = {
   '--dsw-alias-menu-group-header-fill': { light: 'rgba(244, 244, 239, 0.94)', dark: 'rgba(31, 35, 32, 0.94)' },
   '--dsw-specific-menu': { light: 'rgba(250, 250, 246, 0.86)', dark: 'rgba(31, 35, 32, 0.86)' },
   '--dsw-linear-gradient-think': {
-    light: 'linear-gradient(180deg, #f2f2ed 20%, rgba(242, 242, 237, 0) 100%)',
-    dark: 'linear-gradient(180deg, #161817 20%, rgba(22, 24, 23, 0) 100%)',
+    light: 'linear-gradient(180deg, #f7f6f0 20%, rgba(247, 246, 240, 0) 100%)',
+    dark: 'linear-gradient(180deg, #101c20 20%, rgba(16, 28, 32, 0) 100%)',
   },
   '--dsw-linear-think-select': {
     light: 'linear-gradient(180deg, #eaeae3 20%, rgba(234, 234, 227, 0) 100%)',

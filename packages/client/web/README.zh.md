@@ -39,7 +39,7 @@ kind: "package-library"
 
 ### 启动页
 
-启动页只使用原生 DOM 与本地 CSS，显示文档标题、进度圆弧和已激活的条目数。spinner 及其动画相位会一直保留，直到完整 UI 替换启动页。必需插件导入或激活失败时，可滚动、可选取文字的提示会列出每个未激活插件及原因（缺失服务、导入失败或激活错误），并标出必需项。可选插件的失败只出现在一条控制台警告中，不会阻止应用启动。控制台包含原始导入错误。
+启动页显示文档标题，并按浏览器语言显示加载提示。多个插件集中激活时，计数和小舟平滑推进，不减慢插件加载。展开计数可查看已激活插件。审计通过后，小舟靠岸再切换页面，最多等待 1.5 秒。页面隐藏或开启减少动态效果时跳过等待。必需插件失败时，可滚动、可选取文字的提示立即列出未激活的插件及原因，并标出必需项。可选插件失败只触发一条控制台警告，不计入激活数。控制台保留原始导入错误。
 
 <a id="the-shared-module-table"></a>
 ### 共享模块表
@@ -78,7 +78,7 @@ kind: "package-library"
 
 ### 启动页机制
 
-启动页是原生 DOM 加本地 CSS，其回退字体与颜色匹配加载期间到达的主题 token。`internal/status` 事件驱动一个 spinner 节点；失败的 entry 在审计前不绘制，因为它可能是可选的。hydrate 会保留该节点与动画相位直到应用提交，`fail()` 渲染抛出的原因。React 挂载、slot 渲染与应用组装位于 `ui-renderer`；`ui-layout` 拥有组装后的浏览器标题投影。
+Web 入口打包[启动插画](../ui-brand-inkstone/src/boot.css)，在动态主题加载前即可显示。标题和状态使用当前挂载路径上次缓存的语言，首次访问时使用浏览器语言。原生 DOM 页面根据 `internal/status` 事件更新进度，每个条目只计一次。激活审计决定是否调用 `fail()`。hydrate 会保留进度标记，直到完整应用替换启动页。`ui-renderer` 负责 React 挂载、slot 渲染与应用组装；`ui-layout` 设置组装后的浏览器标题。
 
 启动内核把清单条目创建交给 Client Modules，使启动后的动态图同步继续持有相同的条目身份。初始激活审计只拒绝必需 entry；后续页面本地失败显示在插件页面顶部的同步提示中。
 
@@ -90,7 +90,7 @@ kind: "package-library"
 | [`src/boot.ts`](src/boot.ts) | `AppWebEntry`：模块阶段、启动页、immediately 层级预取、安装窗口拖拽矩形 watcher，随后调用 `bootClient` + `mountClient` |
 | [`src/boot-client.ts`](src/boot-client.ts) | `bootClient` / `assertEntriesActive`：挂载 Loader、每个 manifest 行一个 entry、激活审计 |
 | [`src/mount.ts`](src/mount.ts) | `mountClient`：经 `uiRenderer` 依赖 fiber 完成渲染器交接 |
-| [`src/boot-page.ts`](src/boot-page.ts) | 无框架启动页：spinner、逐 entry 状态、失败渲染 |
+| [`src/boot-page.ts`](src/boot-page.ts) | 无框架启动页：激活进度、插件清单和失败报告 |
 | [`src/platform.ts`](src/platform.ts) | `PLATFORM_MODULES` / `PRELOADED_CLIENT_EXTERNALS`：隐式 external 基座 |
 | [`src/seed.ts`](src/seed.ts) | 启动时交给 loader 的静态模块表：Cordis、Zod 和 `client-store` |
 | [`src/window-drag/regions.ts`](src/window-drag/regions.ts) | darwin app-region 组合模型，以及 `base.css` 减除的交互元素选择器 |

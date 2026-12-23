@@ -22,6 +22,14 @@ export function DocumentTitle({ useSessions, usePanelInfo, productTitle }: Docum
     return !showSessionTitle || current === undefined ? undefined : state.byId[current]?.title
   })
   useEffect(() => {
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"][data-inkstone]')
+    if (manifest === null) return
+    const apple = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')
+    if (apple !== null) apple.content = productTitle
+    const href = document.documentElement.lang === 'zh-CN' ? './manifest.zh.webmanifest' : './manifest.webmanifest'
+    if (manifest.getAttribute('href') !== href) manifest.setAttribute('href', href)
+  }, [productTitle])
+  useEffect(() => {
     document.title = title === undefined ? productTitle : `${title} — ${productTitle}`
     return () => { document.title = productTitle }
   }, [productTitle, title])

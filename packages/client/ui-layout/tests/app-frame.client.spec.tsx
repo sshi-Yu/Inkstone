@@ -107,7 +107,7 @@ function mountFrame(windowWidth = frameWidth, content?: AppFrameProps['renderSlo
       useWorkspaces={sel => sel(workspaceState)}
       {...allowAllAccess}
       {...responsiveHooks()} {...themeHooks()}
-      t={key => key === 'brand.localBuild' ? 'DSH Local Build' : key}
+      t={key => key === 'brand.localBuild' ? 'DSH Local Build' : key === 'brand.inkstone' ? '砚台' : key}
     />
   )
   const utils = render(element())
@@ -212,6 +212,13 @@ describe('AppFrame', () => {
   it('localizes the product title without a configured build title', () => {
     mountFrame()
     expect(document.title).toBe('DSH Local Build')
+  })
+
+  it('localizes only the product suffix of a user-named session', () => {
+    vi.stubEnv('DSH_CLIENT_TITLE', 'Inkstone')
+    selectedSessionTitle = 'Inkstone notes'
+    mountFrame()
+    expect(document.title).toBe('Inkstone notes — 砚台')
   })
 
   it('follows the selected durable Session title', () => {

@@ -63,7 +63,7 @@ Account notification polling and presentation belong to [ui-account-notification
 <a id="desktop-onboarding"></a>
 ### Desktop onboarding
 
-While the desktop checks the account and reads settings, one centered status covers the workspace. It shows the theme’s mark, the configured title and a localized loading message. Reduced motion keeps the ring still. Once the checks finish, the workspace or the first unfinished step appears without a minimum display time.
+While the desktop checks the account and reads settings, the startup landscape, moored ferry, seal and title stay in place. The waiting screen and first-run steps share the localized product name. A localized status fades in after 120 ms. Reduced motion shows it immediately and keeps the ferry still. Once the checks finish, the workspace or the first unfinished step appears without a minimum display time.
 
 The Desktop preload marker enables the introduction after account credentials are stored. Progress belongs to the local Host settings document, not the Platform account: unfinished steps resume after restart, and completing or skipping the flow prevents another run on that installation. Browser clients do not mount it. API-key presence comes from the native welcome backend through the boolean-only Desktop preload bridge, using the same credential discovery as login. A signed-out installation with a configured model API key bypasses the pages and applies standard process, detailed usage, and enabled Coding Tools.
 

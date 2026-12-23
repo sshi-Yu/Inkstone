@@ -1,9 +1,6 @@
 /**
- * Appearance preference row registered into the General section item slot
- * (figma 501:30012 'Frame 2117131228'): title + three preference cubes.
- * Registered by this package — the theme feature owns its own settings
- * surface. Selection follows the persisted preference, never the resolved
- * active theme.
+ * The General settings previews always show both palettes. Selection follows
+ * the saved preference, even when the system switches palettes.
  */
 import clsx from 'clsx'
 import {
@@ -27,7 +24,6 @@ export type AppearanceRowComponentProps =
   PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createAppearanceRowStore>>
   & PropsLocale<'settings.theme'> & AppearanceRowInjected
 
-/** Cube order and icons (figma 501:30015-30017: Light, Dark, System). */
 const CUBES: readonly { id: ThemePreference; labelKey: ThemeKey; Icon: typeof IconLightOutlineMedium }[] = [
   { id: 'light', labelKey: 'appearance.light', Icon: IconLightOutlineMedium },
   { id: 'dark', labelKey: 'appearance.dark', Icon: IconDarkOutlineMedium },
@@ -53,8 +49,11 @@ export function AppearanceRow({ t, setTheme, useStore }: AppearanceRowComponentP
             aria-pressed={preference === id}
             onClick={() => { setTheme(id) }}
           >
-            <Icon />
-            {t(labelKey)}
+            <span className={css.preview} data-preference={id} aria-hidden="true" />
+            <span className={css.caption}>
+              <Icon />
+              {t(labelKey)}
+            </span>
           </button>
         ))}
       </div>

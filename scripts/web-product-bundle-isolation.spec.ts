@@ -98,6 +98,24 @@ describe('default Web bundle input isolation', () => {
     await expect(fixture().run()).resolves.toMatchObject({ output })
   })
 
+  it('checks the emitted SVG behind a CSS fragment and still rejects missing artwork', async () => {
+    const test = fixture()
+    test.write('apps/web/src/main.js', 'import "./theme.css"')
+    test.write('apps/web/src/theme.css', '.boot { background: url("./river.svg?no-inline#night") }')
+    test.write('apps/web/src/river.svg', '<svg xmlns="http://www.w3.org/2000/svg"><g id="night"/></svg>')
+    const source: unknown = expect.stringContaining('.svg#night')
+    const output: unknown = expect.arrayContaining([expect.objectContaining({ source })])
+    await expect(test.run()).resolves.toMatchObject({ output })
+    await expect(test.run({ plugins: [...productWebBundleIsolation(test.root, test.web), {
+      name: 'fixture-missing-svg',
+      generateBundle(_options: object, bundle: Record<string, object>) {
+        for (const file of Object.keys(bundle)) {
+          if (file.endsWith('.svg')) Reflect.deleteProperty(bundle, file)
+        }
+      },
+    }] })).rejects.toThrow(/referenced output assets\/river-.*\.svg is missing/)
+  })
+
   it.each([
     ['static import', 'import "../../../packages/experimental/prototype/index.js"'],
     ['dynamic import', 'void import("../../../packages/experimental/prototype/index.js")'],

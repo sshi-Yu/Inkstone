@@ -124,10 +124,10 @@ export function DesktopOnboarding({
   const continueFromPurpose = useCallback((): void => { click('next'); purposeNext() }, [click, purposeNext])
   const finishFromProcess = useCallback((): void => { click('next'); void complete('completed') }, [click, complete])
   if (loading) return <OnboardingSurface>
-    <div className={css.loading} data-onboarding-loading="">
-      <span className={css.loadingMark} aria-hidden="true" />
-      {process.env.DSH_CLIENT_TITLE && <span className={css.loadingName}>{process.env.DSH_CLIENT_TITLE}</span>}
-      <span className={css.loadingStatus} role="status">{t('onboardingLoading')}</span>
+    <div className={css.loading} data-onboarding-loading="" data-dsh-startup="" lang={locale}>
+      <span data-startup-scene="" aria-hidden="true" />
+      {process.env.DSH_CLIENT_TITLE && <span data-startup-title="">{t('onboardingBrand')}</span>}
+      <span className={css.loadingStatus} data-startup-status="" role="status">{t('onboardingLoading')}</span>
     </div>
   </OnboardingSurface>
   if (!state.visible || pageName === undefined) return null
