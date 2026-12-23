@@ -4,7 +4,7 @@
  * @see [Header actions](../../../README.md#header-actions)
  */
 import {
-  type ComponentProps, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState,
+  type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState,
 } from 'react'
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
@@ -1128,6 +1128,7 @@ export function WorkspaceBrowser({
     hasMore: false,
   })
   const searchRoot = useRef<HTMLDivElement | null>(null)
+  const searchButton = useRef<HTMLButtonElement | null>(null)
   const searchInput = useRef<HTMLInputElement | null>(null)
   // The list area is this section's own vertical scroller; the sidebar hands wheel
   // scrolling over its viewport to it once the navigation has moved away.
@@ -1135,6 +1136,40 @@ export function WorkspaceBrowser({
   const focusSearch = useCallback(() => {
     searchInput.current?.focus({ preventScroll: true })
   }, [])
+  function navigateRows(event: KeyboardEvent<HTMLDivElement>): void {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const { key, target } = event
+    const field = target === searchInput.current
+    if (field && key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      setQuery('')
+      changeSearchExpanded(false)
+      searchButton.current?.focus({ preventScroll: true })
+      return
+    }
+    if (field && key !== 'ArrowDown' && !(key === 'Enter' && normalizedQuery !== '')) return
+    if (!field && !['ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(key)) return
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-sidebar-list-area] [role="tree"] :is([role="treeitem"], [data-row-key^="overflow:"])')]
+    const index = rows.findIndex(row => row === target)
+    if (!field && index < 0) return
+    if (key === 'Enter') {
+      event.preventDefault()
+      if (!event.repeat) rows[0]?.click()
+      return
+    }
+    if (key === 'Escape' || (key === 'ArrowUp' && index === 0)) {
+      if (!searchExpanded) return
+      event.preventDefault()
+      event.stopPropagation()
+      focusSearch()
+      return
+    }
+    const next = key === 'Home' ? rows[0] : key === 'End' ? rows.at(-1) : rows[index + (key === 'ArrowDown' ? 1 : -1)]
+    if (next === undefined) return
+    event.preventDefault()
+    next.focus()
+  }
   // Section-header ＋ opens the picker menu (same popover in wide and rail
   // states; the menu anchors on this button).
   const wsPickerOpen = shortcutState.addRequested
@@ -1261,7 +1296,7 @@ export function WorkspaceBrowser({
   }, [closeAddWorkspace, startSession])
   const closePicker = useCallback((): void => { closeAddWorkspace() }, [closeAddWorkspace])
   return (
-    <div className={clsx(css.root, !wide && css.rail)}>
+    <div className={clsx(css.root, !wide && css.rail)} onKeyDown={navigateRows}>
       <div className={clsx(css.sectionHeader, wide && searchSpacingMotionEnabled && css.searchSpacingMotion)} data-sidebar-workspace-header="">
         {wide && (
           <span className={clsx(css.sectionLabel, css.wide, searchExpanded && css.sectionLabelHidden)}>
@@ -1281,6 +1316,7 @@ export function WorkspaceBrowser({
             >
               <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys} side="bottom" delayMs={500} disabled={searchExpanded} portal>
                 <button
+                  ref={searchButton}
                   type="button"
                   className={css.searchButton}
                   aria-label={t('search.sessions.aria')}
@@ -1302,11 +1338,6 @@ export function WorkspaceBrowser({
                 value={query}
                 tabIndex={searchExpanded ? 0 : -1}
                 onChange={(e) => { setQuery(sanitizeSearchQuery(e.target.value)) }}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return
-                  setQuery('')
-                  changeSearchExpanded(false)
-                }}
               />
               {searchExpanded && (
                 <button

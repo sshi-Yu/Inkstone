@@ -3,7 +3,7 @@
  * right-click. Suppress hover cards while the corresponding menu is open.
  * @see [Hover cards](../../../README.md#hover-cards)
  */
-import { useCallback, useEffect, useId, useRef, type MouseEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
@@ -185,6 +185,15 @@ function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { 
   return <ProjectRow {...props} actions={actions} />
 }
 
+function activateRow(event: KeyboardEvent<HTMLElement>, activate: () => void, expanded?: boolean): void {
+  if (event.target !== event.currentTarget || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const toggle = (event.key === 'ArrowRight' && expanded === false) || (event.key === 'ArrowLeft' && expanded === true)
+  if (!toggle && event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  activate()
+}
+
 function ProjectRow({
   group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
   renderFactorySlot, useContextMenuOpener, useContextMenu,
@@ -195,7 +204,7 @@ function ProjectRow({
   const row = group
   // The ungrouped bucket has no workspace title: its label is dictionary copy.
   const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
-  const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
+  const active = containsCurrentDescendant || group.containsCurrent
   // The row's gesture and its button share one opener id, so a menu for the
   // same Workspace opened elsewhere leaves this row unchanged.
   const menuOpener = useId()
@@ -209,10 +218,13 @@ function ProjectRow({
       data-row-key={`workspace:${group.key}`}
       role="treeitem"
       aria-expanded={row.expanded}
+      tabIndex={0}
       onClick={onToggle}
       {...getTriggerProps(workspaceMenuTarget === undefined
         ? undefined
-        : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } }, undefined, menuOpener)}
+        : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } }, {
+        onKeyDown: (event) => { activateRow(event, onToggle, row.expanded) },
+      }, menuOpener)}
       draggable={drag !== undefined}
       onDragStart={drag === undefined
         ? undefined
@@ -446,6 +458,8 @@ export function SearchResultItem({
       role="treeitem"
       aria-selected={selected}
       aria-description={result.archived ? t('toast.archivedNotOpenable') : undefined}
+      tabIndex={0}
+      onKeyDown={(event) => { activateRow(event, () => { onOpen(result.id) }) }}
       onClick={() => { onOpen(result.id) }}
     >
       <span className={css.searchResultHeading}>
@@ -595,12 +609,9 @@ export function SessionNodeItem({
       tabIndex={0}
 
       onClick={() => { onOpen(node.id) }}
-      {...getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } }, { onKeyDown: (event) => {
-        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-        event.preventDefault()
-        onOpen(node.id)
-      } }, menuOpener)}
+      {...getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } }, {
+        onKeyDown: (event) => { activateRow(event, () => { onOpen(node.id) }) },
+      }, menuOpener)}
       onPointerEnter={marquee.onPointerEnter}
       onPointerLeave={marquee.onPointerLeave}
       draggable={draggable}
