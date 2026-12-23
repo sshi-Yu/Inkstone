@@ -194,6 +194,88 @@ describe('ReviewTab', () => {
     }
   }
 
+  it('steps through a turn without wrapping, preserving view choices and menu keyboard control', () => {
+    const { view, injected, summaries, store } = mount({ params: { index: 2 } })
+    act(() => { summaries.state.set({ [SUMMARY_URL]: summary }) })
+    const selector = view.getByRole('button', { name: en['review.selectFile'] })
+    const previous = view.getByRole('button', { name: en['review.previousFile'] })
+    const next = view.getByRole('button', { name: en['review.nextFile'] })
+    fireEvent.click(view.getByRole('button', { name: en['review.splitAria'] }))
+    fireEvent.click(view.getByRole('button', { name: en['review.wrapAria'] }))
+    expect(selector.getAttribute('aria-description')).toBe('notes.txt · 3/4')
+    fireEvent.click(next)
+    expect(next.hasAttribute('disabled')).toBe(true)
+    expect(selector.getAttribute('data-review-file')).toBe('logo.png')
+    fireEvent.keyDown(selector, { key: 'ArrowRight' })
+    fireEvent.keyDown(selector, { key: 'Home', ctrlKey: true })
+    expect(store.getSnapshot().byTab[TAB]?.index).toBe(3)
+    fireEvent.click(previous)
+    fireEvent.keyDown(selector, { key: 'ArrowLeft' })
+    expect(injected.loadChangesDiff).toHaveBeenLastCalledWith('viewed', 5, 1)
+    fireEvent.keyDown(selector, { key: 'Home' })
+    expect(previous.hasAttribute('disabled')).toBe(true)
+    fireEvent.keyDown(selector, { key: 'ArrowRight' })
+    expect(view.getByText('2/4')).toBeTruthy()
+    fireEvent.keyDown(selector, { key: 'End' })
+    fireEvent.click(selector)
+    fireEvent.keyDown(selector, { key: 'Home' })
+    expect(store.getSnapshot().byTab[TAB]).toMatchObject({ index: 3, split: false, wrap: true })
+  })
+
+  it.each([true, false])('cycles between visible changes in each column even when all hunks fit (split=%s)', (split) => {
+    const { view, summaries, diffs } = mount({})
+    act(() => {
+      summaries.state.set({ [SUMMARY_URL]: summary })
+      diffs.state.set({ [changesDiffUrl(SESSION, 5, 0)]: text })
+    })
+    if (!split) fireEvent.click(view.getByRole('button', { name: en['review.splitAria'] }))
+    const selected = () => [...view.container.querySelectorAll('[data-review-target]')].map(header => header.textContent)
+    const next = view.getByRole('button', { name: en['review.nextChange'] })
+    const previous = view.getByRole('button', { name: en['review.previousChange'] })
+    fireEvent.click(next)
+    expect(selected()).toEqual(Array.from({ length: split ? 2 : 1 }, () => '@@ -10,1 +11,1 @@'))
+    fireEvent.click(previous)
+    fireEvent.click(previous)
+    expect(selected()).toEqual(Array.from({ length: split ? 2 : 1 }, () => '@@ -20,1 +22,0 @@'))
+  })
+
+  it.each([true, false])('restores each file’s scroll offsets after a pending or cached comparison (split=%s)', (split) => {
+    const { view, summaries, diffs } = mount({})
+    const first = changesDiffUrl(SESSION, 5, 0)
+    const second = changesDiffUrl(SESSION, 5, 1)
+    act(() => {
+      summaries.state.set({ [SUMMARY_URL]: { ...summary, files: [summary.files[0]!, summary.files[2]!] } })
+      diffs.state.set({ [first]: text })
+    })
+    if (!split) fireEvent.click(view.getByRole('button', { name: en['review.splitAria'] }))
+    const selector = view.getByRole('button', { name: en['review.selectFile'] })
+    const panes = () => [...view.container.querySelectorAll<HTMLElement>(split ? '[data-diff-side]' : '[data-review-view]')]
+    expect(panes()).toHaveLength(split ? 2 : 1)
+    panes().forEach((pane, index) => { pane.scrollTop = 310; pane.scrollLeft = 60 - index * 20 })
+    fireEvent.keyDown(selector, { key: 'ArrowRight' })
+    expect(panes()).toHaveLength(0)
+    act(() => { diffs.state.set({ [first]: text, [second]: { ...text, path: 'notes.txt', display: 'notes.txt' } }) })
+    for (const pane of panes()) {
+      expect(pane.scrollTop).toBe(0)
+      pane.scrollTop = 90
+    }
+    fireEvent.keyDown(selector, { key: 'ArrowLeft' })
+    expect(panes().map(pane => pane.scrollTop)).toEqual(split ? [310, 310] : [310])
+    expect(panes().map(pane => pane.scrollLeft)).toEqual(split ? [60, 40] : [60])
+    fireEvent.keyDown(selector, { key: 'ArrowRight' })
+    expect(panes().map(pane => pane.scrollTop)).toEqual(split ? [90, 90] : [90])
+  })
+
+  it('keeps the single-file selector without step controls or position text', () => {
+    const { view, summaries } = mount({})
+    act(() => { summaries.state.set({ [SUMMARY_URL]: { ...summary, files: summary.files.slice(0, 1) } }) })
+    expect(view.queryByRole('button', { name: en['review.nextFile'] })).toBeNull()
+    expect(view.queryByRole('button', { name: en['review.previousFile'] })).toBeNull()
+    const selector = view.getByRole('button', { name: en['review.selectFile'] })
+    expect(selector.getAttribute('aria-description')).toBe('src/app/main.ts')
+    expect(fireEvent.keyDown(selector, { key: 'End' })).toBe(true)
+  })
+
   it('reads the summary, opens on the navigated file, and switches files through the selector', () => {
     const summaries = new ChangesSummaryStore()
     const diffs = new ChangesDiffStore()

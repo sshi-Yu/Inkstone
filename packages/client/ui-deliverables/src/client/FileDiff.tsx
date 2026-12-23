@@ -1,6 +1,6 @@
 /** Shared file comparison for the turn-tail hover preview and Sidebar review. */
 import { useMemo, useRef } from 'react'
-import type { ReactNode, UIEvent } from 'react'
+import type { ReactNode, RefCallback, UIEvent } from 'react'
 import { Button, languageForPath, useCodeHighlighter } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CodeHighlighter, HighlightSpan } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -135,11 +135,12 @@ function noteOf(diff: Extract<ChangesDiff, { kind: 'text' }>): 'diff.created' | 
 /**
  * Render a file comparison with the same states and highlighting in previews and review tabs.
  * Addition-only and deletion-only comparisons use one column without changing the requested layout.
- * @param props - comparison state, layout choices, retry action, and localized copy.
+ * @param props - comparison state, layout choices, optional scroll owner, retry action, and localized copy.
  * @returns the comparison or its loading, unavailable, or error state.
  */
-export function FileDiff({ state, split, wrap, retry, t }: {
+export function FileDiff({ state, split, wrap, retry, t, viewRef }: {
   state: ChangesDiffState | undefined
+  viewRef?: RefCallback<HTMLDivElement>
   split: boolean
   wrap: boolean
   retry: () => void
@@ -154,7 +155,7 @@ export function FileDiff({ state, split, wrap, retry, t }: {
   const hasAdditions = state.hunks.some(hunk => hunk.lines.some(line => line.startsWith('+')))
   const hasDeletions = state.hunks.some(hunk => hunk.lines.some(line => line.startsWith('-')))
   const oneSided = hasAdditions !== hasDeletions
-  return <TextDiff diff={state} split={split && !oneSided} wrap={wrap} t={t} />
+  return <TextDiff diff={state} split={split && !oneSided} wrap={wrap} t={t} viewRef={viewRef} />
 }
 
 /** The kind a paired row carries: a deletion or addition on either side, otherwise context. */
@@ -218,13 +219,18 @@ function SplitColumns({ hunks, highlights }: { hunks: readonly WorkspaceDiffHunk
 }
 
 /** The hunks of a text comparison with their line numbers, unified or side by side. */
-function TextDiff({ diff, split, wrap, t }: { diff: Extract<ChangesDiff, { kind: 'text' }>; split: boolean; wrap: boolean } & PropsLocale<typeof NS>): ReactNode {
+function TextDiff({ diff, split, wrap, t, viewRef }: {
+  diff: Extract<ChangesDiff, { kind: 'text' }>
+  split: boolean
+  wrap: boolean
+  viewRef: RefCallback<HTMLDivElement> | undefined
+} & PropsLocale<typeof NS>): ReactNode {
   const note = noteOf(diff)
   const { hunks, truncated } = useMemo(() => renderedHunks(diff.hunks), [diff.hunks])
   const highlighter = useCodeHighlighter(languageForPath(diff.path))
   const highlights = useMemo(() => hunks.map(hunk => hunkHighlights(hunk, highlighter)), [hunks, highlighter])
   return (
-    <div className={css.body} data-review-view={split ? 'split' : 'unified'} data-review-wrap={wrap || undefined}>
+    <div ref={viewRef} className={css.body} data-review-view={split ? 'split' : 'unified'} data-review-wrap={wrap || undefined}>
       {note !== undefined && <p className={css.note} data-diff-note={hunks.length === 0 ? 'empty' : 'metadata'}>{t(note)}</p>}
       {diff.coarse && <p className={css.note} data-diff-coarse>{t('diff.coarse')}</p>}
       {truncated && <p className={css.note} data-diff-truncated>{t('diff.truncated', { count: String(MAX_RENDERED_LINES) })}</p>}

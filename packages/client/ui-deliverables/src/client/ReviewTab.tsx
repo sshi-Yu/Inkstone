@@ -4,10 +4,11 @@
  * side, wrapped or scrolling, and controls to open the file itself.
  */
 import { selectSessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  IconChevronDownOutlineRegular, IconCompareSplitOutlineRegular, IconInspectOutlineRegular,
+  IconChevronDownOutlineRegular, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconChevronUpOutlineRegular,
+  IconCompareSplitOutlineRegular, IconInspectOutlineRegular,
   IconNowrapFillRegular, IconWrapFillRegular, Menu, PathLabel, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -21,7 +22,7 @@ import type { PresentedOpenController } from './present-open.ts'
 import type { ChangesReviewParams } from './review-definition.ts'
 import type { createReviewStore } from './review-store.ts'
 import type { NS } from './locales.ts'
-import { FileDiff } from './FileDiff.tsx'
+import { FileDiff, renderedHunks } from './FileDiff.tsx'
 import diffCss from './FileDiff.module.css'
 import css from './ReviewTab.module.css'
 
@@ -112,6 +113,51 @@ export function ReviewTab({
   const native = host !== null && host !== 'error' && host.available && phase !== 'nativeUnavailable'
   const summaryState = summary === undefined || summary === 'loading' ? 'loading' : summary === 'missing' ? 'missing' : 'ready'
   const closeMenu = useCallback((): void => { setMenuOpen(false) }, [])
+  const multiple = files.length > 1
+  const hunkCount = useMemo(() => typeof diffState === 'object' && diffState.kind === 'text' && diffState.hunks.length > 1
+    ? renderedHunks(diffState.hunks).hunks.length : 0, [diffState])
+  const comparison = useRef<HTMLDivElement | null>(null)
+  const lastJump = useRef<{ index: number; top: number } | undefined>(undefined)
+  const jump = (step: -1 | 1): void => {
+    const view = comparison.current
+    if (!view) return
+    const sides = [...view.querySelectorAll<HTMLElement>('[data-diff-side]')]
+    const primary = sides[0] ?? view
+    const headers = [...primary.querySelectorAll<HTMLElement>('[data-diff-hunk-header]')]
+    const origin = primary.getBoundingClientRect().top
+    const offsets = headers.map(header => header.getBoundingClientRect().top - origin)
+    const previous = lastJump.current
+    const current = previous?.top === primary.scrollTop ? previous.index
+      : primary.scrollTop === 0 ? 0 : Math.max(0, offsets.findLastIndex(offset => offset <= 1))
+    const target = (current + step + headers.length) % headers.length
+    const offset = offsets[target]
+    if (offset === undefined) return
+    const top = target === 0 ? 0 : primary.scrollTop + offset
+    for (const pane of sides.length ? sides : [view]) {
+      pane.scrollTop = top
+      pane.querySelector('[data-review-target]')?.removeAttribute('data-review-target')
+      pane.querySelectorAll('[data-diff-hunk-header]')[target]?.setAttribute('data-review-target', '')
+    }
+    lastJump.current = { index: target, top: primary.scrollTop }
+  }
+  const positions = useRef(new Map<number, { top: number; left: number }[]>())
+  const rememberView = useCallback((view: HTMLDivElement | null) => {
+    if (view === null) return
+    comparison.current = view
+    const elements = [view, ...view.querySelectorAll<HTMLElement>('[data-diff-side]')]
+    const saved = positions.current.get(index)
+    elements.forEach((element, at) => {
+      const offset = saved?.[at]
+      if (offset === undefined) return
+      element.scrollTop = offset.top
+      element.scrollLeft = offset.left
+    })
+    return () => {
+      comparison.current = null
+      lastJump.current = undefined
+      positions.current.set(index, elements.map(element => ({ top: element.scrollTop, left: element.scrollLeft })))
+    }
+  }, [index, split, wrap])
   const selectFile = useCallback((id: string): void => {
     actions.selected(tab.id, Number(id))
     setMenuOpen(false)
@@ -119,12 +165,28 @@ export function ReviewTab({
   const retryDiff = useCallback((): void => { void loadChangesDiff(sessionId, seq, index) }, [loadChangesDiff, sessionId, seq, index])
   return (
     <div className={`${diffCss.root} ${css.root}`} data-changes-review data-review-state={summaryState}>
-      <div className={diffCss.header}>
+      <div className={css.toolbar}>
         {file === undefined
           ? <span className={css.selectorLabel}>{t('review.title', { turn: String(coordinates.turn) })}</span>
           : <Menu className={css.selector} open={menuOpen} autoFocus portal align="start" dense onClose={closeMenu}
             anchor={<button type="button" className={css.selectorButton} aria-haspopup="menu" aria-expanded={menuOpen}
               aria-label={t('review.selectFile')} title={file.display} data-review-file={file.path}
+              aria-description={multiple ? `${file.display} · ${index + 1}/${files.length}` : file.display}
+              aria-keyshortcuts={multiple ? 'ArrowLeft ArrowRight Home End' : undefined}
+              onKeyDown={(event) => {
+                if (menuOpen || !multiple || event.defaultPrevented || event.nativeEvent.isComposing) return
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+                let next: number
+                switch (event.key) {
+                  case 'ArrowLeft': next = index - 1; break
+                  case 'ArrowRight': next = index + 1; break
+                  case 'Home': next = 0; break
+                  case 'End': next = files.length - 1; break
+                  default: return
+                }
+                event.preventDefault()
+                if (next !== index && files[next] !== undefined) actions.selected(tab.id, next)
+              }}
               onClick={() => { setMenuOpen(value => !value) }}>
               <PathLabel path={file.display} />
               <IconChevronDownOutlineRegular size={12} />
@@ -136,7 +198,34 @@ export function ReviewTab({
             selectedId={String(index)}
             onSelect={selectFile} />}
         {file !== undefined && <span className={css.counts}><Counts file={file} t={t} /></span>}
+        {multiple && <span className={css.navigation}>
+          <Tooltip label={t('review.previousFile')} side="bottom" delayMs={500}>
+            <button type="button" className={css.step} aria-label={t('review.previousFile')} disabled={index === 0}
+              onClick={() => { actions.selected(tab.id, index - 1) }}>
+              <IconChevronLeftOutlineRegular size={14} />
+            </button>
+          </Tooltip>
+          <span className={css.position} aria-live="polite" aria-atomic="true">{index + 1}/{files.length}</span>
+          <Tooltip label={t('review.nextFile')} side="bottom" delayMs={500}>
+            <button type="button" className={css.step} aria-label={t('review.nextFile')} disabled={index === files.length - 1}
+              onClick={() => { actions.selected(tab.id, index + 1) }}>
+              <IconChevronRightOutlineRegular size={14} />
+            </button>
+          </Tooltip>
+        </span>}
         <span className={css.tools}>
+          {hunkCount > 1 && <>
+            <Tooltip label={t('review.previousChange')} side="bottom" delayMs={500}>
+              <button type="button" className={css.step} aria-label={t('review.previousChange')} onClick={() => { jump(-1) }}>
+                <IconChevronUpOutlineRegular size={14} />
+              </button>
+            </Tooltip>
+            <Tooltip label={t('review.nextChange')} side="bottom" delayMs={500}>
+              <button type="button" className={css.step} aria-label={t('review.nextChange')} onClick={() => { jump(1) }}>
+                <IconChevronDownOutlineRegular size={14} />
+              </button>
+            </Tooltip>
+          </>}
           <Tooltip label={t(split ? 'review.unified' : 'review.split')} side="bottom" delayMs={500}>
             <button type="button" className={css.tool} aria-pressed={split} aria-label={t('review.splitAria')} data-review-tool="split"
               onClick={() => { actions.toggledSplit(tab.id) }}>
@@ -164,7 +253,7 @@ export function ReviewTab({
       </div>
       {summaryState === 'loading' && <p className={diffCss.status} role="status">{t('diff.loading')}</p>}
       {summaryState === 'missing' && <p className={diffCss.status}>{t('diff.missing')}</p>}
-      {file !== undefined && <FileDiff state={diffState} split={split} wrap={wrap} t={t}
+      {file !== undefined && <FileDiff key={index} viewRef={rememberView} state={diffState} split={split} wrap={wrap} t={t}
         retry={retryDiff} />}
     </div>
   )
