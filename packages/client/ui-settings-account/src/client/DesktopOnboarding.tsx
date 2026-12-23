@@ -24,7 +24,7 @@ const onboardingPages = {
 
 /**
  * @param props - durable choices, account state, localized copy and the shared recharge page channel.
- * @returns the active first-run page.
+ * @returns the settings wait screen or the active first-run page.
  */
 export function DesktopOnboarding({
   state, account, openPlatformPage, update, complete, retry, t, locale, colorScheme, track, exiting = false, reducedMotion,
@@ -39,7 +39,8 @@ export function DesktopOnboarding({
   const progress = state.progress
   const targetStep = progress.step
   const [step, setStep] = useState(targetStep)
-  const busy = state.status === 'loading' || state.status === 'saving' || exiting || step !== targetStep
+  const loading = state.status === 'loading'
+  const busy = loading || state.status === 'saving' || exiting || step !== targetStep
   useEffect(() => {
     if (step === targetStep) return
     const element = page.current
@@ -53,7 +54,7 @@ export function DesktopOnboarding({
     })
     return () => { animation.cancel() }
   }, [targetStep, step, state.visible])
-  useEffect(() => { heading.current?.focus() }, [step])
+  useEffect(() => { heading.current?.focus() }, [step, loading])
   const pageName = onboardingPages[step]
   const shownPage = useRef<string | null>(null)
   useEffect(() => {
@@ -61,18 +62,17 @@ export function DesktopOnboarding({
       shownPage.current = null
       return
     }
-    if (state.status === 'loading') return
-    if (shownPage.current === pageName) return
+    if (loading || shownPage.current === pageName) return
     shownPage.current = pageName
     track?.('onboarding_page_view', { page_name: pageName })
-  }, [state.visible, state.status, step, pageName, exiting, track])
+  }, [state.visible, loading, step, pageName, exiting, track])
   const shownPopup = useRef<string | null>(null)
   useEffect(() => {
-    if (dialog === null || !state.visible || state.status === 'loading' || step === 'done') { shownPopup.current = null; return }
+    if (dialog === null || !state.visible || loading || step === 'done') { shownPopup.current = null; return }
     if (shownPopup.current === dialog) return
     shownPopup.current = dialog
     track?.('onboarding_popup_view', { popup_name: dialog === 'skip' ? 'skip_setting' : 'skip_charge' })
-  }, [dialog, track, state.visible, state.status, step])
+  }, [dialog, track, state.visible, loading, step])
   // Handlers are memoized above the early returns their hooks must precede, so each one
   // re-checks the state an early return would have narrowed.
   const go = useCallback((next: 'welcome' | 'credit' | 'purpose' | 'process'): void => { void update({ step: next }) }, [update])
@@ -123,8 +123,12 @@ export function DesktopOnboarding({
   const laterCredit = useCallback((): void => { click('later'); later() }, [click, later])
   const continueFromPurpose = useCallback((): void => { click('next'); purposeNext() }, [click, purposeNext])
   const finishFromProcess = useCallback((): void => { click('next'); void complete('completed') }, [click, complete])
-  if (state.visible && state.status === 'loading') return <OnboardingSurface>
-    <div className={css.loading} role="status">{t('onboardingLoading')}</div>
+  if (loading) return <OnboardingSurface>
+    <div className={css.loading} data-onboarding-loading="">
+      <span className={css.loadingMark} aria-hidden="true" />
+      {process.env.DSH_CLIENT_TITLE && <span className={css.loadingName}>{process.env.DSH_CLIENT_TITLE}</span>}
+      <span className={css.loadingStatus} role="status">{t('onboardingLoading')}</span>
+    </div>
   </OnboardingSurface>
   if (!state.visible || pageName === undefined) return null
   return <>

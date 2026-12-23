@@ -1,5 +1,6 @@
 /** Reversible Inkstone color and motion values for the shared Web and Desktop workbench. */
 import type { ThemeTokenModes, ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/client'
+import mark from './assets/mark-v2.svg'
 
 function shared(value: string): ThemeTokenModes {
   return { light: value, dark: value }
@@ -7,6 +8,7 @@ function shared(value: string): ThemeTokenModes {
 
 /** Values applied by the Inkstone layer in each color scheme. */
 export const inkstoneTokens = {
+  '--dsh-brand-mark': { light: `url("${mark}")`, dark: `url("${mark}#night")` },
   '--dsh-ease-out': shared('cubic-bezier(0.23, 1, 0.32, 1)'),
   '--dsh-duration-press': shared('120ms'),
   '--dsh-duration-fast': shared('140ms'),

@@ -32,6 +32,8 @@ The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inks
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 
+The `--dsh-brand-mark` theme token supplies the compact mountain and sun to the desktop settings wait screen. It uses the same local SVG and dark variant as the sidebar.
+
 <details>
 <summary>Implementation internals — click to expand</summary>
 

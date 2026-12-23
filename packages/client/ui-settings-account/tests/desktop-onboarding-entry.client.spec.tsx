@@ -70,6 +70,10 @@ function mount(initiallyDone = false, initiallyLoading = false, reducedMotion = 
   return {
     unmount: view.unmount,
     setVisible,
+    signedInWhileLoading() {
+      state = { ...state, visible: true }
+      view.rerender(element())
+    },
     resolve() {
       state = { ...state, status: 'ready', visible: !initiallyDone }
       view.rerender(element())
@@ -182,6 +186,19 @@ it.each([false, true])('covers the workspace until initial onboarding eligibilit
   expect(screen.queryByRole('status')).toBeNull()
   expect(appRoot.inert).toBe(!done)
   if (!done) expect(screen.getByRole('button', { name: zh.onboardingStart })).toBeTruthy()
+})
+
+it('keeps one loading status as the account arrives and focuses the first step only after settings resolve', () => {
+  const view = mount(false, true)
+  const status = screen.getByRole('status')
+  expect(status.closest('[data-onboarding-loading]')).not.toBeNull()
+  view.signedInWhileLoading()
+  expect(screen.getByRole('status')).toBe(status)
+  expect(screen.queryByRole('heading')).toBeNull()
+  expect(appRoot.inert).toBe(true)
+  view.resolve()
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('heading'))
 })
 
 it('keeps one document portal from loading to the first step, whose mount effects reach its page', () => {

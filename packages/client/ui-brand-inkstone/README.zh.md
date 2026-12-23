@@ -32,6 +32,8 @@ kind: "package-reference"
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
+桌面端加载设置时，通过主题变量 `--dsh-brand-mark` 显示山日标识，与侧栏共用本地 SVG 和深色版本。
+
 <details>
 <summary>实现细节——点击展开</summary>
 

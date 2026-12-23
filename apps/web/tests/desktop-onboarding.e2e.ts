@@ -235,6 +235,55 @@ describe.skipIf(MODE === 'record')('web e2e: App-only desktop onboarding', () =>
     await page.setViewportSize({ width: 1280, height: 840 })
   }
 
+  it('centers a single desktop loading status until settings arrive and honors reduced motion', async () => {
+    page = await desktopPage()
+    onTestFailed(() => saveFailureShot(page, 'desktop-loading'))
+    const pending = Promise.withResolvers<undefined>()
+    await page.route('**/api/settings/describe', async (route) => {
+      await pending.promise
+      await route.continue()
+    })
+    const loading = page.locator('[data-onboarding-loading]')
+    const status = loading.getByRole('status')
+    const mark = loading.locator('[aria-hidden="true"]')
+    try {
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' })
+      await page.goto(scaffold.authenticatedUrl, { waitUntil: 'domcontentloaded' })
+      await status.waitFor()
+      await expect.poll(() => status.innerText()).toBe('正在加载设置…')
+      expect(await page.locator('#root').evaluate(element => element.hasAttribute('inert'))).toBe(true)
+      expect(await page.locator('[data-desktop-onboarding]').count()).toBe(0)
+      for (const [width, height, colorScheme, reducedMotion] of [
+        [1280, 840, 'light', 'no-preference'], [390, 700, 'dark', 'reduce'],
+      ] as const) {
+        await page.setViewportSize({ width, height })
+        await page.emulateMedia({ colorScheme, reducedMotion })
+        await expect.poll(() => mark.evaluate(element => getComputedStyle(element).backgroundImage)).toContain('mark-v2')
+        await expect.poll(() => mark.evaluate(element => getComputedStyle(element).backgroundImage.includes('#night'))).toBe(colorScheme === 'dark')
+        const emblem = await mark.evaluate(async (element) => {
+          const image = new Image()
+          image.src = getComputedStyle(element).backgroundImage.slice(5, -2)
+          await image.decode()
+          const box = element.getBoundingClientRect()
+          return { center: box.left + box.width / 2, top: box.top, moving: getComputedStyle(element, '::before').animationName !== 'none' }
+        })
+        const label = await status.boundingBox()
+        if (label === null) throw new Error('Loading status has no layout box')
+        expect(emblem.center).toBeCloseTo(width / 2, 0)
+        expect(label.x + label.width / 2).toBeCloseTo(emblem.center, 0)
+        expect((emblem.top + label.y + label.height) / 2).toBeCloseTo(height / 2, 0)
+        expect(emblem.moving).toBe(reducedMotion === 'no-preference')
+        if (process.env.DSH_WEB_SCREENSHOTS === '1') await page.screenshot({ path: join(REPO_ROOT, `.artifacts/inkstone-loading-${colorScheme}.png`) })
+      }
+      await compareOrRefreshGolden(join(EXPECTED, 'loading.expected.md'), await status.innerText(), MODE)
+    } finally {
+      pending.resolve(undefined)
+    }
+    await loading.waitFor({ state: 'detached' })
+    await page.getByRole('button', { name: '开始设置', exact: true }).waitFor()
+    expect(await page.locator('[data-desktop-onboarding] h1').evaluate(heading => document.activeElement === heading)).toBe(true)
+  })
+
   it('keeps Web unchanged, resumes App progress, and returns to credit even when balance refresh fails', async () => {
     const web = await browser.newPage({ viewport: { width: 1280, height: 840 }, locale: ZH_BROWSER_LOCALE })
     try {
