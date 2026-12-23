@@ -156,6 +156,66 @@ describe('SidebarRightController — opening', () => {
     expect(findTabPane(layout(), tabOf('a.txt')).id).toBe(left)
   })
 
+  it('reuses only the opening pane’s preview, protects pins in bulk closes and releases explicit closes', () => {
+    const { controller, instance, publish, layout, tabOf, expand } = harness()
+    const prefix = 'dsh-resource://file/session/s-test/'
+    const pinned = new Set<string>()
+    const release = controller.registerResourcePins({
+      eligible: (_, address) => address.startsWith(prefix),
+      addresses: () => [...pinned],
+      change: (_, address, keep) => { if (keep) pinned.add(address); else pinned.delete(address) },
+    })
+    expand()
+    publish()
+    instance.actions.splitPane(SESSION)
+    const [left, right] = dockPaneIds(layout())
+    if (!left || !right) throw new Error('expected split panes')
+    controller.openResource(`${prefix}a.txt`, { paneId: left, disposition: 'preview' })
+    const first = tabOf('a.txt')
+    controller.openResource(`${prefix}b.txt`, { paneId: right, disposition: 'preview' })
+    const second = tabOf('b.txt')
+    controller.openResource(`${prefix}c.txt`, { paneId: left, disposition: 'preview' })
+    const third = tabOf('c.txt')
+    expect(layout().tabs[first]).toBeUndefined()
+    expect(findTabPane(layout(), second).id).toBe(right)
+    expect(findTabPane(layout(), third).id).toBe(left)
+    controller.openResource(`${prefix}c.txt`, { paneId: left, disposition: 'pinned' })
+    expect(pinned).toEqual(new Set([`${prefix}c.txt`]))
+    controller.openResource(`${prefix}a.txt`, { paneId: left, disposition: 'preview' })
+    const menu = controller.menuTabs(SESSION, left, tabOf('a.txt'))
+    expect([...menu.left, ...menu.right]).not.toContain(third)
+    controller.openResource(`${prefix}c.txt`, { paneId: right, disposition: 'preview' })
+    expect(tabOf('c.txt')).toBe(third)
+    expect(controller.pinState(SESSION, third)).toBe(true)
+    controller.closeIn(SESSION, third)
+    expect(pinned.size).toBe(0)
+    expect(layout().tabs[third]).toBeUndefined()
+    release()
+    controller.restorePins(SESSION)
+    expect(layout().tabs[third]).toBeUndefined()
+  })
+
+  it('merges project files once without expanding a collapsed pane or changing its selected document', () => {
+    const { controller, instance, publish, layout, tabOf, titles, expand } = harness()
+    expand()
+    publish()
+    controller.openResource('dsh-resource://file/session/s-test/selected.txt')
+    const selected = tabOf('selected.txt')
+    instance.actions.setExpanded(SESSION, false)
+    const release = controller.registerResourcePins({
+      eligible: () => true,
+      addresses: () => ['dsh-resource://file/session/s-test/shared.txt'],
+      change: vi.fn(),
+    })
+    controller.restorePins(SESSION)
+    controller.restorePins(SESSION)
+    expect(layout().expanded).toBe(false)
+    expect(findTabPane(layout(), selected).activeTabId).toBe(selected)
+    expect(titles().filter(title => title === 'shared.txt')).toHaveLength(1)
+    expect(controller.pinState(SESSION, tabOf('shared.txt'))).toBe(true)
+    release()
+  })
+
   it('opens new content alone in a preferred pane and falls back to the current pane at the limit', () => {
     const { controller, publish, layout, tabOf, entries, expand } = harness()
     expand()

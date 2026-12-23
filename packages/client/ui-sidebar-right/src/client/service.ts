@@ -158,6 +158,8 @@ export interface SidebarRightPlacement {
 
 /** How a caller wants a resource opened. */
 export interface SidebarRightOpenResourceOptions extends SidebarRightPlacement {
+  /** Use the target pane's temporary slot or keep the resource open across project Sessions. */
+  readonly disposition?: 'preview' | 'pinned'
   /** Name the opening type instead of letting the registry rank claims; its `canOpen` still applies. */
   readonly kind?: string
   /** The resource's navigation parameters, typed by resource type; delivered as `navigation.params`. */
@@ -306,6 +308,7 @@ export interface ISidebarRight {
 
 /** Cross-plugin right-Sidebar face (ctx.sidebarRight). */
 export class SidebarRightController implements ISidebarRight {
+  private resourcePins: SidebarResourcePins | undefined
   /** Open tab metadata across saved and adopted Sessions, independent of visible seats. */
   readonly openTabs: SidebarTabInventory['source']
   /** The on-screen Session; see {@link ISidebarRight.mounted}. */
@@ -360,14 +363,14 @@ export class SidebarRightController implements ISidebarRight {
    * @param tabId - anchor tab.
    * @returns closeable ids in display order, or empty sets after the anchor moves or closes.
    */
-  menuTabs(sessionId: SessionId, paneId: PaneId, tabId: TabId) {
+  menuTabs(sessionId: SessionId, paneId: PaneId, tabId: TabId): { left: TabId[]; right: TabId[]; close: boolean } {
     const surface = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]
     const pane = surface?.layout.nodes[paneId]
     if (surface === undefined || pane?.kind !== 'pane' || !pane.tabs.includes(tabId)) return { left: [], right: [], close: false }
     const index = pane.tabs.indexOf(tabId)
-    const closeable = (id: TabId) => canCloseTab(surface, id)
+    const closeable = (id: TabId) => canCloseTab(surface, id) && this.disposition(sessionId, id) !== 'pinned'
     return {
-      close: closeable(tabId),
+      close: canCloseTab(surface, tabId),
       left: pane.tabs.slice(0, index).filter(closeable),
       right: pane.tabs.slice(index + 1).filter(closeable),
     }
@@ -380,6 +383,89 @@ export class SidebarRightController implements ISidebarRight {
    */
   tabsIn(sessionId: SessionId): readonly TabRecord[] {
     return Object.values(this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]?.layout.tabs ?? {})
+  }
+
+  /**
+   * Bind the owner of project-scoped resource addresses.
+   * @param provider - maps resource addresses to the current project and back.
+   * @returns disposer for this registration.
+   */
+  registerResourcePins(provider: SidebarResourcePins): () => void {
+    if (this.resourcePins) throw new Error('sidebarRight: resource pins already registered')
+    this.resourcePins = provider
+    return () => { if (this.resourcePins === provider) this.resourcePins = undefined }
+  }
+
+  /**
+   * Merge the selected project's pins once its Session and viewers are ready.
+   * @param sessionId - visible Session with an adopted store.
+   */
+  restorePins(sessionId: SessionId): void {
+    const store = this.adopted.get(sessionId)?.store
+    if (!this.resourcePins || !store || this.mounted.getSnapshot() !== sessionId) return
+    const surface = store.getSnapshot().bySession[sessionId]
+    const layout = surface?.layout
+    const selected = layout && getPane(layout, layout.activePaneId).activeTabId
+    const keepSelection = selected !== undefined && layout?.tabs[selected]?.kind !== 'guide'
+    const addresses = new Set(this.resourcePins.addresses(sessionId))
+    const missing = new Set(addresses)
+    for (const tab of this.tabsIn(sessionId)) {
+      missing.delete(tab.contentId)
+      if (addresses.has(tab.contentId)) this.mark(sessionId, tab.id, 'pinned')
+      else if (this.disposition(sessionId, tab.id) === 'pinned') this.mark(sessionId, tab.id, undefined)
+    }
+    let added = false
+    for (const address of missing) {
+      if (!this.tabs.candidates(address).length) continue
+      this.openResourceIn(sessionId, address)
+      const opened = this.tabsIn(sessionId).find(tab => tab.contentId === address)
+      if (opened) {
+        this.mark(sessionId, opened.id, 'pinned')
+        added = true
+      }
+    }
+    if (added && keepSelection) {
+      store.actions.focusTab(sessionId, selected)
+      if (!layout?.expanded) store.actions.setExpanded(sessionId, false)
+    }
+  }
+
+  /**
+   * Read pin availability for a tab menu.
+   * @param sessionId - owning Session.
+   * @param tabId - clicked tab.
+   * @returns the pin state, or undefined when the resource cannot be pinned.
+   */
+  pinState(sessionId: SessionId, tabId: TabId): boolean | undefined {
+    const tab = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]?.layout.tabs[tabId]
+    if (!tab) return undefined
+    const disposition = this.disposition(sessionId, tabId)
+    if (disposition === undefined && !this.resourcePins?.eligible(sessionId, tab.contentId)) return undefined
+    return disposition === 'pinned'
+  }
+
+  /**
+   * Keep an open resource or return it to a regular Session tab.
+   * @param sessionId - owning Session.
+   * @param tabId - committed tab.
+   * @param pinned - whether to keep the resource in this project.
+   */
+  setPinned(sessionId: SessionId, tabId: TabId, pinned: boolean): void {
+    const current = this.pinState(sessionId, tabId)
+    if (current === undefined || current === pinned) return
+    const address = this.tabDomain.occurrence(sessionId, { id: tabId }).navigation.getSnapshot().address
+    this.resourcePins?.change(sessionId, address, pinned)
+    this.mark(sessionId, tabId, pinned ? 'pinned' : undefined)
+  }
+
+  private disposition(sessionId: SessionId, tabId: TabId): 'preview' | 'pinned' | undefined {
+    return this.tabDomain.occurrence(sessionId, { id: tabId }).navigation.getSnapshot().disposition
+  }
+
+  private mark(sessionId: SessionId, tabId: TabId, disposition: 'preview' | 'pinned' | undefined): void {
+    const navigation = this.tabDomain.occurrence(sessionId, { id: tabId }).navigation
+    const { disposition: previous, ...current } = navigation.getSnapshot()
+    if (previous !== disposition) navigation.set(disposition === undefined ? current : { ...current, disposition })
   }
 
   /**
@@ -454,7 +540,9 @@ export class SidebarRightController implements ISidebarRight {
 
   private removeAfterCleanup(sessionId: SessionId, tab: TabRecord, commit: () => void): void {
     this.closeHandlers.get(tab.kind)?.(sessionId, tab)
+    const pinned = this.disposition(sessionId, tab.id) === 'pinned'
     commit()
+    if (pinned) this.resourcePins?.change(sessionId, tab.contentId, false)
   }
 
   /** Claim a resource and place it in one session; an address outside the scheme or one no type claims throws. */
@@ -468,8 +556,31 @@ export class SidebarRightController implements ISidebarRight {
       throw new Error(`sidebarRight: no registered tab type claims "${address}"`)
     }
     const claim = this.tabs.claim(address, options.kind)
-    if (options.destination === undefined) this.place(sessionId, actions, claim, address, options, options.params)
-    else this.placeIn(sessionId, actions, claim, address, options.destination, options.params)
+    if (options.destination !== undefined) {
+      this.placeIn(sessionId, actions, claim, address, options.destination, options.params)
+      return
+    }
+    if (options.disposition === undefined) {
+      this.place(sessionId, actions, claim, address, options, options.params)
+      return
+    }
+    const layout = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]?.layout
+    const existing = layout && findContentTab(layout, claim.contentId, claim.kind)
+    let placement: SidebarRightPlacement = {}
+    if (layout !== undefined) {
+      const source = options.replaceTab !== undefined && layout.tabs[options.replaceTab] !== undefined
+        ? findTabPane(layout, options.replaceTab) : undefined
+      const pane = source ?? getPane(layout, options.paneId ?? activeDockPaneId(layout))
+      const preview = pane.tabs.find(id => this.disposition(sessionId, id) === 'preview')
+      if (preview !== undefined) placement = { replaceTab: preview }
+      else if (pane.host === 'dock') placement = { paneId: pane.id }
+    }
+    this.place(sessionId, actions, claim, address, placement, options.params)
+    const committed = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]?.layout
+    const landed = committed && findContentTab(committed, claim.contentId, claim.kind)
+    if (landed === undefined) return
+    if (existing === undefined) this.mark(sessionId, landed, 'preview')
+    if (options.disposition === 'pinned') this.setPinned(sessionId, landed, true)
   }
 
   /** Settle a claimed resource in an explicit host: one store intent, no close handler, and a flash only for a reveal. */
@@ -899,4 +1010,11 @@ export class SidebarRightController implements ISidebarRight {
     }
     return { sessionId, actions }
   }
+}
+
+/** A provider rebinds project resources to each Session's own addresses. */
+interface SidebarResourcePins {
+  eligible(sessionId: SessionId, address: string): boolean
+  change(sessionId: SessionId, address: string, pinned: boolean): void
+  addresses(sessionId: SessionId): readonly string[]
 }

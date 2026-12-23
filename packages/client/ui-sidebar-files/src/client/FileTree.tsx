@@ -91,6 +91,8 @@ export interface FileTreeInput {
    * @param entry - the caller's entry.
    */
   readonly onOpen: (entry: TreeEntry) => void
+  /** Keep the file open on a double click or modified Enter. */
+  readonly onPin?: (entry: TreeEntry) => void
   /**
    * Whether a file opens; a file it refuses is dimmed and titled with the localized no-viewer message. Every file opens without it.
    * @param entry - the caller's entry.
@@ -238,13 +240,23 @@ function Entry({ node, tree }: { node: TreeNode; tree: TreeContext }): ReactNode
   }
   if (kind === 'file' && input.canOpen?.(entry) !== false) {
     const current = entry.path === input.current
+    const trigger = input.rowTriggerProps?.(entry, 'file')
     return (
       <li className={css.item} data-files-entry="file" data-files-path={entry.path}>
         <div className={clsx(css.row, current && css.current)}>
           <button type="button" className={clsx(css.action, hidden)} aria-current={current || undefined}
             ref={current ? input.currentRef : undefined}
-            {...input.rowTriggerProps?.(entry, 'file')}
-            onClick={() => { input.onOpen(entry) }}>
+            {...trigger}
+            onClick={(event) => {
+              if (event.detail === 2 && input.onPin) input.onPin(entry)
+              else input.onOpen(entry)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && input.onPin && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                input.onPin(entry)
+              } else trigger?.onKeyDown?.(event)
+            }}>
             <FileTypeIcon kind={classifyFileType(entry.name)} size={16} className={css.fileIcon} />
             {label}
           </button>

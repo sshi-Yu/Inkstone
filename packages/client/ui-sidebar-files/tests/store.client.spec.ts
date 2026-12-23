@@ -31,7 +31,7 @@ describe('createFilesStore', () => {
     store.actions.queried(PANE, 'target')
     store.actions.searching(PANE)
     const search = store.getSnapshot().byPane[PANE]!.search
-    store.actions.searchBarShown(PANE, true)
+    store.actions.searchBarShown(other, false)
     expect(store.getSnapshot().byPane[PANE]!.searchBarOpen).toBe(true)
     expect(store.getSnapshot().byPane[other]!.searchBarOpen).toBe(false)
     store.actions.searchBarShown(PANE, false)
@@ -45,7 +45,7 @@ describe('createFilesStore', () => {
     const getSnapshot = (): ReturnType<typeof store.getSnapshot> => store.getSnapshot()
     actions.start(PANE, ROOT)
     expect(getSnapshot().byPane[PANE]).toEqual({
-      open: undefined, width: DEFAULT_NAVIGATOR_WIDTH, query: '', searchBarOpen: false, search: undefined,
+      open: undefined, width: DEFAULT_NAVIGATOR_WIDTH, query: '', searchBarOpen: true, search: undefined,
       tree: { root: ROOT, levels: {}, expanded: [ROOT], autoRefresh: true },
     })
   })
@@ -164,12 +164,12 @@ describe('createFilesStore', () => {
     const { actions } = store
     actions.shown(PANE, true)
     actions.resized(PANE, 320)
-    expect(store.getSnapshot().byPane[PANE]).toEqual({ open: true, width: 320, tree: undefined, query: '', searchBarOpen: false, search: undefined })
+    expect(store.getSnapshot().byPane[PANE]).toEqual({ open: true, width: 320, tree: undefined, query: '', searchBarOpen: true, search: undefined })
     actions.start(PANE, ROOT)
     actions.loaded(PANE, ROOT, LEVEL)
     actions.start(PANE, '/work/other')
     expect(store.getSnapshot().byPane[PANE]).toEqual({
-      open: true, width: 320, query: '', searchBarOpen: false, search: undefined,
+      open: true, width: 320, query: '', searchBarOpen: true, search: undefined,
       tree: { root: '/work/other', levels: {}, expanded: ['/work/other'], autoRefresh: true },
     })
   })

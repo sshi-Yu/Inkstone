@@ -27,6 +27,7 @@ import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { NavigatorToggle } from './NavigatorToggle.tsx'
 import { createSearchPreferenceBook, SEARCH_PREFERENCES_KEY } from './search-preferences.ts'
 import { createFilesStore } from './store.ts'
+import { registerProjectFiles } from './project-files.ts'
 
 export type { SidebarFilesKey } from './locales.ts'
 export type { DirLevel, FilesPaneState, FilesSearchResult, FilesSearchState, FilesState, FilesTreeState, LevelState } from './store.ts'
@@ -84,6 +85,9 @@ export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'r
  * @param ctx - client root context carrying the registry, the slots, and the Remote face.
  */
 export function apply(ctx: ClientContext): void {
+  ctx.inject(['sessions', 'workspaces'], (scope) => {
+    scope.effect(() => registerProjectFiles(scope), 'ui-sidebar-files: project files')
+  })
   const t = ctx.locale.bind(NS)
   const handle = createFilesStore()
   // One book for the plugin, not per Session: Sessions rooted at the same workspace share its preferences.

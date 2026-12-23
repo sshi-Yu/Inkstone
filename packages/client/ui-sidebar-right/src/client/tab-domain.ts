@@ -126,7 +126,8 @@ export class TabDomain {
       this.hold(sessionId, tabId, { ...target, revision: 1 })
       return
     }
-    existing.navigation.set({ ...target, revision: existing.navigation.getSnapshot().revision + 1 })
+    const previous = existing.navigation.getSnapshot()
+    existing.navigation.set({ ...previous, ...target, revision: previous.revision + 1 })
   }
 
   /** Abort every occurrence of every session; the package is unloading. */
@@ -187,7 +188,8 @@ export class TabDomain {
         // An explicit host ignores this tab's pane and never names it for replacement.
         openResource: (address, options = {}) => {
           navigator.openResourceIn(sessionId, address, options.destination === undefined
-            ? { ...place(options), params: options.params }
+            ? { ...place(options), params: options.params,
+              ...options.disposition === undefined ? {} : { disposition: options.disposition } }
             : { destination: options.destination, params: options.params })
         },
         openTab: (kind, options = {}) => {

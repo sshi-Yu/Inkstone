@@ -1,11 +1,7 @@
 /**
  * The `files` page: a file browser with no file chosen yet.
  *
- * Its header spans the page: the workspace root's path, the tree's reload,
- * the search-bar toggle, and the directory actions. The pane's navigator fills the page below it and
- * stays shown, so the page draws no navigator toggle; picking a file leaves this page as
- * it is and opens the file where the right Sidebar places it by default
- * (`FileNavigator`).
+ * The empty preview shares its pane's tree with document viewers.
  */
 import { selectSessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
 import { resolveWorkspacePath } from '@deepseek-ai/dsh-util-workspace-path'
@@ -16,7 +12,8 @@ import type {
   InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  IconPauseOutlineRegular, IconPlayOutlineRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, PathLabel, Tooltip,
+  IconFolderOpenRegular, IconPauseOutlineRegular, IconPlayOutlineRegular, IconRefreshOutlineRegular,
+  IconSearchOutlineRegular, PathLabel, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { FilesInjected } from './face.ts'
 import type {} from './FileNavigator.tsx'
@@ -45,10 +42,10 @@ export function FilesBody(props: FilesBodyProps): ReactNode {
   } = props
   const { tab, panel } = useTabInfo()
   const { getTriggerProps } = useContextMenu()
-  const onOpen = useCallback((address: string): void => {
-    if (panel.isFloating) tab.actions.openResource(address)
-    else tab.actions.openResource(address, { paneId: panel.id })
-  }, [tab.actions, panel.id, panel.isFloating])
+  const onOpen = useCallback((address: string, pinned = false): void => {
+    actions.shown(panel.id, true)
+    tab.actions.openResource(address, { disposition: pinned ? 'pinned' : 'preview' })
+  }, [tab.actions, panel.id, actions])
   useEffect(
     () => tab.actions.bindCommands({ refresh: () => { refresh(panel.id) } }),
     [tab.actions, panel.id, refresh],
@@ -124,7 +121,14 @@ export function FilesBody(props: FilesBodyProps): ReactNode {
           {renderSlot('sidebar.right.tab.files.actions', { absolutePath: cwd })}
         </div>
       </div>
-      <div className={css.content} data-files-content>{navigator}</div>
+      <div className={css.content} data-files-content>
+        <div className={css.prompt} data-files-prompt="">
+          <IconFolderOpenRegular size={36} aria-hidden="true" />
+          <strong>{t('prompt.title')}</strong>
+          <span>{t('prompt.hint')}</span>
+        </div>
+        {navigator}
+      </div>
     </div>
   )
 }

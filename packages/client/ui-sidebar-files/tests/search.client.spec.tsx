@@ -573,6 +573,36 @@ describe('the settings panel', () => {
 })
 
 describe('the keyboard', () => {
+  it('enters and leaves result folders and jumps between the ends without changing the workspace tree', async () => {
+    const navigator = mountNavigator(A)
+    await revealed(navigator)
+    await type(navigator, 'a', ['src/a.ts', 'src/inner/b.ts', 'z.ts'])
+    const row = (path: string) => body(navigator).querySelector<HTMLButtonElement>(`[data-files-path="${ROOT}/${path}"] > div > button`)!
+    const folder = row('src')
+    const last = row('z.ts')
+    field(navigator).focus()
+    expect(fireEvent.keyDown(field(navigator), { key: 'Home' })).toBe(true)
+    fireEvent.keyDown(field(navigator), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(folder)
+    fireEvent.keyDown(folder, { key: 'ArrowLeft', altKey: true })
+    expect(folder.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(folder, { key: 'ArrowLeft' })
+    expect(folder.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.keyDown(folder, { key: 'ArrowRight' })
+    expect(folder.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(folder, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(row('src/inner'))
+    fireEvent.keyDown(row('src/inner'), { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(row('src/inner/b.ts'))
+    fireEvent.keyDown(row('src/inner/b.ts'), { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(row('src/inner'))
+    fireEvent.keyDown(row('src/inner'), { key: 'End' })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Home' })
+    expect(document.activeElement).toBe(folder)
+    expect(navigator.instance.getSnapshot().byPane[PANE]?.tree?.expanded).toEqual([ROOT, `${ROOT}/src`])
+  })
+
   it('walks from the field through the rows with ↓ and ↑, back to the field from the first row', async () => {
     const h = mountNavigator('sidebar://files')
     await shown(h)

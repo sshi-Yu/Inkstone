@@ -86,6 +86,8 @@ export interface SidebarRightInjected {
   readonly openTab: (kind: string, options?: SidebarRightOpenTabOptions) => void
   /** Close through the resource owner's cleanup handler. */
   readonly closeTab: (tabId: TabId) => void
+  readonly pinTab: (tabId: TabId) => void
+  readonly restorePins: () => void
   /** Split through the same controller as keyboard commands. */
   readonly splitPane: (paneId: PaneId) => void
   /** Toggle the dock panel using its current display mode. */
@@ -121,6 +123,7 @@ interface PanelProps {
   readonly renderSlot: Children['renderSlot']
   readonly openTab: SidebarRightInjected['openTab']
   readonly closeTab: SidebarRightInjected['closeTab']
+  readonly pinTab: SidebarRightInjected['pinTab']
   readonly getTabTriggerProps: NonNullable<DockSurfaceProps['getTabTriggerProps']>
   readonly tabMenuOpen: boolean
   readonly splitPane: SidebarRightInjected['splitPane']
@@ -191,6 +194,7 @@ function TabSlot({
   renderSlot, occurrence, useTabTypes, useTabNavigation, useStore, fullscreen, shortcuts, active, retainTab, tab, seat, fallback,
 }: TabSlotProps): ReactNode {
   const { id, signal, tabActions } = occurrence(tab)
+  const disposition = useTabNavigation(tab.id)?.disposition
   const definition = useTabTypes(types => types.find(definition => definition.kind === tab.kind))
   const retained = seat === 'sidebar.right.pane.tab' && retainsBody(tab, definition)
   useLayoutEffect(() => retained ? retainTab(tab.id, signal) : undefined, [retained, retainTab, tab.id, signal])
@@ -207,7 +211,10 @@ function TabSlot({
   }), [tab.id, seat, fullscreen, active, signal, tabActions, useStore, useTabNavigation, shortcuts])
   const content = renderSlot(seat, {}, { entryKey: definition?.id ?? tab.kind, fallback, hookContext })
   return seat === 'sidebar.right.pane.tab.title'
-    ? <span key={id} className={css.tabTitle} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</span>
+    ? <span key={id} className={css.tabTitle} data-sidebar-right-tab={tab.id}
+      data-sidebar-right-occurrence={id} data-tab-disposition={disposition}>
+      {content}
+    </span>
     : <div key={id} className={css.tabBody} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</div>
 }
 
@@ -342,6 +349,14 @@ function SidebarPanel(panel: PanelProps & { width: number; panelRef: RefObject<H
       // left edge where the frame clips it, and slides into view with the panel.
       style={{ '--dsh-sidebar-right-panel-width': fullscreen ? 'calc(100vw + 1px)' : `${width}px` } as CSSProperties}
       data-sidebar-right-session={sessionId}
+      onDoubleClick={(event) => {
+        const target = event.target
+        if (!(target instanceof Element) || target.closest('button')) return
+        const chip = target.closest<HTMLElement>('[data-dockkit-tab]')
+        const title = target.closest<HTMLElement>('[data-tab-disposition]')
+        const id = chip?.dataset.dockkitTab ?? title?.dataset.sidebarRightTab
+        if (id !== undefined) panel.pinTab(id as TabId)
+      }}
       data-sidebar-right-panel={fullscreen ? 'fullscreen' : 'push'}
       data-sidebar-right-open={expanded || undefined}
       data-sidebar-right-opening={opening || undefined}
@@ -392,7 +407,7 @@ function SidebarPanel(panel: PanelProps & { width: number; panelRef: RefObject<H
  */
 export function RightbarSeat({
   sessionId, width, viewportWidth, canShow, useStore, actions, t, renderSlot, syncPresentation, measureRoom,
-  openTab, closeTab, useContextMenu, useContextMenuTarget, useTabTypes, useTabNavigation, occurrence, retainTab,
+  openTab, closeTab, pinTab, restorePins, useContextMenu, useContextMenuTarget, useTabTypes, useTabNavigation, occurrence, retainTab,
   active, useShortcuts, splitPane, toggleFullscreen, useFlash,
 }: RightbarSeatProps): ReactNode {
   const { getTriggerProps } = useContextMenu()
@@ -415,6 +430,10 @@ export function RightbarSeat({
   useEffect(() => {
     if (active && surface === undefined) actions.open(sessionId)
   }, [actions, sessionId, surface, active])
+
+  useEffect(() => {
+    if (active) restorePins()
+  }, [active, restorePins])
 
   useLayoutEffect(() => {
     if (shown && !fullscreen && !canShow) actions.setExpanded(sessionId, false)
@@ -461,7 +480,7 @@ export function RightbarSeat({
 
   if (surface === undefined) return null
   const panel: PanelProps = {
-    sessionId, actions, t, renderSlot, surface, openTab, closeTab, getTabTriggerProps, tabMenuOpen, useTabTypes, useTabNavigation,
+    sessionId, actions, t, renderSlot, surface, openTab, closeTab, pinTab, getTabTriggerProps, tabMenuOpen, useTabTypes, useTabNavigation,
     useStore, useFlash, occurrence,
     fullscreen, autoFullscreen, reportRoom, active, retainTab, shortcuts, splitPane, toggleFullscreen,
   }

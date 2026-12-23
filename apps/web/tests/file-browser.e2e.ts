@@ -93,28 +93,29 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   const path = column.locator('[data-textpreview-path]:visible')
   const current = navigator.locator('[aria-current="true"]')
   await column.locator('[data-files-page]').waitFor()
-  // The page's tree fills the page and stays shown: no toggle, no resize edge, and Escape leaves it.
+  await column.locator('[data-files-prompt]').waitFor()
   await navigator.waitFor()
   expect(await toggle.count()).toBe(0)
-  expect(await navigator.getByRole('separator').count()).toBe(0)
-  const pageContent = await column.locator('[data-files-content]').boundingBox()
-  const pageTree = await navigator.boundingBox()
-  if (pageContent === null || pageTree === null) throw new Error('files page geometry is not rendered')
-  expect(Math.abs(pageTree.width - pageContent.width)).toBeLessThanOrEqual(1)
+  await navigator.getByRole('separator').waitFor()
+  await expect.poll(() => navigator.evaluate((node) => {
+    const row = node.closest('[data-files-content]')!.getBoundingClientRect()
+    const tree = node.getBoundingClientRect()
+    return tree.width < row.width / 2 && Math.abs(tree.right - row.right) <= 1
+  })).toBe(true)
   await navigator.getByRole('button', { name: 'src', exact: true }).focus()
   await page.keyboard.press('Escape')
   expect(await navigator.count()).toBe(1)
   const pageTab = await tabs.last().getAttribute('data-dockkit-tab')
   const tabCount = await tabs.count()
 
-  // The page stays and opens the first file in a new tab after it in its pane, where the file's tree starts hidden.
   await navigator.getByRole('button', { name: 'src', exact: true }).click()
   await navigator.getByRole('button', { name: 'a.txt', exact: true }).click()
   await expect.poll(() => path.textContent()).toContain('a.txt')
   expect(await tabs.count()).toBe(tabCount + 1)
   expect(await column.locator(`[data-dockkit-tab="${pageTab}"]`).count()).toBe(1)
   expect(await column.locator('[data-dockkit-pane]').count()).toBe(1)
-  expect(await toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(await toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(await tabs.locator('[data-tab-disposition="preview"]').evaluate(node => getComputedStyle(node).fontStyle)).toBe('italic')
   // Picking the open file again from the page switches back to its tab, which is the visible change, so nothing glows.
   const flash = column.locator('[data-sidebar-right-flash]')
   await column.locator(`[data-dockkit-tab="${pageTab}"]`).click()
@@ -122,8 +123,6 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   await expect.poll(() => path.textContent()).toContain('a.txt')
   expect(await flash.count()).toBe(0)
   expect(await tabs.count()).toBe(tabCount + 1)
-  // The preview's toggle shows the pane's tree without changing the files page.
-  await toggle.click()
   await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('true')
   await expect.poll(() => current.textContent()).toBe('a.txt')
   // Picking the open file again while its glow plays restarts the glow, which then lasts its whole 600ms animation.
@@ -203,7 +202,8 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   await page.mouse.up()
   await expect.poll(() => edge.getAttribute('aria-valuenow')).toBe('300')
 
-  // The files page appends another preview; it shares the pane's tree choice and width.
+  await tabs.filter({ hasText: 'a.txt' }).dblclick()
+  await tabs.locator('[data-tab-disposition="pinned"]').waitFor()
   await column.locator(`[data-dockkit-tab="${pageTab}"]`).click()
   await navigator.getByRole('button', { name: 'b.txt', exact: true }).click()
   await column.locator(`[data-dockkit-tab="${pageTab}"]`).hover()
@@ -338,7 +338,7 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   }
 
   // A preview dragged out into a floating panel keeps where the reader was in it.
-  await tabs.filter({ hasText: 'b.txt' }).click()
+  await navigator.getByRole('button', { name: 'b.txt', exact: true }).click()
   await expect.poll(() => path.textContent()).toContain('b.txt')
   await body.evaluate((node) => { node.scrollTop = 600 })
   await expect.poll(() => body.evaluate(node => node.scrollTop)).toBe(600)
@@ -519,9 +519,10 @@ it('moves a file between the docked column and a floating panel from the file me
   await floatBody.waitFor()
   expect(await expand.count()).toBe(1)
   expect(await docked('a.txt').count()).toBe(0)
-  await expect.poll(() => floatBody.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true)
-  await floatBody.evaluate((node) => { node.scrollTop = 600 })
-  await expect.poll(() => floatBody.evaluate(node => node.scrollTop)).toBe(600)
+  const readingOffset = 600
+  await expect.poll(() => floatBody.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThanOrEqual(readingOffset)
+  await floatBody.evaluate((node, offset) => { node.scrollTop = offset }, readingOffset)
+  await expect.poll(() => floatBody.evaluate(node => node.scrollTop)).toBe(readingOffset)
   // Asking again reveals that panel rather than adding one.
   await choose('Open in floating panel')
   expect(await float.count()).toBe(2)
@@ -535,7 +536,7 @@ it('moves a file between the docked column and a floating panel from the file me
   await expect.poll(() => expand.count()).toBe(0)
   await expect.poll(() => docked('a.txt').count()).toBe(1)
   const dockBody = column.locator('[data-dockkit-pane] [data-textpreview-state]:visible [data-textpreview-body]')
-  await expect.poll(() => dockBody.evaluate(node => node.scrollTop)).toBe(600)
+  await expect.poll(() => dockBody.evaluate(node => node.scrollTop)).toBe(readingOffset)
 
   // And back out into a floating panel, leaving the column open and its strip without the file.
   await choose('Open in floating panel')
@@ -543,7 +544,7 @@ it('moves a file between the docked column and a floating panel from the file me
   expect(await float.count()).toBe(2)
   await expect.poll(() => docked('a.txt').count()).toBe(0)
   expect(await expand.count()).toBe(0)
-  await expect.poll(() => floatBody.evaluate(node => node.scrollTop)).toBe(600)
+  await expect.poll(() => floatBody.evaluate(node => node.scrollTop)).toBe(readingOffset)
   expect(errors).toEqual({ warnings: [], pageErrors: [] })
 })
 
@@ -606,14 +607,11 @@ it('searches the whole workspace, respects .gitignore on request, saves exclusio
   const body = navigator.locator('[data-files-body]')
   const status = navigator.locator('[data-files-search-status]')
   const eye = navigator.locator('[data-files-show-hidden]')
-  const row = (relative: string): Locator => body.locator(`[data-files-path="${root}/${relative}"]`)
+  const row = (relative: string): Locator => body.locator(`[data-files-path=${JSON.stringify(`${root}/${relative}`)}]`)
   await row('README.md').waitFor()
   const searchToggle = column.locator('[data-files-search-toggle]')
-  await expect.poll(() => searchToggle.getAttribute('aria-expanded')).toBe('false')
-  await expect.poll(() => field.count()).toBe(0)
-  await searchToggle.click()
   await expect.poll(() => searchToggle.getAttribute('aria-expanded')).toBe('true')
-  await expect.poll(() => field.evaluate(node => node === document.activeElement)).toBe(true)
+  await field.waitFor()
 
   // The eye starts closed: the tree leaves out entries whose name starts with `.`.
   expect(await eye.getAttribute('aria-pressed')).toBe('false')
@@ -623,7 +621,8 @@ it('searches the whole workspace, respects .gitignore on request, saves exclusio
   // ignoring case, with the match highlighted; the hidden file and the one `.gitignore` ignores are left out.
   const deep = 'vendor/deep/nested/widget-copy.ts'
   await field.fill('WIDGET')
-  await expect.poll(() => status.textContent()).toBe('Results: 1')
+  await expect.poll(() => navigator.evaluate(node => node.querySelector('[role="alert"], [data-files-search-status]:not(:empty)')?.textContent),
+    { timeout: 15_000 }).toBe('Results: 1')
   expect(await body.getAttribute('data-files-view')).toBe('search')
   expect(await row(deep).locator('mark').textContent()).toBe('widget')
   expect(await row('vendor/deep/nested').count()).toBe(1)

@@ -239,8 +239,18 @@ export function relativeFileOf(address: string, sessionId: SessionId, root: stri
   if (file?.scope !== 'session' || file.sessionId !== sessionId) return undefined
   const path = file.path.replace(/\\/g, '/')
   const normalized = isAbsoluteWorkspacePath(path) ? relativePathUnder(root, path) : path
-  if (normalized === undefined || normalized === '' || isAbsoluteWorkspacePath(normalized)) return undefined
-  return normalized.split('/').some(part => part === '' || part === '.' || part === '..') ? undefined : normalized
+  return isRelativeFile(normalized) ? normalized : undefined
+}
+
+/**
+ * Check a normalized file path before using it relative to the current workspace.
+ * @param path - Relative path from an address or saved project pin.
+ * @returns Whether every segment names an entry below the workspace root.
+ */
+export function isRelativeFile(path: unknown): path is string {
+  return typeof path === 'string' && path.isWellFormed() && !path.includes('\0') && !path.includes('\\')
+    && !isAbsoluteWorkspacePath(path) && !/^[A-Za-z]:/.test(path)
+    && path.split('/').every(part => part !== '' && part !== '.' && part !== '..')
 }
 
 /**
@@ -251,7 +261,7 @@ export function relativeFileOf(address: string, sessionId: SessionId, root: stri
  */
 function pane(state: FilesState, paneId: PaneId): FilesPaneState {
   state.byPane[paneId] ??= {
-    open: undefined, width: DEFAULT_NAVIGATOR_WIDTH, tree: undefined, query: '', searchBarOpen: false, search: undefined,
+    open: undefined, width: DEFAULT_NAVIGATOR_WIDTH, tree: undefined, query: '', searchBarOpen: true, search: undefined,
   }
   return state.byPane[paneId]
 }

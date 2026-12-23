@@ -8,6 +8,8 @@
 
 /** Simplified Chinese dictionary and key-set source of truth. */
 export const zh = {
+  'menu.pin': '固定到项目',
+  'menu.unpin': '取消项目固定',
   'menu.close': '关闭',
   'menu.closeOthers': '关闭其他标签页',
   'menu.closeLeft': '关闭左侧标签页',
@@ -55,6 +57,8 @@ export type SidebarRightKey = keyof typeof zh
 
 /** English dictionary, checked against the Chinese key set. */
 export const en = {
+  'menu.pin': 'Pin to project',
+  'menu.unpin': 'Unpin from project',
   'menu.close': 'Close',
   'menu.closeOthers': 'Close other tabs',
   'menu.closeLeft': 'Close tabs to the left',
@@ -99,6 +103,8 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  'menu.pin': 'プロジェクトに固定',
+  'menu.unpin': 'プロジェクトから固定解除',
   'menu.close': '閉じる',
   'menu.closeOthers': '他のタブを閉じる',
   'menu.closeLeft': '左側のタブを閉じる',
@@ -143,6 +149,8 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  'menu.pin': 'Fijar en el proyecto',
+  'menu.unpin': 'Desfijar del proyecto',
   'menu.close': 'Cerrar',
   'menu.closeOthers': 'Cerrar otras pestañas',
   'menu.closeLeft': 'Cerrar pestañas a la izquierda',
@@ -187,6 +195,8 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  'menu.pin': 'Épingler au projet',
+  'menu.unpin': 'Détacher du projet',
   'menu.close': 'Fermer',
   'menu.closeOthers': 'Fermer les autres onglets',
   'menu.closeLeft': 'Fermer les onglets à gauche',
@@ -231,6 +241,8 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  'menu.pin': 'Im Projekt anheften',
+  'menu.unpin': 'Vom Projekt lösen',
   'menu.close': 'Schließen',
   'menu.closeOthers': 'Andere Tabs schließen',
   'menu.closeLeft': 'Tabs links schließen',
@@ -275,6 +287,8 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  'menu.pin': 'Закрепить в проекте',
+  'menu.unpin': 'Открепить от проекта',
   'menu.close': 'Закрыть',
   'menu.closeOthers': 'Закрыть другие вкладки',
   'menu.closeLeft': 'Закрыть вкладки слева',
@@ -319,6 +333,8 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  'menu.pin': 'Fixar no projeto',
+  'menu.unpin': 'Desafixar do projeto',
   'menu.close': 'Fechar',
   'menu.closeOthers': 'Fechar outras abas',
   'menu.closeLeft': 'Fechar abas à esquerda',

@@ -164,8 +164,6 @@ describe('FilesBody', () => {
     await act(() => h.script.watches.ready(`${ROOT}/src`))
     await act(() => h.script.settle({ ok: true, value: SRC_LEVEL }))
     // The reader searches first; the results own the drawing until the field is cleared.
-    const toggle = h.view.getByRole('button', { name: zh['search.placeholder'] })
-    await act(async () => { fireEvent.click(toggle) })
     const input = h.view.container.querySelector<HTMLInputElement>('[data-files-search]')!
     h.searches.answerWith(answer(['src/a.ts']))
     await act(async () => {
@@ -226,7 +224,6 @@ describe('FilesBody', () => {
     await act(() => h.script.watches.ready(`${ROOT}/src`))
     await act(() => h.script.settle({ ok: true, value: SRC_LEVEL }))
     // A search takes the drawing over until the link ends it, which also rebinds the body.
-    await act(async () => { fireEvent.click(h.view.getByRole('button', { name: zh['search.placeholder'] })) })
     const input = h.view.container.querySelector<HTMLInputElement>('[data-files-search]')!
     h.searches.answerWith(answer(['src/a.ts']))
     await act(async () => {
@@ -338,12 +335,11 @@ describe('FilesBody', () => {
     expect(script.list).not.toHaveBeenCalled()
   })
 
-  it('heads the page with the root and reload, and fills the rest with a headerless tree that stays shown', async () => {
-    const viewport = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+  it('shows the workspace tree beside the empty preview even when a document hid it', async () => {
+    const viewport = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
     vi.stubGlobal('matchMedia', () => viewport)
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { view, script, instance, tabActions } = mountBody()
-    expect(viewport.addEventListener).not.toHaveBeenCalled()
     await act(() => script.watches.ready(ROOT))
     const page = view.container.querySelector('[data-files-page]')!
     const header = page.firstElementChild!
@@ -351,13 +347,12 @@ describe('FilesBody', () => {
     expect([...header.querySelectorAll('button:not([data-files-auto-refresh])')].map(button => button.getAttribute('aria-label')))
       .toEqual([zh.reload, zh['search.placeholder']])
     const content = page.querySelector('[data-files-content]')!
-    expect(content.children).toHaveLength(1)
-    const navigator = content.firstElementChild!
+    expect(content.querySelector('[data-files-prompt]')?.textContent).toContain(zh['prompt.hint'])
+    const navigator = content.querySelector('[data-files-navigator]')!
     expect(navigator.getAttribute('data-files-navigator')).toBe(PANE)
     expect(navigator.querySelector('[data-files-reload], [data-files-path]:not(li)')).toBeNull()
-    // The tree fills the page: it neither floats nor resizes.
-    expect(navigator.hasAttribute('data-files-navigator-mode')).toBe(false)
-    expect(view.queryByRole('separator')).toBeNull()
+    expect(navigator.getAttribute('data-files-navigator-mode')).toBe('push')
+    expect(view.getByRole('separator')).toBeTruthy()
     expect(view.container.querySelector('[data-files-navigator-toggle]')).toBeNull()
     // Escape and a hidden choice for the pane leave the page's tree shown.
     fireEvent.keyDown(navigator, { key: 'Escape' })
@@ -384,15 +379,14 @@ describe('FilesBody', () => {
     navigator.remove()
   })
 
-  it('starts with the search bar collapsed and retains the query and results through collapse and remount', async () => {
+  it('starts with search visible and retains the query and results through collapse and remount', async () => {
     const h = mountBody()
     await act(() => h.script.watches.ready(ROOT))
     await act(() => h.script.settle({ ok: true, value: ROOT_LEVEL }))
     const toggle = h.view.getByRole('button', { name: zh['search.placeholder'] })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(h.view.queryByRole('searchbox')).toBeNull()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(h.beside(TAB)).toBe(true)
-    await act(async () => { fireEvent.click(toggle) })
+    await act(async () => { h.face.focus(PANE) })
     const input = h.view.container.querySelector<HTMLInputElement>('[data-files-search]')!
     expect(document.activeElement).toBe(input)
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
@@ -427,7 +421,6 @@ describe('FilesBody', () => {
     await act(() => h.script.watches.ready(ROOT))
     await act(() => h.script.settle({ ok: true, value: ROOT_LEVEL }))
     const toggle = h.view.getByRole('button', { name: zh['search.placeholder'] })
-    await act(async () => { fireEvent.click(toggle) })
     h.searches.answerWith(answer(['src/target.ts']))
     await act(async () => {
       fireEvent.change(h.view.getByRole('searchbox'), { target: { value: 'target' } })
@@ -449,7 +442,6 @@ describe('FilesBody', () => {
     await act(() => h.script.watches.ready(ROOT))
     await act(() => h.script.settle({ ok: true, value: ROOT_LEVEL }))
     const toggle = h.view.getByRole('button', { name: zh['search.placeholder'] })
-    await act(async () => { fireEvent.click(toggle) })
     h.searches.answerWith(undefined)
     fireEvent.change(h.view.getByRole('searchbox'), { target: { value: 'target' } })
     const running = h.searches.started[0]!
@@ -474,7 +466,6 @@ describe('FilesBody', () => {
     await act(() => h.script.watches.ready(ROOT))
     await act(() => h.script.settle({ ok: true, value: ROOT_LEVEL }))
     const toggle = h.view.getByRole('button', { name: zh['search.placeholder'] })
-    await act(async () => { fireEvent.click(toggle) })
     fireEvent.click(h.view.getByRole('button', { name: zh['search.settings'] }))
     expect(h.view.queryByRole('dialog')).not.toBeNull()
     fireEvent.click(toggle)
@@ -495,7 +486,6 @@ describe('FilesBody', () => {
     expect(path?.getAttribute('title')).toBe(ROOT)
     expect([...path?.firstElementChild?.children ?? []].map(span => span.textContent)).toEqual(['/work/', 'app'])
     expect(names(view.container)).toEqual([`${ROOT}/src`, `${ROOT}/pipe`, `${ROOT}/README.md`])
-    await act(async () => { fireEvent.click(view.getByRole('button', { name: zh['search.placeholder'] })) })
     act(() => { fireEvent.click(view.getByRole('button', { name: zh['search.showHidden'] })) })
     expect(names(view.container)).toEqual([`${ROOT}/src`, `${ROOT}/.env`, `${ROOT}/pipe`, `${ROOT}/README.md`])
     const envIcon = view.container.querySelector(`[data-files-path="${ROOT}/.env"] svg`)?.innerHTML
@@ -595,13 +585,14 @@ describe('FilesBody', () => {
     const { view, script, tabActions, instance } = mountBody(ROOT, { isFloating })
     await act(() => script.watches.ready(ROOT))
     await act(() => script.settle({ ok: true, value: ROOT_LEVEL }))
-    fireEvent.click(within(view.container.querySelector<HTMLElement>(`[data-files-path="${ROOT}/README.md"]`)!).getByRole('button', { name: 'README.md' }))
+    const file = within(view.container.querySelector<HTMLElement>(`[data-files-path="${ROOT}/README.md"]`)!).getByRole('button', { name: 'README.md' })
+    fireEvent.click(file)
     // Every row sits under the tree's root, so the address is the path relative to it.
     const address = fileAddressFor(SESSION, ROOT, `${ROOT}/README.md`)
-    if (isFloating) expect(tabActions.openResource).toHaveBeenCalledExactlyOnceWith(address)
-    else expect(tabActions.openResource).toHaveBeenCalledExactlyOnceWith(address, { paneId: PANE })
-    // The page writes no tree choice for its pane, where the file it appends draws.
-    expect(instance.getSnapshot().byPane[PANE]?.open).toBeUndefined()
+    expect(tabActions.openResource).toHaveBeenCalledExactlyOnceWith(address, { disposition: 'preview' })
+    expect(instance.getSnapshot().byPane[PANE]?.open).toBe(true)
+    fireEvent.keyDown(file, { key: 'Enter', ctrlKey: true })
+    expect(tabActions.openResource).toHaveBeenLastCalledWith(address, { disposition: 'pinned' })
     expect(view.container.querySelector('[data-files-navigator]')).not.toBeNull()
     const other = view.container.querySelector(`[data-files-path="${ROOT}/pipe"]`)!
     expect(other.querySelector('button')).toBeNull()

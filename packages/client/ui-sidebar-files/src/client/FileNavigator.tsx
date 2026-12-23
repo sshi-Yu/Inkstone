@@ -37,10 +37,10 @@ import css from './FilesBody.module.css'
 export interface FileNavigatorInput {
   /** The tab the navigator is drawn beside, and its pane. */
   readonly useTabInfo: UseSidebarRightTabInfo
-  /** Drawn for the `files` page: always shown and filling the page. */
+  /** The empty files page always shows its navigator. */
   readonly page: boolean
   /** Ask the containing plugin to open a file. @param address - the file's resource address. */
-  readonly onOpen: (address: string) => void
+  readonly onOpen: (address: string, pinned?: boolean) => void
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
@@ -94,19 +94,43 @@ function emptyHint(result: SearchFilters): SidebarFilesKey | undefined {
 }
 
 /**
- * Move keyboard focus one step along the search field and the drawn rows,
- * in document order: ↓ from the field enters the first row, and ↑ on the
- * first row returns to the field. A key that composes text in an input method,
- * or that something in the navigator already handled, stays where it is.
+ * Move through the visible tree without opening a file. Only vertical arrows
+ * cross between the search field and the first row.
  * @param event - a key pressed in the navigator.
  */
 function moveAlongRows(event: KeyboardEvent<HTMLElement>): void {
-  if (event.defaultPrevented || event.nativeEvent.isComposing) return
-  if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-files-search], [data-files-body] [data-files-path] > div > button')]
-  const at = stops.findIndex(stop => stop === event.target)
-  const next = at === -1 ? undefined : stops[at + (event.key === 'ArrowDown' ? 1 : -1)]
-  if (next === undefined) return
+  if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const { key, target, currentTarget } = event
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return
+  const field = currentTarget.querySelector<HTMLElement>('[data-files-search]')
+  if (target === field && key !== 'ArrowDown') return
+  const rows = [...currentTarget.querySelectorAll<HTMLButtonElement>('[data-files-body] [data-files-path] > div > button')]
+  const index = rows.findIndex(row => row === target)
+  const row = rows[index]
+  if (row === undefined && target !== field) return
+  let next: HTMLElement | null | undefined
+  switch (key) {
+    case 'ArrowUp': next = index === 0 ? field : rows[index - 1]; break
+    case 'ArrowDown': next = rows[index + 1]; break
+    case 'Home': next = rows[0]; break
+    case 'End': next = rows.at(-1); break
+    case 'ArrowLeft':
+    case 'ArrowRight': {
+      if (row === undefined) return
+      const right = key === 'ArrowRight'
+      if (row.getAttribute('aria-expanded') === String(!right)) {
+        event.preventDefault()
+        row.click()
+        return
+      }
+      const entry = row.closest('[data-files-entry]')
+      next = right
+        ? entry?.querySelector<HTMLElement>(':scope > ul > [data-files-entry] > div > button')
+        : entry?.parentElement?.closest('[data-files-entry]')?.querySelector<HTMLElement>(':scope > div > button')
+      break
+    }
+  }
+  if (next === null || next === undefined) return
   event.preventDefault()
   next.focus()
 }
@@ -299,7 +323,8 @@ export function FileNavigator({
     })
   }, [])
   // Measured by the face; the viewport rule is CSS's, read again when a file opens.
-  const mode = navigatorMode(rowWidth)
+  const layout = navigatorMode(rowWidth)
+  const mode = page && layout === 'overlay' ? 'push' : layout
   const tree = state?.tree?.root === cwd ? state?.tree : undefined
   // The face resolves every key to a source, so the renderer never reports one unavailable.
   /* v8 ignore next -- the fallback only satisfies the keyed hook's optional snapshot type. */
@@ -395,6 +420,7 @@ export function FileNavigator({
       expanded: tree.expanded,
       onToggle: (entry: TreeEntry) => { toggle(paneId, parentOf(tree, entry.path), entry.path, tree.expanded) },
       onOpen: (entry: TreeEntry) => { onOpen(fileAddressFor(sessionId, tree.root, entry.path)) },
+      onPin: (entry: TreeEntry) => { onOpen(fileAddressFor(sessionId, tree.root, entry.path), true) },
       canOpen: (entry: TreeEntry) => canOpen(fileAddressFor(sessionId, tree.root, entry.path)),
       rowTriggerProps: (entry: TreeEntry, kind: 'file' | 'directory') => getTriggerProps(kind === 'directory'
         ? { kind, value: { sessionId, path: entry.path } }
@@ -416,8 +442,6 @@ export function FileNavigator({
 
   if (cwd === undefined || !retained) return null
   const geometry = navigatorGeometry(rowWidth, state?.width ?? DEFAULT_NAVIGATOR_WIDTH)
-  // The page's tree always fills the page; a preview's follows its row.
-  const shown = page ? undefined : mode
   const clamp = (next: number): number => Math.min(Math.max(next, geometry.minimum), geometry.maximum)
   const clear = (): void => {
     setQuery(paneId, cwd, '')
@@ -427,11 +451,11 @@ export function FileNavigator({
     <aside
       ref={open ? navigatorRef : exitRef}
       {...(open ? {} : { inert: 'inert' } as object)}
-      className={clsx(css.navigator, shown === undefined ? css.wholePage : css[shown], dragging && css.dragging)}
-      style={page ? undefined : { '--files-navigator-width': `${geometry.width}px` } as CSSProperties}
+      className={clsx(css.navigator, css[mode], dragging && css.dragging)}
+      style={{ '--files-navigator-width': `${geometry.width}px` } as CSSProperties}
       aria-label={t('guide.title')}
       data-files-navigator={open ? paneId : undefined}
-      data-files-navigator-mode={open ? shown : undefined}
+      data-files-navigator-mode={open ? mode : undefined}
       data-files-navigator-closing={!open || undefined}
       data-files-state="tree"
       data-files-root={cwd}
@@ -445,7 +469,7 @@ export function FileNavigator({
         clear()
       }}
     >
-      {shown !== undefined && shown !== 'fill' && (
+      {mode !== 'fill' && (
         <div
           className={css.separator}
           role="separator"

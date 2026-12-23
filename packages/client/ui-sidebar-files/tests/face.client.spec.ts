@@ -229,7 +229,7 @@ describe('filesFace', () => {
     onTestFinished(() => { tab.abort() })
     face.attach(moved, 'tab-moved' as TabId, tab.signal)
     expect(instance.getSnapshot().byPane[moved]?.open).toBe(true)
-    expect(instance.getSnapshot().byPane[moved]?.searchBarOpen).toBe(false)
+    expect(instance.getSnapshot().byPane[moved]?.searchBarOpen).toBe(true)
     // The search field drawn there next takes the keyboard, not the tree.
     const body = { scrollTop: 0, focus: vi.fn() }
     face.bodyDrawn(moved, `${ROOT}/a.ts`, body as Partial<HTMLElement> as HTMLElement)

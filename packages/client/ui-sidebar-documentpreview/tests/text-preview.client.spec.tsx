@@ -988,7 +988,7 @@ describe('TextPreview — workspace navigator Factories', () => {
     await settle()
     expect(open).toBeTypeOf('function')
     open!('dsh-resource://file/session/s-1/b.txt')
-    expect(openResource).toHaveBeenCalledExactlyOnceWith('dsh-resource://file/session/s-1/b.txt', { replaceTab: true })
+    expect(openResource).toHaveBeenCalledExactlyOnceWith('dsh-resource://file/session/s-1/b.txt', { replaceTab: true, disposition: 'preview' })
   })
 
   it('starts a text preview without a notice with its header', async () => {

@@ -17,8 +17,8 @@ type NavigatorSeatProps = Pick<PropsRuntime<'sidebar.right.pane.tab'>, 'useTabIn
 /** The workspace navigator after the preview's content. */
 const NavigatorSeat = memo(function NavigatorSeat({ useTabInfo, renderFactorySlot }: NavigatorSeatProps): ReactNode {
   const { tab } = useTabInfo()
-  const onOpen = useCallback((address: string): void => {
-    tab.actions.openResource(address, { replaceTab: true })
+  const onOpen = useCallback((address: string, pinned = false): void => {
+    tab.actions.openResource(address, { replaceTab: true, disposition: pinned ? 'pinned' : 'preview' })
   }, [tab.actions])
   return renderFactorySlot('sidebar.files.navigator', { useTabInfo, page: false, onOpen })
 })

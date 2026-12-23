@@ -458,6 +458,8 @@
   display: contents;
 }
 
+.tabTitle[data-tab-disposition='preview'] { font-style: italic; }
+
 .tabBody {
   display: flex;
   flex-direction: column;

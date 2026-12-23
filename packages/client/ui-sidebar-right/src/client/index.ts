@@ -149,6 +149,7 @@ export function apply(ctx: ClientContext): void {
       const tabId = tab.id
       const current = () => controller.menuTabs(sessionId, paneId, tabId)
       const tabs = current()
+      const pinned = controller.pinState(sessionId, tabId)
       const hasOthers = tabs.left.length + tabs.right.length > 0
       if (!tabs.close && !hasOthers) return []
       const close = () => { if (current().close) controller.closeIn(sessionId, tabId) }
@@ -159,11 +160,14 @@ export function apply(ctx: ClientContext): void {
       }
       const closeOthers = () => { closeSide('left'); closeSide('right') }
       return [
+        ...pinned === undefined ? [] : [{ id: 'pin', label: t(pinned ? 'menu.unpin' : 'menu.pin'), run: () => {
+          if (current().close) controller.setPinned(sessionId, tabId, !pinned)
+        } }],
         { id: 'close', commandId: 'page.close' as ShortcutCommandId, icon: { key: 'sidebar.close' }, label: t('menu.close'), disabled: !tabs.close, run: close },
         { id: 'others', label: t('menu.closeOthers'), disabled: !hasOthers, run: closeOthers },
         ...tabs.left.length === 0 ? [] : [{ id: 'left', label: t('menu.closeLeft'), run: () => { closeSide('left') } }],
         ...tabs.right.length === 0 ? [] : [{ id: 'right', label: t('menu.closeRight'), run: () => { closeSide('right') } }],
-        ...hasOthers ? [{ id: 'all', label: t('menu.closeAll'), run: () => { closeOthers(); close() } }] : [],
+        ...hasOthers && !pinned ? [{ id: 'all', label: t('menu.closeAll'), run: () => { closeOthers(); close() } }] : [],
       ]
     },
   }), 'sidebar: menu actions')
@@ -242,7 +246,7 @@ export function apply(ctx: ClientContext): void {
         } }
       },
     }
-    const injected: Omit<SidebarRightInjected, 'keyedHooks' | 'occurrence' | 'closeTab' | 'measureRoom' | 'hooks'> = {
+    const injected: Omit<SidebarRightInjected, 'keyedHooks' | 'occurrence' | 'closeTab' | 'pinTab' | 'restorePins' | 'measureRoom' | 'hooks'> = {
       // Only the on-screen Session's seat reports to the frame. A seat that leaves with its Session
       // reports after the registration has presented the next one, and that report is dropped.
       syncPresentation(sessionId, { shown, track, fullscreen }) {
@@ -281,6 +285,8 @@ export function apply(ctx: ClientContext): void {
             contextMenuTarget: ctx.contextMenus.active, shortcuts: ctx.shortcuts.catalog, tabTypes, flash: controller.flashOf(sessionId),
           },
           measureRoom: (canSplitPane) => { measure(sessionId, canSplitPane) },
+          pinTab: (tabId) => { controller.setPinned(sessionId, tabId, true) },
+          restorePins: () => { controller.restorePins(sessionId) },
           closeTab: (tabId) => {
             try { controller.closeIn(sessionId, tabId) }
             catch (error) { console.error('Sidebar tab close failed:', error) }

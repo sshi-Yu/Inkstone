@@ -20,6 +20,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 /** Simplified Chinese dictionary and key-set source of truth. */
 export const zh = {
+  'prompt.title': '打开文件',
+  'prompt.hint': '从工作区目录树中选择文件',
   'shortcut.noSession': '请先选择会话',
   'type.label': '文件',
   'guide.title': '工作区文件',
@@ -80,6 +82,8 @@ export type SidebarFilesKey = keyof typeof zh
 
 /** English dictionary, checked against the Chinese key set. */
 export const en = {
+  'prompt.title': 'Open a file',
+  'prompt.hint': 'Select a file from the workspace tree',
   'shortcut.noSession': 'Select a session first',
   'type.label': 'Files',
   'guide.title': 'Workspace files',
@@ -137,6 +141,8 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  'prompt.title': 'ファイルを開く',
+  'prompt.hint': 'ワークスペースのツリーからファイルを選択',
   'shortcut.noSession': '先にセッションを選択してください',
   'type.label': 'ファイル',
   'guide.title': 'ワークスペースのファイル',
@@ -194,6 +200,8 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  'prompt.title': 'Abrir un archivo',
+  'prompt.hint': 'Selecciona un archivo del árbol del espacio de trabajo',
   'shortcut.noSession': 'Seleccione una sesión primero',
   'type.label': 'Archivos',
   'guide.title': 'Archivos de espacio de trabajo',
@@ -251,6 +259,8 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  'prompt.title': 'Ouvrir un fichier',
+  'prompt.hint': 'Sélectionnez un fichier dans l’arborescence',
   'shortcut.noSession': "Sélectionnez d'abord une session",
   'type.label': 'Fichiers',
   'guide.title': "Fichiers de l'espace de travail",
@@ -308,6 +318,8 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  'prompt.title': 'Datei öffnen',
+  'prompt.hint': 'Wähle eine Datei im Arbeitsbereich aus',
   'shortcut.noSession': 'Wählen Sie zunächst eine Sitzung aus',
   'type.label': 'Dateien',
   'guide.title': 'Arbeitsbereichsdateien',
@@ -365,6 +377,8 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  'prompt.title': 'Открыть файл',
+  'prompt.hint': 'Выберите файл в дереве рабочей области',
   'shortcut.noSession': 'Сначала выберите сеанс',
   'type.label': 'Файлы',
   'guide.title': 'Файлы рабочей области',
@@ -422,6 +436,8 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  'prompt.title': 'Abrir arquivo',
+  'prompt.hint': 'Selecione um arquivo na árvore do espaço de trabalho',
   'shortcut.noSession': 'Selecione uma sessão primeiro',
   'type.label': 'Arquivos',
   'guide.title': 'Arquivos do espaço de trabalho',

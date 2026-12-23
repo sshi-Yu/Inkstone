@@ -92,6 +92,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 
 /** Where a tab was last navigated to: what the `open` that created or revealed it carried. */
 export interface SidebarRightTabNavigation {
+  /** Temporary previews are replaceable. Project pins follow the project across Sessions. */
+  readonly disposition?: 'preview' | 'pinned'
   /** The address opened; for a tab record this is its `contentId`. */
   readonly address: string
   /** The opener's `params` (see `contract/params.ts`); `undefined` when it gave none. */
@@ -152,6 +154,8 @@ export interface SidebarRightTabActions {
    * @param options - placement, an explicit host, and the resource's navigation parameters.
    */
   openResource(address: string, options?: SidebarRightTabPlacement & {
+    /** Reuse a temporary preview or keep this resource in the project. */
+    readonly disposition?: 'preview' | 'pinned'
     readonly params?: SidebarRightResourceParams
     readonly destination?: SidebarRightDestination
   }): void
