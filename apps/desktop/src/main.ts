@@ -7,7 +7,9 @@ import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
 import { bindWindowsCaption, installWindowsIdentity, windowsTrayCommands } from './inkstone/windows-shell.ts'
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { INKSTONE_PREVIEW_ID, inkstonePreviewState } from './inkstone/preview.ts'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { access, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
 import { fileURLToPath } from 'node:url'
@@ -39,8 +41,8 @@ import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
 import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
-import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
-import type { DesktopMessages } from './locale.ts'
+import { desktopUpdateReadyConfirmation, formatDesktopMessage, inkstoneDevelopmentLocale, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
+import type { DesktopLocale, DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
 import { prepareDesktopUpdateWindow } from './update-window.ts'
@@ -91,6 +93,24 @@ let shuttingDown = false
  * development restart command. The installer handoff has its own before-quit branch.
  */
 let skipQuitConfirmation = false
+function readApplicationManifest(): object {
+  const value: unknown = JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('desktop: invalid application manifest')
+  return value
+}
+const manifest = readApplicationManifest()
+const installedPreview = app.isPackaged && process.platform === 'win32'
+  && 'dshDesktopAppId' in manifest && manifest.dshDesktopAppId === INKSTONE_PREVIEW_ID
+const inkstone = process.platform === 'win32' && (!app.isPackaged || installedPreview)
+const independent = installedPreview || (inkstone && !app.isPackaged && process.argv.includes('--inkstone'))
+if (installedPreview) {
+  const { home, userData } = inkstonePreviewState(app.getPath('home'))
+  mkdirSync(userData, { recursive: true })
+  process.env.DSH_HOME = home
+  process.env.DSH_DESKTOP_USER_DATA_DIR = userData
+  app.setPath('userData', userData)
+  app.setPath('sessionData', userData)
+}
 let windowsLanguage: string | undefined = readDesktopLocaleCache(app.getPath('userData'))
 /**
  * Whether the backend has reached ready: false until the first ready, back to
@@ -105,7 +125,9 @@ const rendererConsole = new RendererConsoleTail()
 // set before ready so the first fatal report already resolves under it.
 app.setAppLogsPath()
 
-const windowsIcon = process.platform === 'win32' ? installWindowsIdentity() : undefined
+const windowsIdentity = process.platform === 'win32'
+  ? installWindowsIdentity(() => currentDesktopLocale().messages.aboutProduct, independent) : undefined
+const windowsIcon = windowsIdentity?.icon
 
 if (process.platform === 'linux' && app.isPackaged) {
   app.on('browser-window-created', (_event, window) => {
@@ -113,8 +135,12 @@ if (process.platform === 'linux' && app.isPackaged) {
   })
 }
 
-function currentDesktopLocale(): ReturnType<typeof resolveDesktopLocale> {
-  return resolveDesktopLocale(windowsLanguage ?? app.getLocale())
+function productLocale(locale: DesktopLocale): DesktopLocale {
+  return inkstone ? inkstoneDevelopmentLocale(locale) : locale
+}
+
+function currentDesktopLocale(): DesktopLocale {
+  return productLocale(resolveDesktopLocale(windowsLanguage ?? app.getLocale()))
 }
 /** Quit without the task confirmation; the caller has already decided the application must stop. */
 function quitWithoutConfirmation(): void {
@@ -262,7 +288,7 @@ function developmentHostInspectPort(enabled: boolean): number | undefined {
  * @returns the sidebar fill hex for the effective application color scheme.
  */
 function chromeFallbackFill(): string {
-  return nativeTheme.shouldUseDarkColors ? '#161817' : '#f2f2ed'
+  return nativeTheme.shouldUseDarkColors ? '#101c20' : '#f7f6f0'
 }
 
 /**
@@ -307,6 +333,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     } : {}),
     webPreferences: {
       preload,
+      ...(primary && independent ? { additionalArguments: ['--inkstone-preview'] } : {}),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -404,7 +431,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 async function main(): Promise<void> {
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
-  const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
+  const journalDirectory = independent ? undefined : process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   const paths = resolveDesktopPaths()
@@ -464,8 +491,8 @@ async function main(): Promise<void> {
   const updatePresentation = (state: DesktopUpdateState) => ({ ...presentDesktopUpdate(state),
     ...(channelState?.error === undefined ? {} : { configurationError: channelState.error }) })
   const systemLanguages = app.getPreferredSystemLanguages()
-  let locale = windowsLanguage === undefined
-    ? resolveDesktopStartupLocale(null, systemLanguages) : resolveDesktopLocale(windowsLanguage)
+  let locale = productLocale(windowsLanguage === undefined
+    ? resolveDesktopStartupLocale(null, systemLanguages) : resolveDesktopLocale(windowsLanguage))
   windowsLanguage = locale.id
   let mandatoryPolicy: DesktopMandatoryUpdatePolicy | undefined
   let mandatoryUI: DesktopMandatoryUpdateWindow | undefined
@@ -497,9 +524,11 @@ async function main(): Promise<void> {
   // Copy comes from the same locale as the update prompts so the dialog
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
-    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
-      buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
+    const { messages } = currentDesktopLocale()
+    await ordinaryMessageBox({ type: 'info', title: messages.aboutMenu, message: messages.aboutProduct,
+      showAppIcon: windowsIcon !== undefined,
+      detail: formatDesktopMessage(messages.aboutVersion, { version: app.getVersion() }),
+      buttons: [messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
     resources: process.resourcesPath,
@@ -564,6 +593,7 @@ async function main(): Promise<void> {
     () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' || process.platform === 'linux' ? process.platform : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
+    const requests = new AbortController()
     const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject, {
       inspectPort: developmentHostInspectPort(development),
       environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
@@ -584,6 +614,7 @@ async function main(): Promise<void> {
       },
     })
     return {
+      requestSignal: requests.signal,
       start: async () => {
         const ready = await host.start()
         const cookie = ready.authenticationCookie
@@ -642,6 +673,7 @@ async function main(): Promise<void> {
         }, (enabled) => { analyticsEnabled = enabled })
       },
       stop: async () => {
+        requests.abort()
         analyticsEnabled = false
         stopAccount?.()
         try { await host.stop(requireCleanStop) }
@@ -744,9 +776,7 @@ async function main(): Promise<void> {
     return startup
   }
 
-  const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
-  const defaultChannel = typeof manifest === 'object' && manifest !== null
-    && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
+  const defaultChannel = 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
   const initialChannel = await channelSettings.load()
   let configVersion: DesktopUpdateConfigVersion = initialChannel.kind === 'ready' ? initialChannel.configVersion : '0'
@@ -819,7 +849,7 @@ async function main(): Promise<void> {
       }
       return true
     },
-    undefined, undefined, undefined,
+    undefined, independent ? () => false : undefined, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
     updateChannel,
     undefined,
@@ -858,20 +888,22 @@ async function main(): Promise<void> {
     window.once('closed', () => { resolve() })
   })
 
+  const webRoot = join(resources.dsh, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist')
+  const webFiles = new Set(['/', '/index.html', '/manifest.webmanifest', '/manifest.zh.webmanifest', '/favicon.svg', '/favicon-dark.svg',
+    '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'])
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url)
     // Shell-owned documents live in the application bundle and never pass through the Host.
+    if (url.hostname === 'shell' && url.pathname === '/icon-192.png') return serveWebDocument(request, webRoot)
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
       url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
     if (url.hostname === 'app') {
-      if (url.pathname === '/' || url.pathname === '/index.html' || url.pathname.startsWith('/assets/')
-        || ['/favicon.svg', '/manifest.webmanifest'].includes(url.pathname)) {
-        return serveWebDocument(request, join(resources.dsh, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist'))
-      }
-      if (backend.host === undefined || hostUrl === undefined || hostCookie === undefined) {
+      if (webFiles.has(url.pathname) || url.pathname.startsWith('/assets/')) return serveWebDocument(request, webRoot)
+      const host = backend.host
+      if (host === undefined || hostUrl === undefined || hostCookie === undefined) {
         return Promise.resolve(new Response(null, { status: 503 }))
       }
-      return forwardWebRequest(request, hostUrl, hostCookie)
+      return forwardWebRequest(request, hostUrl, hostCookie, host.requestSignal)
     }
     return Promise.resolve(new Response(null, { status: 404 }))
   })
@@ -962,7 +994,7 @@ async function main(): Promise<void> {
     const window = mainWindow
     if (window === undefined || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame
       || typeof next !== 'string') return
-    const current = resolveDesktopStartupLocale(next, systemLanguages)
+    const current = productLocale(resolveDesktopStartupLocale(next, systemLanguages))
     writeDesktopLocaleCache(app.getPath('userData'), current.id)
     if (current.id === locale.id) return
     locale = current
@@ -970,7 +1002,7 @@ async function main(): Promise<void> {
     windowsLanguage = locale.id
     refreshApplicationMenu()
   })
-  ipcMain.handle(DESKTOP_IPC.updatesChannelGet, (event) => {
+  if (!independent) ipcMain.handle(DESKTOP_IPC.updatesChannelGet, (event) => {
     assertProductSender(event)
     return channelState
   })
@@ -1020,15 +1052,15 @@ async function main(): Promise<void> {
       return { kind: 'failed', state, reason: channelSaveFailure(error) }
     }
   }
-  ipcMain.handle(DESKTOP_IPC.updatesChannelSet, (event, channel: unknown) => {
+  if (!independent) ipcMain.handle(DESKTOP_IPC.updatesChannelSet, (event, channel: unknown) => {
     assertProductSender(event)
     return changeChannel(channel, false)
   })
-  ipcMain.handle(DESKTOP_IPC.updatesChannelUnlock, (event) => {
+  if (!independent) ipcMain.handle(DESKTOP_IPC.updatesChannelUnlock, (event) => {
     assertProductSender(event)
     return changeChannel('nightly', true)
   })
-  ipcMain.handle(DESKTOP_IPC.updatesStatus, (event) => {
+  if (!independent) ipcMain.handle(DESKTOP_IPC.updatesStatus, (event) => {
     assertProductSender(event)
     return updatePresentation(updates.state)
   })
@@ -1036,9 +1068,17 @@ async function main(): Promise<void> {
     assertProductSender(event)
     return readDeviceInfo()
   })
+  const onboardingClosed = (): boolean => shuttingDown || shellInstallerOwnsQuit
   ipcMain.handle(DESKTOP_IPC.onboardingApiKey, async (event) => {
     assertProductSender(event)
-    return (await readWelcomeState()).hasApiKey
+    if (onboardingClosed()) return null
+    try {
+      const state = await readWelcomeState()
+      return onboardingClosed() ? null : state.hasApiKey
+    } catch (error) {
+      if (onboardingClosed()) return null
+      throw error
+    }
   })
   const fromProductDocument = (event: IpcMainEvent): boolean => {
     const window = mainWindow
@@ -1060,7 +1100,7 @@ async function main(): Promise<void> {
   ipcMain.on(DESKTOP_IPC.sharedTextureReleased, (event, id: unknown) => {
     if (fromProductDocument(event) && typeof id === 'number') textures.rendererReleased(id)
   })
-  ipcMain.handle(DESKTOP_IPC.updatesOpen, async (event) => {
+  if (!independent) ipcMain.handle(DESKTOP_IPC.updatesOpen, async (event) => {
     assertProductSender(event)
     await openUpdatePrompt()
   })
@@ -1255,7 +1295,7 @@ async function main(): Promise<void> {
 
   const automaticCheck = (): void => {
     if (!quitting) void mandatoryPolicy?.check('foreground-or-resume').catch((error: unknown) => { console.error(error) })
-    if (!quitting) void updateSchedule.check().catch((error: unknown) => { console.error(error) })
+    if (!quitting && !independent) void updateSchedule.check().catch((error: unknown) => { console.error(error) })
   }
   powerMonitor.on('resume', automaticCheck)
   app.on('will-quit', () => {
@@ -1264,16 +1304,9 @@ async function main(): Promise<void> {
     updates.dispose()
   })
 
-  const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
-    : join(process.resourcesPath, 'icon.png')
-  app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
-    applicationVersion: app.getVersion(),
-    // The release has no separate build number; omit Electron's bundle version.
-    version: '',
-    copyright: '',
-    iconPath: applicationIconPath,
-  })
+  const applicationIconPath = windowsIcon ?? (development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
+    : join(process.resourcesPath, 'icon.png'))
+  let displayedProduct: string | undefined
   // A custom application menu replaces Electron's default menu, so macOS needs
   // its standard menus and application hide commands declared explicitly.
   // Keep app.name stable: Electron derives its default userData directory from it.
@@ -1330,11 +1363,13 @@ async function main(): Promise<void> {
     { type: 'separator' },
     shortcuts.settingsMenuItem(messages.settingsMenu, enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
-    menuDialog(messages.checkUpdatesMenu, () => { void openUpdatePrompt(true) }, true),
-    ...darwin || process.platform === 'win32'
-      || (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE && process.getuid?.() !== 0)
-      ? [menuDialog(messages.cliCommandMenu, () => { void commandManager.show() })] : [],
-    { type: 'separator' },
+    ...independent ? [] : [
+      menuDialog(messages.checkUpdatesMenu, () => { void openUpdatePrompt(true) }, true),
+      ...darwin || process.platform === 'win32'
+        || (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE && process.getuid?.() !== 0)
+        ? [menuDialog(messages.cliCommandMenu, () => { void commandManager.show() })] : [],
+      { type: 'separator' as const },
+    ],
     ...development ? [
       menuPage(messages.reloadPageMenu, 'reload'),
       { label: messages.restartAppHostMenu, click: () => {
@@ -1357,6 +1392,12 @@ async function main(): Promise<void> {
     devToolsF12Shortcut,
   ]
   const refreshApplicationMenu = (): void => {
+    const applicationName = currentDesktopLocale().messages.aboutProduct
+    if (displayedProduct !== applicationName) {
+      app.setAboutPanelOptions({ applicationName, applicationVersion: app.getVersion(), version: '', copyright: '', iconPath: applicationIconPath })
+      windowsIdentity?.relabel()
+      displayedProduct = applicationName
+    }
     const items = (): MenuItemConstructorOptions[] => {
       if (windowsTray && development) return [...windowsDevToolsShortcuts,
         { ...menuPage(currentDesktopLocale().messages.reloadPageMenu, 'reload'), accelerator: 'Ctrl+R', visible: false }]
@@ -1375,7 +1416,7 @@ async function main(): Promise<void> {
   const createDesktopTray = (): void => {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
-      tray = new DesktopTray({ iconPath: windowsIcon ?? applicationIconPath, locale: currentDesktopLocale,
+      tray = new DesktopTray({ iconPath: applicationIconPath, locale: currentDesktopLocale,
         commands: windowsTray ? applicationCommands : () => [],
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
@@ -1383,10 +1424,10 @@ async function main(): Promise<void> {
   if (process.platform === 'win32' || (process.platform === 'linux' && desktopSettings.linuxTrayEnabled && await hasLinuxTrayHost())) createDesktopTray()
   const backgroundNotice = process.platform === 'win32'
     ? new DesktopBackgroundNotice({ markerPath: join(app.getPath('userData'), 'background-close-confirmed'),
-      locale: () => locale, show: ordinaryMessageBox, focus: () => { updateDialog.focus() } })
+      locale: currentDesktopLocale, show: ordinaryMessageBox, focus: () => { updateDialog.focus() } })
     : undefined
   const quitConfirmation = new DesktopQuitConfirmation({
-    locale: () => locale,
+    locale: currentDesktopLocale,
     inspect: () => backend.host?.inspectQuit(),
     show: (options) => {
       const owner = process.platform === 'linux' ? currentDialogWindow() : undefined
@@ -1656,7 +1697,7 @@ async function main(): Promise<void> {
     const state = await readWelcomeState()
     if (isQuitting() || backend.state.phase !== 'ready') return
     nativeTheme.themeSource = state.themePreference
-    locale = resolveDesktopStartupLocale(state.localePreference, systemLanguages)
+    locale = productLocale(resolveDesktopStartupLocale(state.localePreference, systemLanguages))
     writeDesktopLocaleCache(app.getPath('userData'), locale.id)
     windowsLanguage = locale.id
     refreshApplicationMenu()
@@ -1675,7 +1716,7 @@ async function main(): Promise<void> {
       console.warn('Could not register the Linux AppImage desktop entry. Check desktop-file-utils (update-desktop-database) and XDG data directory permissions.', error)
     })
     await appImageWork
-  } else if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
+  } else if (!independent && (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1')) app.setAsDefaultProtocolClient('dsh')
 
   focusPrimaryWindow = (secondLaunch = false) => {
     if (quitting) return
@@ -1765,9 +1806,8 @@ async function main(): Promise<void> {
   })
 
   mainWindow = createMainWindow()
-  if (typeof manifest !== 'object' || manifest === null) throw new Error('desktop policy: invalid application manifest')
-  const developmentPolicy = app.isPackaged ? undefined : process.env.DSH_DESKTOP_MANDATORY_UPDATE_CONFIG
-  const policyInput: unknown = app.isPackaged
+  const developmentPolicy = app.isPackaged || independent ? undefined : process.env.DSH_DESKTOP_MANDATORY_UPDATE_CONFIG
+  const policyInput: unknown = app.isPackaged && !independent
     ? ('dshMandatoryUpdatePolicy' in manifest ? manifest.dshMandatoryUpdatePolicy : undefined)
     : developmentPolicy === undefined ? undefined : JSON.parse(developmentPolicy) as unknown
   const policyConfig = resolveDesktopPolicyConfig(policyInput, !app.isPackaged)

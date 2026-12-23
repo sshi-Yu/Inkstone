@@ -7,10 +7,10 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import type { DesktopRelease } from '../src/release.ts'
-import { WINDOWS_DEV_ICON } from '../src/windows-layout.ts'
 import { developmentRuntimeDirectory, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
 import { prepareDevelopmentProject } from './development-project.ts'
 import { prepareDevelopmentApp } from './development-app.ts'
+import { inkstonePreviewState } from '../src/inkstone/preview.ts'
 import { prepareDevelopmentState } from './development-state.ts'
 import { nativeBuildEnvironment } from './native-package-builds.mjs'
 import { preparePrimaryRuntime } from './prepare-primary-runtime.ts'
@@ -59,24 +59,33 @@ async function runPackageScript(script: string, cwd: string): Promise<void> {
   await run(process.execPath, [packageManager, 'run', script], cwd)
 }
 
-async function launchElectron(): Promise<void> {
+async function launchElectron(independent: boolean): Promise<void> {
   const require = createRequire(import.meta.url)
   const electron: unknown = require('electron')
   if (typeof electron !== 'string') throw new Error('desktop development: electron executable is unavailable')
-  const mainPort = debugPort('DSH_DESKTOP_MAIN_INSPECT_PORT', 9229)
-  const rendererPort = debugPort('DSH_DESKTOP_RENDERER_DEBUG_PORT', 9222)
-  const hostPort = debugPort('DSH_DESKTOP_HOST_INSPECT_PORT', 9230)
-  const { home, userData } = prepareDevelopmentState(APP_ROOT)
+  const { home, userData } = independent ? inkstonePreviewState() : prepareDevelopmentState(APP_ROOT)
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     DSH_HOME: home,
     DSH_DESKTOP_PRIMARY_RUNTIME_DIR: process.env.DSH_DESKTOP_PRIMARY_RUNTIME_DIR ?? developmentRuntimeDirectory(),
-    DSH_DESKTOP_HOST_INSPECT_PORT: String(hostPort),
     DSH_DESKTOP_OPEN_DEVTOOLS: process.env.DSH_DESKTOP_OPEN_DEVTOOLS ?? '1',
     ELECTRON_ENABLE_LOGGING: process.env.ELECTRON_ENABLE_LOGGING ?? '1',
   }
   console.log(`desktop development: DSH_HOME=${home}`)
   console.log(`desktop development: userData=${userData}`)
+  if (independent) {
+    environment.DSH_DESKTOP_USER_DATA_DIR = userData
+    environment.DSH_DESKTOP_OPEN_DEVTOOLS = '0'
+    delete environment.DSH_DESKTOP_HOST_INSPECT_PORT
+    delete environment.DSH_DESKTOP_MANDATORY_UPDATE_CONFIG
+    delete environment.DSH_DESKTOP_UPDATE_JOURNAL_DIR
+    await run(electron, [`--user-data-dir=${userData}`, APP_ROOT, '--inkstone'], APP_ROOT, environment)
+    return
+  }
+  const mainPort = debugPort('DSH_DESKTOP_MAIN_INSPECT_PORT', 9229)
+  const rendererPort = debugPort('DSH_DESKTOP_RENDERER_DEBUG_PORT', 9222)
+  const hostPort = debugPort('DSH_DESKTOP_HOST_INSPECT_PORT', 9230)
+  environment.DSH_DESKTOP_HOST_INSPECT_PORT = String(hostPort)
   console.log(`desktop development: inspectors main=${String(mainPort)}, renderer=${String(rendererPort)}, host=${String(hostPort)}`)
   if (process.platform === 'darwin') {
     const executable = prepareDevelopmentApp({ electron, appRoot: APP_ROOT, directory: DEVELOPMENT_ROOT, home, userData,
@@ -93,7 +102,10 @@ async function launchElectron(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { 'skip-build': { type: 'boolean', default: false } } })
+  const { values } = parseArgs({ options: {
+    'skip-build': { type: 'boolean', default: false }, inkstone: { type: 'boolean', default: false },
+  } })
+  if (values.inkstone && process.platform !== 'win32') throw new Error('Inkstone preview requires Windows')
   if (!values['skip-build']) {
     await runPackageScript('build:artifacts', REPOSITORY_ROOT)
     await runPackageScript('build', APP_ROOT)
@@ -137,11 +149,7 @@ async function main(): Promise<void> {
     target: resolveDesktopBuildTarget(),
   })
   await preparePrimaryRuntime()
-  if (process.platform === 'win32') {
-    const { prepareDevelopmentIcon } = await import('./development-icon.ts')
-    await prepareDevelopmentIcon(join(APP_ROOT, WINDOWS_DEV_ICON))
-  }
-  await launchElectron()
+  await launchElectron(values.inkstone)
 }
 
 await main().catch((error: unknown) => {

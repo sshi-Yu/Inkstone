@@ -19,34 +19,29 @@ export function installWindowsCaption(): void {
     :host {
       position: fixed;
       top: max(0px, calc((var(--dsh-windows-titlebar-height, 40px) - 28px) / 2));
-      right: var(--dsh-windows-controls-inset, 12px);
-      width: var(--dsh-windows-controls-size, 94px);
+      right: var(--dsh-windows-controls-inset, 6px);
+      width: var(--dsh-windows-controls-size, 92px);
       z-index: 1100;
       display: inline-flex;
       align-items: center;
-      gap: 2px;
+      justify-content: center;
+      gap: 1px;
       height: 28px;
-      padding: 0 2px;
+      padding: 0 3px;
       box-sizing: border-box;
       border: 0.5px solid var(--dsw-alias-border-l2, rgba(30, 37, 33, 0.1));
       border-radius: 8px;
-      background: var(--dsw-alias-bg-layer-1, #fafaf7);
+      background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fafaf7) 82%, transparent);
+      backdrop-filter: blur(8px);
+      box-shadow:
+        inset 0 0.5px 0 color-mix(in srgb, var(--dsw-alias-bg-layer-2, #ffffff) 68%, transparent),
+        0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary, #1e2521) 4%, transparent);
       -webkit-app-region: no-drag;
-      transition: border-radius 160ms ease;
+      transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
     }
-    :host([data-fused-left]) {
-      padding-left: 3.5px;
-      border-left: none;
-      border-radius: 0 8px 8px 0;
-    }
-    :host([data-fused-left])::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 6px;
-      bottom: 6px;
-      width: 1px;
-      background: var(--dsw-alias-border-l4, rgba(30, 37, 33, 0.18));
+    :host:hover {
+      background: var(--dsw-alias-bg-layer-1, #fafaf7);
+      border-color: var(--dsw-alias-border-l3, rgba(30, 37, 33, 0.14));
     }
     :host-context(html[data-fullscreen]) { display: none; }
     button {
@@ -57,11 +52,14 @@ export function installWindowsCaption(): void {
       height: 22px;
       padding: 0;
       border: 0;
-      border-radius: 4px;
+      border-radius: 5px;
       background: transparent;
-      color: var(--dsw-alias-label-secondary, #505853);
+      color: var(--dsw-alias-label-tertiary, #6f7872);
       cursor: default;
-      transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition:
+        background-color 130ms ease,
+        color 130ms ease,
+        transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
     }
     button:active {
       transform: scale(0.9);

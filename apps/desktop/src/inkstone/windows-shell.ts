@@ -1,19 +1,34 @@
 /** Windows integrations owned by the Inkstone desktop shell. */
-import { join } from 'node:path'
-import { app, ipcMain, nativeTheme, type BrowserWindow, type IpcMainEvent, type MenuItemConstructorOptions } from 'electron'
+import { join, resolve } from 'node:path'
+import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainEvent, type MenuItemConstructorOptions } from 'electron'
 import { DESKTOP_IPC, SCHEME } from '../ipc.ts'
 import { WINDOWS_DEV_ICON } from '../windows-layout.ts'
+import { INKSTONE_PREVIEW_ID } from './preview.ts'
 
 /**
- * Set the unpackaged taskbar identity before Electron creates its first window.
- * @returns The multi-size icon for the tray and quit prompt.
+ * Set the window icon before first show. Installed shortcuts use the executable's embedded seal.
+ * @param product - Current localized name for the taskbar relaunch action.
+ * @param independent - Relaunch the isolated preview instead of the checkout profile.
+ * @returns The tray icon and an updater for existing window labels.
  */
-export function installWindowsIdentity(): string {
-  if (app.isPackaged) return join(process.resourcesPath, 'tray.ico')
-  const icon = join(app.getAppPath(), WINDOWS_DEV_ICON)
-  app.setAppUserModelId('Inkstone.Development')
-  app.on('browser-window-created', (_event, window) => { window.setIcon(icon) })
-  return icon
+export function installWindowsIdentity(product: () => string, independent: boolean) {
+  const icon = app.isPackaged ? join(process.resourcesPath, 'tray.ico') : join(app.getAppPath(), WINDOWS_DEV_ICON)
+  const appId = independent ? INKSTONE_PREVIEW_ID : 'Inkstone.Development'
+  if (!app.isPackaged || independent) app.setAppUserModelId(appId)
+  const applyDetails = (window: BrowserWindow): void => {
+    const launcher = resolve(app.getAppPath(), 'scripts', 'start-inkstone.ps1')
+    window.setAppDetails({
+      appId, appIconPath: icon, appIconIndex: 0, relaunchDisplayName: product(),
+      relaunchCommand: `powershell.exe -NoProfile -WindowStyle Hidden -File "${launcher}"${independent ? ' -Independent' : ''}`,
+    })
+  }
+  app.on('browser-window-created', (_event, window) => {
+    window.setIcon(icon)
+    if (!app.isPackaged) applyDetails(window)
+  })
+  return { icon, relabel(): void {
+    if (!app.isPackaged) BrowserWindow.getAllWindows().forEach(applyDetails)
+  } }
 }
 
 /**

@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
+import { inkstonePreviewState } from '../src/inkstone/preview.ts'
 import { prepareDevelopmentState } from '../scripts/development-state.ts'
 
 const filesystem = vi.hoisted(() => ({ crossDevice: false, failCopy: false }))
@@ -39,6 +40,18 @@ function write(path: string, text: string): void {
   mkdirSync(join(path, '..'), { recursive: true })
   writeFileSync(path, text)
 }
+
+it('selects a repeatable preview without moving the original home or either checkout profile', () => {
+  const { root, local, userData } = fixture()
+  const legacy = join(root, '.desktop-build', 'development', 'home')
+  const homes = [join(root, '.dsh'), local, legacy, userData]
+  for (const path of homes) write(join(path, 'existing'), path)
+  const preview = inkstonePreviewState(root)
+  expect(preview).toEqual({ home: join(root, '.inkstone', 'preview', 'home'), userData: join(root, '.inkstone', 'preview', 'electron-user-data') })
+  write(join(preview.home, 'session'), 'new')
+  expect(inkstonePreviewState(root)).toEqual(preview)
+  for (const path of homes) expect(readFileSync(join(path, 'existing'), 'utf8')).toBe(path)
+})
 
 it('uses the default home without local development state', () => {
   const { root, home, userData } = fixture()

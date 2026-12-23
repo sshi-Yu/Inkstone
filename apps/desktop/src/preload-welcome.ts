@@ -3,15 +3,16 @@ import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-acc
 
 import { installLinuxCaption } from './linux-caption.ts'
 import { contextBridge, ipcRenderer } from 'electron'
-import { resolveDesktopLocale } from './locale.ts'
+import { inkstoneDevelopmentLocale, resolveDesktopLocale } from './locale.ts'
 import { WELCOME_IPC, type WelcomeApi, type WelcomeNotice, type WelcomeSaveResult } from './welcome-api.ts'
 
 const prefix = '--dsh-welcome-locale='
 const locale = process.argv.find(argument => argument.startsWith(prefix))?.slice(prefix.length)
 if (locale === undefined) throw new Error('desktop welcome: missing window locale')
 if (process.platform === 'linux') installLinuxCaption(locale)
+const dictionary = resolveDesktopLocale(locale)
 const api: WelcomeApi = {
-  ...resolveDesktopLocale(locale),
+  ...process.argv.includes('--inkstone-welcome') ? inkstoneDevelopmentLocale(dictionary) : dictionary,
   analytics: async (eventName, attributes) => {
     if (await api.analyticsEnabled()) await ipcRenderer.invoke(WELCOME_IPC.analytics, eventName, attributes)
   },

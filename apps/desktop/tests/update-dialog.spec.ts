@@ -102,6 +102,17 @@ it('attaches within its owner and resizes below the Windows caption without a na
   expect(f.parent.webContents.listenerCount('before-input-event')).toBe(0)
 })
 
+it('only requests the application tile while About occupies the shared dialog', async () => {
+  const dialog = setup()
+  const about = dialog.show(undefined, { showAppIcon: true, message: 'Inkstone' })
+  expect(dialog.invoke(UPDATE_DIALOG_IPC.status)).toMatchObject({ showAppIcon: true })
+  const next = dialog.show()
+  expect((await about).response).toBe(1)
+  expect(dialog.invoke(UPDATE_DIALOG_IPC.status)).not.toHaveProperty('showAppIcon')
+  dialog.invoke(UPDATE_DIALOG_IPC.respond, 0)
+  expect((await next).response).toBe(0)
+})
+
 it('updates a background result in the same view without activating its owner', async () => {
   const f = setup()
   f.parent.isFocused.mockReturnValue(false)

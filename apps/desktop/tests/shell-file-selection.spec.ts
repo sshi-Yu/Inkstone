@@ -112,11 +112,13 @@ it.each([
 })
 
 it.each([
-  ['darwin', 'arm64'], ['darwin', 'x64'],
+  ['darwin', 'arm64'], ['darwin', 'x64'], ['win32', 'x64'],
 ] as const)('ships every %s/%s texture addon at its unpacked runtime path', async (platform, arch) => {
   const root = await mkdtemp(join(tmpdir(), 'desktop-texture-files-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
   const appDir = join(root, 'app')
+  const preview = platform === 'win32'
+  const source = preview ? join(appDir, '.desktop-build', 'inkstone', 'win-x64') : appDir
   const resources = join(root, 'resources')
   const destination = join(resources, 'app')
   await mkdir(resources, { recursive: true })
@@ -124,24 +126,27 @@ it.each([
   expect(names).toEqual(['shared-texture-hop', 'shared-texture-ingress', 'frame-forwarding'])
   const paths = [...names.map(name => `lib/native/${platform}-${arch}/${name}.node`), `lib/native/${platform}-${arch}/frame-forwarding.json`]
   const desktopConfig = createElectronBuilderConfig({
-    DSH_DESKTOP_APP_ID: 'com.example.texture-files', DSH_DESKTOP_UNSIGNED: '1',
+    DSH_DESKTOP_APP_ID: preview ? 'Inkstone.Preview' : 'com.example.texture-files', DSH_DESKTOP_UNSIGNED: '1',
     DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://policy.example.com',
     DSH_DESKTOP_MANDATORY_UPDATE_CONFIG: JSON.stringify({ allowedAuthOrigins: ['https://login.example.com'] }),
   }, platform, arch)
-  expect(desktopConfig.files).toEqual(expect.arrayContaining(paths))
+  if (!preview) expect(desktopConfig.files).toEqual(expect.arrayContaining(paths))
   const config: Configuration = {
-    files: desktopConfig.files.map(file => typeof file === 'string' ? file : { ...file, filter: [...file.filter] }),
+    files: desktopConfig.files.map(file => typeof file === 'string' ? file : {
+      ...file, from: file.to.startsWith('lib/native/') ? join(source, file.to) : file.from, filter: [...file.filter],
+    }),
     asarUnpack: [...desktopConfig.asarUnpack],
   }
   const options = { defaultSrc: appDir, globalOutDir: root, customBuildOptions: {}, macroExpander: (value: string) => value }
-  const fileMatcher = getFileMatchers(config, 'files', destination, options)!.find(matcher => matcher.from === appDir)!
+  const nativeSource = preview ? join(source, 'lib/native', `${platform}-${arch}`) : appDir
+  const fileMatcher = getFileMatchers(config, 'files', destination, options)!.find(matcher => matcher.from === nativeSource)!
   const unpackMatcher = getFileMatchers(config, 'asarUnpack', destination, options)![0]!
   const include = fileMatcher.createFilter()
   const unpack = unpackMatcher.createFilter()
   const files: string[] = []
   const metadata = new Map<string, Stats>()
   for (const path of paths) {
-    const file = join(appDir, path)
+    const file = join(source, path)
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, path)
     const stat = await lstat(file)
@@ -154,7 +159,7 @@ it.each([
   try {
     await new AsarPackager({ info: { getWorkspaceRoot: async () => root } }, {
       defaultDestination: destination, resourcePath: resources, options: { smartUnpack: false }, unpackPattern: unpack,
-    }).pack([{ src: appDir, destination, files, metadata }])
+    }).pack([{ src: source, destination, files, metadata }])
   } finally { console.log = consoleLog }
   const archive = await readAsar(join(resources, 'app.asar'))
   for (const path of paths) {

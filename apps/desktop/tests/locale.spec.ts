@@ -1,6 +1,6 @@
 import { SHIPPED_LOCALE_IDS } from '../../../scripts/shipped-locales.ts'
 import { describe, expect, it } from 'vitest'
-import { en, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale, ja, zh, es, fr, de, ru, pt } from '../src/locale.ts'
+import { en, formatDesktopMessage, inkstoneDevelopmentLocale, resolveDesktopLocale, resolveDesktopStartupLocale, ja, zh, es, fr, de, ru, pt } from '../src/locale.ts'
 
 describe('desktop locale dictionaries', () => {
   it('uses the same concise Chinese configuration error in the toast and details', () => {
@@ -35,6 +35,23 @@ describe('desktop locale dictionaries', () => {
   it.each(SHIPPED_LOCALE_IDS)('resolves every shipped language %s without fallback', (id) => {
     expect(resolveDesktopLocale(id).id).toBe(id === 'zh' ? 'zh-CN' : id)
     expect(resolveDesktopStartupLocale(null, [id]).id).toBe(id === 'zh' ? 'zh-CN' : id)
+  })
+
+  it.each(SHIPPED_LOCALE_IDS)('keeps the Windows checkout distinct from the installed app in %s', (id) => {
+    const installed = resolveDesktopLocale(id)
+    const { messages } = inkstoneDevelopmentLocale(installed)
+    const name = id === 'zh' ? '砚台' : 'Inkstone'
+    expect(messages.aboutProduct).toBe(name)
+    for (const key of ['openApplication', 'aboutMenu', 'quitApplication', 'quitTitle', 'hideApplication',
+      'startupFailed', 'welcomeBrand', 'welcomeTitle', 'welcomeTaglineBrand', 'updateTitle'] as const) {
+      expect(messages[key]).toContain(name)
+      if (id !== 'zh') expect(messages[key].replace(name, 'DeepSeek Harness')).toBe(installed.messages[key])
+    }
+    if (id === 'zh') expect(messages).toMatchObject({
+      aboutMenu: '关于砚台', openApplication: '打开砚台', quitApplication: '退出砚台', quitTitle: '退出砚台？',
+      startupFailed: '砚台无法使用', updateTitle: '砚台更新',
+    })
+    expect(installed.messages.aboutProduct).toBe('DeepSeek Harness')
   })
 
   it('formats named values without consuming unknown placeholders', () => {

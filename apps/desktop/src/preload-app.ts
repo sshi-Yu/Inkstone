@@ -67,7 +67,7 @@ function createProductApi(): DshDesktopProductApi {
       },
     },
     textures: createSharedTextureClientExport(ipcRenderer),
-    updates: {
+    ...process.argv.includes('--inkstone-preview') ? {} : { updates: {
       channels: {
         get: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelGet) as Promise<DesktopChannelState>,
         set: channel => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelSet, channel) as Promise<DesktopChannelChangeResult>,
@@ -85,7 +85,7 @@ function createProductApi(): DshDesktopProductApi {
         ipcRenderer.on(DESKTOP_IPC.updatesPresentation, handle)
         return () => { ipcRenderer.off(DESKTOP_IPC.updatesPresentation, handle) }
       },
-    },
+    } },
   }
 }
 
@@ -95,7 +95,11 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
     if (new URL(event.destination.url).protocol === 'about:') event.preventDefault()
   })
   contextBridge.exposeInMainWorld('dshOnboarding', {
-    hasApiKey: () => ipcRenderer.invoke(DESKTOP_IPC.onboardingApiKey) as Promise<boolean>,
+    async hasApiKey() {
+      const present = await ipcRenderer.invoke(DESKTOP_IPC.onboardingApiKey) as boolean | null
+      if (present === null) throw new DOMException('Desktop is closing', 'AbortError')
+      return present
+    },
     setActive: (active: boolean) => { ipcRenderer.send(DESKTOP_IPC.onboardingActive, active) },
   })
   ipcRenderer.on(DESKTOP_IPC.enterWorkspace, () => {

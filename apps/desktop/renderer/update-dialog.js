@@ -30,6 +30,7 @@ function render(state) {
   view = state
   document.documentElement.lang = state.locale
   document.title = state.title
+  document.getElementById('dialog').classList.toggle('about', state.showAppIcon === true)
   document.getElementById('title').textContent = state.message
   document.getElementById('detail').textContent = state.detail
   document.getElementById('detail').hidden = state.detail === ''

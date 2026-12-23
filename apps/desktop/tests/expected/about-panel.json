@@ -38,13 +38,26 @@
       "iconPath": "<app icon>"
     }
   },
-  "win32:en-US": {
+  "win32:zh-CN:checkout": {
     "menu": [
-      { "label": "About DeepSeek Harness" },
+      { "label": "关于砚台" },
       { "type": "separator" }
     ],
     "options": {
-      "applicationName": "DeepSeek Harness",
+      "applicationName": "砚台",
+      "applicationVersion": "1.0.0",
+      "version": "",
+      "copyright": "",
+      "iconPath": "<app icon>"
+    }
+  },
+  "win32:en-US:checkout": {
+    "menu": [
+      { "label": "About Inkstone" },
+      { "type": "separator" }
+    ],
+    "options": {
+      "applicationName": "Inkstone",
       "applicationVersion": "1.0.0",
       "version": "",
       "copyright": "",

@@ -36,8 +36,7 @@ try {
   const target = resolveDesktopBuildTarget()
   createDevelopmentProjectMetadata(project, release)
   if (process.platform === 'win32') {
-    const { prepareDevelopmentIcon } = await import('./development-icon.ts')
-    await prepareDevelopmentIcon(join(application, WINDOWS_DEV_ICON))
+    await cp(join(repo, 'apps/desktop', WINDOWS_DEV_ICON), join(application, WINDOWS_DEV_ICON))
   }
   createPluginProfile(profile)
   await writeFile(join(project, 'desktop-runtime.json'), JSON.stringify({
@@ -85,6 +84,10 @@ try {
     })
     if (timedOut || result.signal !== null || result.code !== 0) {
       throw new Error(`Workspace qualification failed: timeout=${String(timedOut)}, signal=${String(result.signal)}, exit=${String(result.code)}; evidence=${root}`)
+    }
+    if (mode === '--tray') {
+      await readFile(join(root, 'result.json'))
+      await readFile(join(root, 'about.png'))
     }
     console.log(`Electron workspace evidence: ${root}`)
   } finally { clearTimeout(timer) }

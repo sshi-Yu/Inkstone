@@ -1,5 +1,5 @@
 /**
- * Render the Windows tray icon with an enlarged whale from `resources/icon-windows.svg`.
+ * Render the Windows executable, shortcut, taskbar and tray artwork from the Inkstone seals.
  *
  * The tray shows the icon at 16 logical pixels, so Windows picks one of the
  * bundled bitmaps by display scale. Each size is rasterized from the vector
@@ -8,23 +8,24 @@
  * rerun `pnpm run render:tray-icon` in `apps/desktop` after changing the vector source.
  */
 
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { inkstoneSeals, paperGradient } from '../../../scripts/inkstone-artwork.ts'
 
-/** Bitmap edge lengths bundled in the tray icon: 16 px at 100 % through 400 % display scale. */
-export const TRAY_ICON_SIZES = [16, 20, 24, 32, 40, 48, 64] as const
+/** Native edges for the tray, taskbar and Explorer, including high-DPI displays. */
+export const TRAY_ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256] as const
 
-/** Vector source and committed output of the tray icon. */
+/** Vector sources and committed output of the Windows icon. */
 export const TRAY_ICON_PATHS = {
-  source: fileURLToPath(new URL('../resources/icon-windows.svg', import.meta.url)),
+  ...inkstoneSeals,
   output: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)),
 } as const
 
-/** Coordinate space of the vector source; sharp's SVG density is scaled against it. */
-const SOURCE_EDGE = 1024
-const SOURCE_DENSITY = 72
+const paper = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">'
+  + paperGradient
+  + '<rect x="4" y="4" width="504" height="504" rx="124" fill="url(#paper)" stroke="#bfcabf" stroke-width="5"/></svg>')
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const ICON_DIRECTORY_BYTES = 6
 const ICON_ENTRY_BYTES = 16
@@ -92,21 +93,19 @@ export function unpackIco(ico: Buffer): IcoEntry[] {
 }
 
 /**
- * Rasterize the vector source at each tray size.
- * @param svg - SVG document with a 1024-unit square viewBox and a `tray-glyph` group.
+ * Use the compact seal below 40 pixels and the detailed seal at larger sizes.
  * @param sizes - Bitmap edges to render.
  * @returns PNG entries in the given order.
  */
-export async function renderTrayIconEntries(svg: Buffer, sizes: readonly number[] = TRAY_ICON_SIZES): Promise<IcoEntry[]> {
-  const source = svg.toString('utf8')
-  const glyph = '<g id="tray-glyph"'
-  if (!source.includes(glyph)) throw new Error('tray icon: SVG requires a tray-glyph group')
-  // Scale around the application tile center, retaining its background and the whale's aspect ratio.
-  const tray = Buffer.from(source.replace(glyph, `${glyph} transform="translate(552 544) scale(1.2) translate(-552 -544)"`))
-  return Promise.all(sizes.map(async size => ({
-    size,
-    png: await sharp(tray, { density: SOURCE_DENSITY * size / SOURCE_EDGE }).resize(size, size).png().toBuffer(),
-  })))
+export async function renderTrayIconEntries(sizes: readonly number[] = TRAY_ICON_SIZES): Promise<IcoEntry[]> {
+  return Promise.all(sizes.map(async (size) => {
+    const small = size < 40
+    const edge = size - 2 * Math.round(size * (small ? 0.055 : 0.075))
+    const source = small ? TRAY_ICON_PATHS.compact : TRAY_ICON_PATHS.source
+    const glyph = await sharp(source, { density: 144 }).resize(edge, edge).png().toBuffer()
+    const png = await sharp(paper).resize(size, size).composite([{ input: glyph }]).png().toBuffer()
+    return { size, png }
+  }))
 }
 
 function pngDimensions(png: Buffer): { width: number; height: number } {
@@ -115,7 +114,7 @@ function pngDimensions(png: Buffer): { width: number; height: number } {
 }
 
 async function main(): Promise<void> {
-  const entries = await renderTrayIconEntries(await readFile(TRAY_ICON_PATHS.source))
+  const entries = await renderTrayIconEntries()
   await writeFile(TRAY_ICON_PATHS.output, packIco(entries))
   console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} with ${entries.map(entry => String(entry.size)).join(', ')} px bitmaps`)
 }

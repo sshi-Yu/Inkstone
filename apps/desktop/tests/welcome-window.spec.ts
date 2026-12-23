@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { resolveDesktopLocale } from '../src/locale.ts'
+import { inkstoneDevelopmentLocale, resolveDesktopLocale } from '../src/locale.ts'
 import { needsWelcome, WELCOME_IPC } from '../src/welcome-api.ts'
 
 const electron = vi.hoisted(() => ({
@@ -50,6 +50,12 @@ const operations = {
 }
 
 describe('desktop welcome window', () => {
+  it('uses the same Chinese product name in the preview window and its isolated renderer', () => {
+    const options = welcomeWindowOptions('win32', inkstoneDevelopmentLocale(resolveDesktopLocale('zh')))
+    expect(options.title).toBe('砚台')
+    expect(options.webPreferences?.additionalArguments).toEqual(['--dsh-welcome-locale=zh-CN', '--inkstone-welcome'])
+  })
+
   it.each(['darwin', 'win32', 'linux'] as const)('keeps the %s preview fixed-size and sandboxed', (platform) => {
     const options = welcomeWindowOptions(platform, resolveDesktopLocale('zh-CN'))
     expect(options).toMatchObject({

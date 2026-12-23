@@ -1637,8 +1637,29 @@ const dictionaries = { en, zh, ja, es, fr, de, ru, pt }
 
 /** Locale payload exposed to the Desktop-owned renderer. */
 export interface DesktopLocale {
+  readonly brand?: 'inkstone'
   readonly id: 'en' | 'zh-CN' | 'ja' | 'es' | 'fr' | 'de' | 'ru' | 'pt'
   readonly messages: DesktopMessages
+}
+
+/**
+ * Localize the Windows checkout and the independent preview without changing the Harness dictionary.
+ * @param locale - Resolved shell language and messages.
+ * @returns Shell commands, welcome text and dialogs for the active language.
+ */
+export function inkstoneDevelopmentLocale(locale: DesktopLocale): DesktopLocale {
+  const { messages } = locale
+  const aboutProduct = locale.id === 'zh-CN' ? '砚台' : 'Inkstone'
+  const renamed = (label: string): string => locale.id === 'zh-CN'
+    ? label.replace(' DeepSeek Harness', aboutProduct).replace('DeepSeek Harness ', aboutProduct)
+    : label.replace(messages.aboutProduct, aboutProduct)
+  return { id: locale.id, brand: 'inkstone', messages: { ...messages, aboutProduct,
+    aboutMenu: renamed(messages.aboutMenu), openApplication: renamed(messages.openApplication),
+    hideApplication: renamed(messages.hideApplication), startupFailed: renamed(messages.startupFailed),
+    welcomeBrand: aboutProduct, welcomeTitle: aboutProduct, welcomeTaglineBrand: aboutProduct,
+    updateTitle: renamed(messages.updateTitle),
+    quitApplication: renamed(messages.quitApplication), quitTitle: renamed(messages.quitTitle),
+  } }
 }
 
 /** Resolve Electron's locale to one shipped Desktop dictionary. */

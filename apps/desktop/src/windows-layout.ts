@@ -3,5 +3,5 @@
 /** Windows application titlebar height in device-independent pixels. */
 export const WINDOWS_TITLEBAR_HEIGHT = 40
 
-/** Taskbar icon relative to the unpackaged Electron application root. */
-export const WINDOWS_DEV_ICON = '.desktop-build/development/inkstone.ico'
+/** Windows icon shared by development windows, tray and checkout shortcuts. */
+export const WINDOWS_DEV_ICON = 'resources/tray-windows.ico'

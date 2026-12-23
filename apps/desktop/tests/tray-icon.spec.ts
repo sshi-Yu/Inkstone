@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { packIco, TRAY_ICON_PATHS, TRAY_ICON_SIZES, unpackIco, type IcoEntry } from '../scripts/render-tray-icon.ts'
+import { WINDOWS_DEV_ICON } from '../src/windows-layout.ts'
+import { packIco, renderTrayIconEntries, TRAY_ICON_PATHS, TRAY_ICON_SIZES, unpackIco, type IcoEntry } from '../scripts/render-tray-icon.ts'
 
 /** Smallest valid-looking PNG stream: signature plus an IHDR chunk declaring the given edge. */
 function pngStub(width: number, height = width): Buffer {
@@ -14,6 +17,18 @@ function pngStub(width: number, height = width): Buffer {
 }
 
 describe('tray icon packaging', () => {
+  it('uses the same compact and detailed seals for development and installed shortcuts', async () => {
+    const path = join(import.meta.dirname, '..', WINDOWS_DEV_ICON)
+    expect(path).toBe(TRAY_ICON_PATHS.output)
+    const entries = unpackIco(readFileSync(path))
+    expect(entries.map(entry => entry.size)).toEqual([16, 20, 24, 32, 40, 48, 64, 96, 128, 256])
+    entries.push(...await renderTrayIconEntries([16, 256]))
+    for (const { size, png } of entries) {
+      const pixels = await sharp(png).ensureAlpha().raw().toBuffer()
+      expect(pixels.some((red, index) => index % 4 === 0 && red > 160 && red - pixels[index + 1]! > 65), `${String(size)}px`).toBe(true)
+    }
+  })
+
   it('packs PNG entries into a Vista-style ICO directory and reads them back', () => {
     const entries: IcoEntry[] = [{ size: 16, png: pngStub(16) }, { size: 256, png: pngStub(256) }]
     const ico = packIco(entries)

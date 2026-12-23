@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { prepareDevelopmentApp } from '../scripts/development-app.ts'
-import { prepareDevelopmentIcon } from '../scripts/development-icon.ts'
 import { nativeBuildEnvironment } from '../scripts/native-package-builds.mjs'
 
 const state = vi.hoisted(() => ({ nativeStatus: 0, helperStatus: 0 }))
@@ -28,7 +29,6 @@ vi.mock('node:fs', async importOriginal => ({
 }))
 vi.mock('node:module', () => ({ createRequire: () => () => 'fixture-electron' }))
 vi.mock('../scripts/development-app.ts', () => ({ prepareDevelopmentApp: vi.fn(() => 'fixture-macos-launcher') }))
-vi.mock('../scripts/development-icon.ts', () => ({ prepareDevelopmentIcon: vi.fn() }))
 vi.mock('../scripts/development-project.ts', () => ({ prepareDevelopmentProject: vi.fn() }))
 vi.mock('../scripts/prepare-primary-runtime.ts', () => ({ preparePrimaryRuntime: vi.fn(async () => {}) }))
 vi.mock('../scripts/native-package-builds.mjs', () => ({ nativeBuildEnvironment: vi.fn(() => ({ VSCMD_ARG_TGT_ARCH: 'x64' })) }))
@@ -37,11 +37,11 @@ const helperBuild = [expect.stringMatching(/packages[\\/]computer-use[\\/]app-ca
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); state.nativeStatus = 0; state.helperStatus = 0 })
 
-async function develop(platform: 'darwin' | 'win32', skipBuild = false) {
+async function develop(platform: 'darwin' | 'win32', skipBuild = false, preview = false) {
   const host = process
   const argv = host.argv
   // Node's parseArgs reads the native process object, not the stubbed global.
-  host.argv = ['node', 'dev.ts', ...(skipBuild ? ['--skip-build'] : [])]
+  host.argv = ['node', 'dev.ts', ...(skipBuild ? ['--skip-build'] : []), ...(preview ? ['--inkstone'] : [])]
   vi.stubGlobal('process', {
     ...host, platform, arch: 'x64', exitCode: undefined,
     env: { ...process.env, npm_execpath: 'fixture-pnpm.cjs' },
@@ -62,6 +62,24 @@ async function develop(platform: 'darwin' | 'win32', skipBuild = false) {
   }
 }
 
+it('launches an independent Windows preview without inheriting the checkout profile, policy or inspectors', async () => {
+  vi.stubEnv('DSH_HOME', 'checkout-home')
+  vi.stubEnv('DSH_DESKTOP_USER_DATA_DIR', 'checkout-chromium')
+  vi.stubEnv('DSH_DESKTOP_HOST_INSPECT_PORT', '9230')
+  vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', '{}')
+  try {
+    const { calls } = await develop('win32', true, true)
+    const root = join(homedir(), '.inkstone', 'preview')
+    const userData = join(root, 'electron-user-data')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]![1]).toEqual([`--user-data-dir=${userData}`, expect.stringMatching(/apps[\\/]desktop$/u), '--inkstone'])
+    const environment = calls[0]![2]?.env
+    expect(environment).toMatchObject({ DSH_HOME: join(root, 'home'), DSH_DESKTOP_USER_DATA_DIR: userData, DSH_DESKTOP_OPEN_DEVTOOLS: '0' })
+    expect(environment).not.toHaveProperty('DSH_DESKTOP_HOST_INSPECT_PORT')
+    expect(environment).not.toHaveProperty('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG')
+  } finally { vi.unstubAllEnvs() }
+})
+
 it.each(['darwin', 'win32'] as const)('builds the native addons before launching the %s development runtime', async (platform) => {
   const { calls } = await develop(platform)
   expect(calls.slice(0, -1).map(call => call[1])).toEqual([
@@ -79,12 +97,10 @@ it.each(['darwin', 'win32'] as const)('builds the native addons before launching
   }
   expect(calls.at(-1)![0]).toBe(platform === 'darwin' ? 'fixture-macos-launcher' : 'fixture-electron')
   expect(prepareDevelopmentApp).toHaveBeenCalledTimes(platform === 'darwin' ? 1 : 0)
-  expect(prepareDevelopmentIcon).toHaveBeenCalledTimes(platform === 'win32' ? 1 : 0)
 })
 
 it.each(['darwin', 'win32'] as const)('keeps --skip-build from compiling native addons on %s', async (platform) => {
   const { calls } = await develop(platform, true)
-  expect(prepareDevelopmentIcon).toHaveBeenCalledTimes(platform === 'win32' ? 1 : 0)
   expect(calls).toHaveLength(1)
   expect(calls[0]![0]).toBe(platform === 'darwin' ? 'fixture-macos-launcher' : 'fixture-electron')
 })

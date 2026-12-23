@@ -11,7 +11,7 @@ import { DESKTOP_IPC, type DesktopUpdateState } from '../src/ipc.ts'
 import { WELCOME_IPC } from '../src/welcome-api.ts'
 import { MANDATORY_IPC } from '../src/mandatory-update-ipc.ts'
 import { DesktopHostFatalError, DesktopHostUncleanExitError } from '../src/host-process.ts'
-import { en, zh } from '../src/locale.ts'
+import { en, inkstoneDevelopmentLocale, resolveDesktopLocale, zh } from '../src/locale.ts'
 import { DesktopUpdatePreparationError } from '../src/update-error.ts'
 import { writeCrashReport } from '../src/crash-report.ts'
 import { runOperationReportJob } from '../src/operation-report-job.ts'
@@ -88,6 +88,7 @@ const harness = await vi.hoisted(async () => {
   const menuBuilder = vi.fn((template: MenuItemConstructorOptions[]) => ({ popup, template }))
   const menu = Object.assign(menuBuilder, { buildFromTemplate: menuBuilder, setApplicationMenu: vi.fn() })
   class FakeWindow extends EventEmitter {
+    readonly setAppDetails = vi.fn()
     destroyed = false
     readonly contentView = { addChildView: vi.fn(), removeChildView: vi.fn() }
     readonly urls: string[] = []
@@ -201,9 +202,10 @@ const harness = await vi.hoisted(async () => {
     getAppPath: (): string => 'desktop-test-app',
     setAppLogsPath: vi.fn(),
     setAppUserModelId: vi.fn(),
+    setPath: vi.fn<(name: string, path: string) => void>(),
     getPath: vi.fn<(name: string) => string>(),
     setAboutPanelOptions: vi.fn<(options: Electron.AboutPanelOptionsOptions) => void>(),
-    requestSingleInstanceLock: () => true,
+    requestSingleInstanceLock: vi.fn(() => true),
     setAsDefaultProtocolClient: vi.fn(),
     commandLine: { getSwitchValue: vi.fn((_name: string) => '') },
     exit: vi.fn(),
@@ -284,6 +286,7 @@ const harness = await vi.hoisted(async () => {
     get hostStarted() { return hostStarted }, get navigated() { return navigated },
     get dialogShown() { return dialogShown }, get quitCompleted() { return quitCompleted },
     get policyBlocked() { return policyBlocked },
+    packageId: 'com.deepseek.dsh',
     packageChannel: undefined as string | undefined,
     get embeddedPolicy() { return embeddedPolicy },
     set embeddedPolicy(value: unknown) { embeddedPolicy = value },
@@ -319,6 +322,7 @@ const harness = await vi.hoisted(async () => {
       preparing = deferred(); prepared = deferred(); hostStarted = deferred()
       navigated = deferred(); dialogShown = deferred(); quitCompleted = deferred()
       policyBlocked = deferred()
+      harness.packageId = 'com.deepseek.dsh'
       harness.packageChannel = undefined
       embeddedPolicy = undefined
       fileDrag.install.mockReset()
@@ -369,15 +373,15 @@ vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
   readonly close = harness.backgroundNotice.close
   readonly dispose = harness.backgroundNotice.dispose
 } }))
-vi.mock('node:fs/promises', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...original, readFile: vi.fn((path: Parameters<typeof original.readFile>[0], encoding?: 'utf8') => {
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>()
+  return { ...original, readFileSync: (path: Parameters<typeof original.readFileSync>[0], encoding?: 'utf8') => {
     if (path === join('desktop-test-app', 'package.json')) {
-      return Promise.resolve(JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
-        dshDesktopUpdateChannel: harness.packageChannel }))
+      return JSON.stringify({ dshDesktopAppId: harness.packageId, dshMandatoryUpdatePolicy: harness.embeddedPolicy,
+        dshDesktopUpdateChannel: harness.packageChannel })
     }
-    return encoding === undefined ? original.readFile(path) : original.readFile(path, encoding)
-  }) }
+    return encoding === undefined ? original.readFileSync(path) : original.readFileSync(path, encoding)
+  } }
 })
 vi.mock('../src/login-shell-environment.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/login-shell-environment.ts')>(),
@@ -513,10 +517,17 @@ beforeEach(() => {
   harness.reset()
   const userData = mkdtempSync(join(tmpdir(), 'dsh-main-user-data-'))
   onTestFinished(() => { rmSync(userData, { recursive: true, force: true }) })
-  harness.app.getPath.mockImplementation(name => name === 'userData' ? userData : join(userData, `desktop-test-${name}`))
+  const paths = new Map([['userData', userData]])
+  harness.app.setPath.mockImplementation((name, path) => { paths.set(name, path) })
+  harness.app.getPath.mockImplementation(name => paths.get(name) ?? join(userData, `desktop-test-${name}`))
   vi.mocked(writeCrashReport).mockResolvedValue(join(harness.app.getPath('logs'), 'crash-test.log'))
   harness.dialog.showMessageBox.mockImplementation((options: { title?: string }) => {
-    if (options.title !== en.startupFailed && options.title !== zh.startupFailed) return Promise.resolve({ response: 1 })
+    const startupFailure = ['en', 'zh'].some((id) => {
+      const dictionary = resolveDesktopLocale(id)
+      return options.title === dictionary.messages.startupFailed
+        || options.title === inkstoneDevelopmentLocale(dictionary).messages.startupFailed
+    })
+    if (!startupFailure) return Promise.resolve({ response: 1 })
     harness.dialogShown.resolve()
     return new Promise(() => {})
   })
@@ -905,6 +916,12 @@ describe('desktop main startup', () => {
     const tokens = new Request('dsh-app://shell/design-platform.css')
     await handler(tokens)
     expect(serveWebDocument).toHaveBeenLastCalledWith(tokens, join('desktop-test-app', 'lib/welcome'))
+    for (const file of ['shell/icon-192.png', 'app/favicon.svg', 'app/favicon-dark.svg', 'app/manifest.webmanifest',
+      'app/apple-touch-icon.png', 'app/icon-192.png', 'app/icon-512.png', 'app/icon-maskable-512.png']) {
+      const request = new Request(`dsh-app://${file}`)
+      await handler(request)
+      expect(serveWebDocument).toHaveBeenLastCalledWith(request, expect.stringContaining(join('node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist')))
+    }
     expect(forwardWebRequest).not.toHaveBeenCalled()
     expect((await handler(new Request('dsh-app://unknown/update-dialog.html'))).status).toBe(404)
   })
@@ -927,7 +944,8 @@ describe('desktop main startup', () => {
     harness.app.isPackaged = packaged
     vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue([locale])
     await readyWorkspace()
-    const messages = locale === 'en' ? en : zh
+    const dictionary = resolveDesktopLocale(locale)
+    const { messages } = platform === 'win32' && !packaged ? inkstoneDevelopmentLocale(dictionary) : dictionary
     const menu = applicationMenuItems()
     const visible = menu.filter(item => item.visible !== false)
     expect(visible.map(item => item.role === 'quit' || item.label === messages.quitApplication ? 'quit' : item.label ?? item.type)).toEqual([
@@ -969,6 +987,14 @@ describe('desktop main startup', () => {
       { sender, senderFrame: sender.mainFrame }, nextLocale,
     )
     const refreshed = applicationMenuItems()
+    if (platform === 'win32' && !packaged) {
+      const name = nextLocale === 'zh' ? '砚台' : 'Inkstone'
+      expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith(name)
+      expect(harness.app.setAboutPanelOptions).toHaveBeenLastCalledWith(expect.objectContaining({ applicationName: name }))
+      expect(harness.windows[0]!.setAppDetails).toHaveBeenLastCalledWith(expect.objectContaining({
+        appId: 'Inkstone.Development', relaunchDisplayName: name,
+      }))
+    }
     const nextLabel = nextLocale === 'en' ? en.toggleDevToolsMenu : zh.toggleDevToolsMenu
     checkDevTools(refreshed, nextLabel)
     expect(harness.windows[0]!.options).toMatchObject({ webPreferences: { devTools: true } })
@@ -978,6 +1004,7 @@ describe('desktop main startup', () => {
     ['darwin', true, 'en-US'],
     ['darwin', false, 'zh-CN'],
     ['win32', true, 'zh-CN'],
+    ['win32', false, 'zh-CN'],
     ['win32', false, 'en-US'],
     ['linux', true, 'zh-CN'],
     ['linux', false, 'en-US'],
@@ -993,16 +1020,19 @@ describe('desktop main startup', () => {
     const expected = JSON.parse(readFileSync(new URL('./expected/about-panel.json', import.meta.url), 'utf8')) as Record<string, unknown>
     const [about, separator] = submenu
     expect({ menu: [{ label: about!.label, role: about!.role }, separator], options: { ...options, iconPath: '<app icon>' } })
-      .toEqual(expected[`${platform}:${locale}`])
-    expect(options.iconPath).toBe(packaged ? join('desktop-test-resources', 'icon.png')
-      : join('desktop-test-app', 'resources', 'icon-windows.png'))
+      .toEqual(expected[`${platform}:${locale}${platform === 'win32' && !packaged ? ':checkout' : ''}`])
+    const windows = platform === 'win32'
+    expect(options.iconPath).toBe(packaged ? join('desktop-test-resources', windows ? 'tray.ico' : 'icon.png')
+      : join('desktop-test-app', windows ? 'resources/tray-windows.ico' : 'resources/icon-windows.png'))
     if (platform === 'darwin') { expect(about!.click).toBeUndefined(); return }
     harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 })
     ;(about!.click as () => void)()
     await vi.advanceTimersByTimeAsync(0)
     const zh = locale === 'zh-CN'
+    const product = windows && !packaged ? (zh ? '砚台' : 'Inkstone') : 'DeepSeek Harness'
     expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: 'info', title: zh ? '关于 DeepSeek Harness' : 'About DeepSeek Harness', message: 'DeepSeek Harness',
+      type: 'info', title: zh ? (product === '砚台' ? '关于砚台' : `关于 ${product}`) : `About ${product}`, message: product,
+      showAppIcon: windows,
       detail: zh ? '版本 V1.0.0' : 'Version V1.0.0', buttons: [zh ? '确定' : 'OK'], cancelId: 0,
     }))
     // A dialog that cannot open is logged, not surfaced as an unhandled rejection.
@@ -1293,7 +1323,7 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(0)
   })
 
-  it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
+  it.each([[false, '#f7f6f0'], [true, '#101c20']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     harness.nativeTheme.shouldUseDarkColors = dark
     await import('../src/main.ts')
@@ -1303,8 +1333,8 @@ describe('desktop main startup', () => {
 
   describe.each(['win32', 'darwin'] as const)('Host theme on %s', (platform) => {
     it.each([
-      ['light', true, '#f9fafb'], ['dark', false, '#1b1b1c'],
-      ['system', true, '#1b1b1c'], ['system', false, '#f9fafb'],
+      ['light', true, '#f7f6f0'], ['dark', false, '#101c20'],
+      ['system', true, '#101c20'], ['system', false, '#f7f6f0'],
     ] as const)('applies %s with system dark=%s before revealing the workspace', async (source, systemDark, color) => {
       vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
       harness.nativeTheme.systemDark = systemDark
@@ -1335,7 +1365,7 @@ describe('desktop main startup', () => {
     for (const dark of [true, false]) {
       harness.nativeTheme.systemDark = dark
       harness.nativeTheme.emit('updated')
-      expect(window.setBackgroundColor).toHaveBeenLastCalledWith(dark ? '#1b1b1c' : '#f9fafb')
+      expect(window.setBackgroundColor).toHaveBeenLastCalledWith(dark ? '#101c20' : '#f7f6f0')
     }
     window.emit('closed')
     expect(harness.nativeTheme.listenerCount('updated')).toBe(0)
@@ -1419,7 +1449,7 @@ describe('desktop main startup', () => {
     window.minimized = true
     window.emit('minimize')
     expect(window.setVibrancy).toHaveBeenLastCalledWith(null)
-    expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#f9fafb')
+    expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#f7f6f0')
     // Restoring re-requests the material and returns to the transparent base.
     window.minimized = false
     window.emit('restore')
@@ -1430,7 +1460,7 @@ describe('desktop main startup', () => {
     window.visible = false
     window.emit('hide')
     expect(window.setVibrancy).toHaveBeenLastCalledWith(null)
-    expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#1b1b1c')
+    expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#101c20')
     window.visible = true
     window.emit('show')
     expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
@@ -1452,20 +1482,85 @@ describe('desktop main startup', () => {
     expect(window.setBackgroundColor).not.toHaveBeenCalled()
   })
 
-  it.each([false, true])('uses a separate Windows taskbar group and icon only in development (packaged: %s)', async (packaged) => {
+  it.each([false, true])('uses the Windows seal and keeps the installed taskbar group separate (packaged: %s)', async (packaged) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     harness.app.isPackaged = packaged
     await import('../src/main.ts')
     await harness.preparing.promise
     const setIcon = vi.fn()
-    harness.app.emit('browser-window-created', {}, { setIcon })
+    const setAppDetails = vi.fn()
+    harness.app.emit('browser-window-created', {}, { setIcon, setAppDetails })
     if (packaged) {
       expect(harness.app.setAppUserModelId).not.toHaveBeenCalled()
-      expect(setIcon).not.toHaveBeenCalled()
+      expect(setIcon).toHaveBeenCalledExactlyOnceWith(join('desktop-test-resources', 'tray.ico'))
+      expect(setAppDetails).not.toHaveBeenCalled()
     } else {
       expect(harness.app.setAppUserModelId).toHaveBeenCalledExactlyOnceWith('Inkstone.Development')
-      expect(setIcon).toHaveBeenCalledExactlyOnceWith(join('desktop-test-app', '.desktop-build', 'development', 'inkstone.ico'))
+      expect(setIcon).toHaveBeenCalledExactlyOnceWith(join('desktop-test-app', 'resources', 'tray-windows.ico'))
+      expect(setAppDetails).toHaveBeenCalledWith(expect.objectContaining({
+        appId: 'Inkstone.Development', appIconPath: join('desktop-test-app', 'resources', 'tray-windows.ico'), appIconIndex: 0,
+        relaunchDisplayName: 'Inkstone',
+      }))
     }
+  })
+
+  it('reopens the independent preview in its own Windows group without claiming the installed protocol', async () => {
+    vi.stubGlobal('process', { ...process, platform: 'win32', argv: [...process.argv, '--inkstone'] })
+    vi.stubEnv('DSH_DESKTOP_DEV_APP', '1')
+    harness.app.isPackaged = false
+    await readyWorkspace()
+    expect(harness.app.setAsDefaultProtocolClient).not.toHaveBeenCalled()
+    const labels = trayMenuItems().map(item => item.label)
+    expect(labels).not.toContain(en.checkUpdatesMenu)
+    expect(labels).not.toContain(en.cliCommandMenu)
+    expect(harness.app.setAppUserModelId).toHaveBeenCalledExactlyOnceWith('Inkstone.Preview')
+    const setAppDetails = vi.fn<(details: { appId: string; relaunchCommand: string }) => void>()
+    harness.app.emit('browser-window-created', {}, { setIcon: vi.fn(), setAppDetails })
+    expect(setAppDetails.mock.lastCall?.[0].appId).toBe('Inkstone.Preview')
+    expect(setAppDetails.mock.lastCall?.[0].relaunchCommand).toMatch(/start-inkstone\.ps1" -Independent$/u)
+  })
+
+  it('uses the installed preview profile before logging and single-instance ownership', async () => {
+    harness.packageId = 'Inkstone.Preview'
+    const root = join(harness.app.getPath('home'), '.inkstone', 'preview')
+    const browser = join(root, 'electron-user-data')
+    mkdirSync(browser, { recursive: true })
+    writeFileSync(join(browser, 'existing.txt'), 'keep')
+    vi.stubEnv('DSH_HOME', 'other-home')
+    vi.stubEnv('DSH_DESKTOP_USER_DATA_DIR', 'other-user-data')
+    vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', 'invalid')
+    await readyWorkspace()
+    expect(process.env.DSH_HOME).toBe(join(root, 'home'))
+    expect(process.env.DSH_DESKTOP_USER_DATA_DIR).toBe(browser)
+    expect(harness.app.getPath('userData')).toBe(browser)
+    expect(harness.app.getPath('sessionData')).toBe(browser)
+    expect(harness.app.setPath).toHaveBeenCalledBefore(harness.app.setAppLogsPath)
+    expect(harness.app.setPath).toHaveBeenCalledBefore(harness.app.requestSingleInstanceLock)
+    expect(readFileSync(join(browser, 'existing.txt'), 'utf8')).toBe('keep')
+    expect(harness.app.setAsDefaultProtocolClient).not.toHaveBeenCalled()
+    expect(harness.app.setAppUserModelId).toHaveBeenCalledExactlyOnceWith('Inkstone.Preview')
+    expect(harness.windows[0]!.options).toHaveProperty('webPreferences.additionalArguments', ['--inkstone-preview'])
+    expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith('Inkstone')
+    const labels = trayMenuItems().map(item => item.label)
+    expect(labels).not.toContain(en.checkUpdatesMenu)
+    expect(labels).not.toContain(en.cliCommandMenu)
+    expect(labels).not.toContain(en.restartAppHostMenu)
+    for (const channel of [DESKTOP_IPC.updatesOpen, DESKTOP_IPC.updatesStatus, DESKTOP_IPC.updatesChannelGet,
+      DESKTOP_IPC.updatesChannelSet, DESKTOP_IPC.updatesChannelUnlock]) expect(harness.handlers.has(channel)).toBe(false)
+    const setAppDetails = vi.fn()
+    harness.app.emit('browser-window-created', {}, { setIcon: vi.fn(), setAppDetails })
+    expect(setAppDetails).not.toHaveBeenCalled()
+  })
+
+  it('keeps the original packaged identity when launched with preview arguments', async () => {
+    vi.stubGlobal('process', { ...process, argv: [...process.argv, '--inkstone', '--inkstone-preview'] })
+    vi.stubEnv('DSH_DESKTOP_APP_ID', 'Inkstone.Preview')
+    await readyWorkspace()
+    expect(harness.app.setPath).not.toHaveBeenCalled()
+    expect(harness.app.setAppUserModelId).not.toHaveBeenCalled()
+    expect(harness.app.setAsDefaultProtocolClient).toHaveBeenCalledWith('dsh')
+    expect(harness.handlers.has(DESKTOP_IPC.updatesOpen)).toBe(true)
+    expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith('DeepSeek Harness')
   })
 
   it.each([false, true])('uses the Windows tray instead of a caption menu (packaged: %s)', async (packaged) => {
@@ -1476,10 +1571,14 @@ describe('desktop main startup', () => {
     expect(window.options).not.toHaveProperty('webPreferences.additionalArguments')
     expect(harness.handlers.has(DESKTOP_IPC.windowsMenu)).toBe(false)
     const items = trayMenuItems()
+    const product = packaged ? 'DeepSeek Harness' : 'Inkstone'
+    const icon = packaged ? join('desktop-test-resources', 'tray.ico') : join('desktop-test-app', 'resources', 'tray-windows.ico')
+    expect(harness.trays[0]!.image).toMatchObject({ path: icon })
+    expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith(product)
     expect(items.map(item => item.label ?? item.type)).toEqual([
-      en.openApplication, 'separator', en.aboutMenu, 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu,
+      `Open ${product}`, 'separator', `About ${product}`, 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu,
       en.cliCommandMenu, 'separator', ...packaged ? [] : [en.reloadPageMenu, en.restartAppHostMenu],
-      en.toggleDevToolsMenu, 'separator', en.quitApplication,
+      en.toggleDevToolsMenu, 'separator', `Quit ${product}`,
     ])
     const click = (label: string): void => { Reflect.apply(items.find(item => item.label === label)!.click!, undefined, []) }
     window.minimized = true
@@ -1493,7 +1592,7 @@ describe('desktop main startup', () => {
       click(en.reloadPageMenu)
       expect(window.webContents.reload).toHaveBeenCalledOnce()
     }
-    click(en.quitApplication)
+    click(`Quit ${product}`)
     expect(harness.app.quit).toHaveBeenCalledOnce()
   })
 
@@ -1773,6 +1872,41 @@ describe('desktop main startup', () => {
     harness.hosts.at(-1)!.fetch.mockResolvedValueOnce(Response.json({ hasApiKey: false }))
     await expect(handler(event)).resolves.toBe(false)
     await expect(handler({ ...event, sender: {} })).rejects.toThrow()
+  })
+
+  it('cancels pending workspace requests before stopping their Host and refuses new ones', async () => {
+    const host = await readyWorkspace()
+    const { forwardWebRequest } = await import('../src/web-document.ts')
+    const handler = harness.protocolHandle.mock.calls[0]![1]
+    const request = new Request('dsh-app://app/api/skills/list')
+    vi.mocked(forwardWebRequest).mockResolvedValueOnce(new Response())
+    await handler(request)
+    const signal = vi.mocked(forwardWebRequest).mock.calls.at(-1)![3]
+    expect(signal.aborted).toBe(false)
+    harness.app.quit()
+    await host.stopping.promise
+    expect(signal.aborted).toBe(true)
+    expect((await handler(request)).status).toBe(503)
+    host.exited.resolve()
+  })
+
+  it('cancels onboarding credential reads during shutdown without reporting a missing key', async () => {
+    const host = await readyWorkspace()
+    const window = harness.windows[0]!
+    const handler = harness.handlers.get(DESKTOP_IPC.onboardingApiKey)!
+    const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
+    const pending = Promise.withResolvers<Response>()
+    host.fetch.mockReturnValueOnce(pending.promise)
+    const read = handler(event)
+    harness.app.quit()
+    await host.stopping.promise
+    pending.reject(new Error('Host stopped'))
+    await expect(read).resolves.toBeNull()
+    host.fetch.mockClear()
+    await expect(handler(event)).resolves.toBeNull()
+    expect(host.fetch).not.toHaveBeenCalled()
+    await expect(handler({ ...event, sender: {} })).rejects.toThrow()
+    host.exited.resolve()
   })
 
   it('enlarges only an active onboarding window and keeps its size after completion', async () => {

@@ -8,6 +8,8 @@ export const UPDATE_DIALOG_IPC = { status: 'dsh-update-dialog:status', changed: 
 
 /** Text and choices supplied by the main process, never by product documents. */
 export interface UpdateDialogView {
+  /** Show the local application tile above the product name. */
+  readonly showAppIcon?: boolean
   /** Button running a main-owned action; responses are disabled until it settles. */
   readonly busyButton?: number
   /** Identifies the displayed choices; a response from an older prompt is rejected. */
@@ -25,6 +27,8 @@ export interface UpdateDialogView {
 
 /** Electron message options with separately expandable, main-owned diagnostics. */
 export interface UpdateDialogOptions extends MessageBoxOptions {
+  /** Use the Windows About presentation for this prompt only. */
+  readonly showAppIcon?: boolean
   readonly technicalDetails?: string
   /** Synchronous auxiliary action that leaves the current prompt and choices open. */
   readonly keepOpenAction?: { index: number; run: () => void }
@@ -107,6 +111,7 @@ export class DesktopUpdateDialog {
     this.view = surface
     this.parent = parent
     let view: UpdateDialogView = { revision: ++this.revision, locale: locale.id, title: options.title ?? '', message: options.message,
+      ...(options.showAppIcon ? { showAppIcon: true } : {}),
       detail: options.detail ?? '', buttons, cancelId, closeLabel: locale.messages.updateClose,
       technicalDetails: options.technicalDetails ?? '', technicalDetailsLabel: locale.messages.updateTechnicalDetails }
     return new Promise((resolve) => {

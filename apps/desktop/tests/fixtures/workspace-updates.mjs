@@ -3,6 +3,7 @@ import { WINDOWS_TITLEBAR_HEIGHT } from '../../lib/types/windows-layout.js'
 import { mandatoryFrameDriver } from './mandatory-frame.mjs'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
+import { channel } from 'node:diagnostics_channel'
 import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -11,7 +12,7 @@ import updaterModule from 'electron-updater'
 import { createUpdateServer } from './update-server.mjs'
 import { fixture } from './workspace-update-adapters.mjs'
 import { DesktopUpdateHttpExecutor } from '../../lib/types/updates/electron-updater/http-executor.js'
-import { desktopUpdateReadyConfirmation, resolveDesktopLocale } from '../../lib/types/locale.js'
+import { desktopUpdateReadyConfirmation, inkstoneDevelopmentLocale, resolveDesktopLocale } from '../../lib/types/locale.js'
 
 const root = process.env.DSH_WORKSPACE_UPDATE_ROOT
 assert.ok(root)
@@ -192,8 +193,15 @@ async function dialogWith(message) {
 async function qualify() {
   let mainWindow
   let trayMenu
+  let hostOrigin
+  let connectionResets = 0
+  const errors = channel('undici:request:error')
+  const checkHost = ({ request, error }) => {
+    if (hostOrigin && request.origin === hostOrigin && ['ECONNRESET', 'UND_ERR_SOCKET'].includes(error.code)) connectionResets++
+  }
   const setContextMenu = Tray.prototype.setContextMenu
   try {
+    if (trayOnly) errors.subscribe(checkHost)
     if (process.platform === 'win32') {
       Tray.prototype.setContextMenu = function (menu) {
         setContextMenu.call(this, menu)
@@ -202,7 +210,7 @@ async function qualify() {
     }
     await import(entry)
     console.log('workspace qualification: compiled main module loaded')
-    await fixture.ready.promise
+    hostOrigin = new URL(await fixture.ready.promise).origin
     console.log('workspace qualification: Host process ready')
     const welcome = await windowAt(pathToFileURL(join(application, 'renderer/welcome.html')).href)
     await press(welcome, "document.getElementById('api-key')")
@@ -211,8 +219,10 @@ async function qualify() {
     await waitFor(() => mainWindow.isVisible() && welcome.isDestroyed(), 'workspace activation')
     await documentReady(mainWindow, `document.querySelector('[data-composer-card]') && window.dshDesktop?.updates`)
     console.log('workspace qualification: workspace document ready')
-    const messages = resolveDesktopLocale(app.getLocale()).messages
+    const locale = resolveDesktopLocale(app.getLocale())
+    const messages = process.platform === 'win32' ? inkstoneDevelopmentLocale(locale).messages : locale.messages
     if (process.platform === 'win32') {
+      assert.equal(messages.aboutProduct, locale.id === 'zh-CN' ? '砚台' : 'Inkstone')
       assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-caption]')"), true)
       await waitFor(() => trayMenu?.getMenuItemById('dsh-settings-open')?.enabled, 'workspace tray shortcuts')
     }
@@ -225,6 +235,8 @@ async function qualify() {
     })()`)
     await waitFor(composerReady, 'unobstructed workspace composer', 45_000)
     if (trayOnly) {
+      await waitFor(() => mainWindow.webContents.executeJavaScript(`document.title === ${JSON.stringify(messages.aboutProduct)}`),
+        'localized workspace title')
       await waitFor(() => mainWindow.webContents.executeJavaScript(`(() => {
         const welcome = document.querySelector('img[data-inkstone-welcome]')
         const actions = document.querySelector('[data-sidebar-caption]')
@@ -262,8 +274,26 @@ async function qualify() {
         menu.find(item => item.label === messages.aboutMenu).click()
         const about = await dialogWith(messages.aboutProduct)
         assert.equal(mainWindow.isVisible(), true)
+        const tileSize = await about.webContents.executeJavaScript(`(async () => {
+          const tile = new Image()
+          tile.src = 'icon-192.png'
+          await tile.decode()
+          const icon = getComputedStyle(document.getElementById('title'), '::before')
+          return icon.backgroundImage.includes(tile.src) ? tile.naturalWidth : 0
+        })()`)
+        assert.equal(tileSize, 192)
+        await screenshot(about, 'about.png')
         await clickText(about, messages.updateAcknowledge)
-        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, cases: ['artwork', 'theme-motion', 'tray-open', 'tray-about'] }, null, 2) + '\n')
+        let inventory
+        await waitFor(async () => {
+          const { requestHistory } = await control('status')
+          inventory = requestHistory.filter(item => item.url === '/api/pluginInventory/list')
+          return inventory.length > 0 && inventory.every(item => item.finishedAt !== undefined)
+        }, 'startup plugin inventories', 45_000)
+        assert.equal(connectionResets, 0, 'Desktop Host connections were reset during workspace startup')
+        await writeFile(join(root, 'result.json'), JSON.stringify({ menu: labels, connectionResets,
+          inventoryMs: inventory.map(item => item.finishedAt - item.startedAt),
+          cases: ['artwork', 'theme-motion', 'tray-open', 'tray-about', 'startup-requests'] }, null, 2) + '\n')
         return
       }
     }
@@ -479,6 +509,10 @@ async function qualify() {
     }
     throw error
   } finally {
+    if (trayOnly) app.once('will-quit', () => {
+      errors.unsubscribe(checkHost)
+      assert.equal(connectionResets, 0, 'Desktop Host connections were reset before shutdown completed')
+    })
     if (process.platform === 'win32') Tray.prototype.setContextMenu = setContextMenu
     hooks.deregister()
     await server.close()
