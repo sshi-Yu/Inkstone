@@ -261,6 +261,32 @@
   flex: none;
 }
 
+.titleText {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.titlePlain {
+  display: block;
+  text-overflow: ellipsis;
+}
+
+.titleHead {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.titleTail {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+
 .statusLine {
   display: flex;
   gap: 10px;

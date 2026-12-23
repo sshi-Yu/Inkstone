@@ -12,7 +12,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { NativeFileApplication } from '@deepseek-ai/dsh-api-remotes/client'
 import type { OpenInAppController } from './controller.ts'
 import { selectSessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
-import { fileAddressFor, resolveWorkspacePath } from '@deepseek-ai/dsh-util-workspace-path'
+import { fileAddressFor, isAbsoluteWorkspacePath, parseFileAddress, pathPartsOf, relativePathUnder, resolveWorkspacePath } from '@deepseek-ai/dsh-util-workspace-path'
 import type { OpenInAppPathController } from './open-path.ts'
 import type { OpenInAppKey } from './locales.ts'
 import type { OpenInAppToastSource } from './open-toast.tsx'
@@ -208,6 +208,53 @@ export function registerContextMenus(
       ]
     },
   }), 'open-in-app: image context menu')
+  ctx.effect(() => ctx.contextMenus.register({
+    id: 'open-in-app.tab', target: 'tab', order: 50,
+    resolve: ({ tab }) => {
+      const parsed = parseFileAddress(tab.contentId)
+      if (parsed?.scope !== 'session') return []
+      const fileSessionId = parsed.sessionId as SessionId
+      const cwd = selectSessionDirectory(ctx.sessions.list.getSnapshot(), fileSessionId)
+      const absolutePath = resolveWorkspacePath(cwd, parsed.path)
+      const fileName = pathPartsOf(parsed.path).name || tab.title
+      const relativePath = cwd
+        ? relativePathUnder(cwd, absolutePath.replace(/\\/g, '/')) ?? (isAbsoluteWorkspacePath(parsed.path) ? undefined : parsed.path)
+        : isAbsoluteWorkspacePath(parsed.path) ? undefined : parsed.path
+      if (paths.desktop.getSnapshot() === null) void paths.load()
+      const desktop = paths.desktop.getSnapshot() === true
+      return [
+        { id: 'copyFileName', separatorBefore: true, icon: { key: 'open-in-app.copyName' }, label: t('menu.copyFileName'), run: () => copy(fileName) },
+        { id: 'copyAbsolutePath', icon: { key: 'open-in-app.copy' }, label: t('menu.copyAbsolutePath'), run: () => copy(absolutePath) },
+        ...relativePath === undefined ? [] : [
+          { id: 'copyRelativePath', icon: { key: 'open-in-app.copyRelative' }, label: t('menu.copyRelativePath'), run: () => copy(relativePath) },
+        ],
+        { id: 'reveal', icon: { key: 'open-in-app.reveal' }, label: fileManager(), disabled: !desktop,
+          ...desktop ? { run: () => open(absolutePath, 'reveal') } : {} },
+      ]
+    },
+  }), 'open-in-app: tab context menu')
+}
+
+/** Glyph for copying a file's basename. */
+export function CopyFileNameIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M5 2.5H9.5L12.5 5.5V12.5C12.5 13.05 12.05 13.5 11.5 13.5H5C4.45 13.5 4 13.05 4 12.5V3.5C4 2.95 4.45 2.5 5 2.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d="M9.25 2.5V5.75H12.5" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d="M6.25 8.5H10.25M6.25 11H8.75" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** Glyph for copying a workspace-relative file path. */
+export function CopyRelativePathIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="4" cy="11.5" r="1.25" fill="currentColor" />
+      <path d="M9.75 3.25L6.25 12.75" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d="M12.25 7.5H13.75M11.5 10.5H13.75" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
 }
 
 /** @param props - icon metadata captured with the resolved action. @returns Application image or the native-open glyph. */

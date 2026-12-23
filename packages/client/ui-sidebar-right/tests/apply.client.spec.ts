@@ -11,7 +11,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { MenuRegistry } from '@deepseek-ai/dsh-client-ui-context-menu/src/client/registry.ts'
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconCloseOutlineRegular, IconPinFillRegular, IconPinOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -19,6 +19,7 @@ import { LayoutController } from '@deepseek-ai/dsh-client-ui-layout/src/client/s
 import { createLayoutStore } from '@deepseek-ai/dsh-client-ui-layout/src/client/stores.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Shortcuts, ShortcutCommand } from '@deepseek-ai/dsh-client-shortcuts/client'
+import { CloseAllIcon, CloseLeftIcon, CloseOthersIcon, CloseRightIcon } from '../src/client/shell/tab-menu-icons.tsx'
 import { TabMenuContent } from '../src/client/shell/TabMenuContent.tsx'
 import { apply, inject } from '../src/client/index.ts'
 import type { GuideInjected, SidebarRightInjected } from '../src/client/index.ts'
@@ -142,7 +143,13 @@ describe('ui-sidebar-right apply', () => {
     expect(guide?.title('sidebar://guide')).toBe('tab.guide.title')
     // The guide body binds the dictionary for its More card; the chip title draws no product copy.
     expect(registered.map(entry => [entry.name, entry.key, entry.locale, entry.component])).toEqual([
+      ['contextMenu.icon', 'sidebar.pin', undefined, IconPinOutlineRegular],
+      ['contextMenu.icon', 'sidebar.unpin', undefined, IconPinFillRegular],
       ['contextMenu.icon', 'sidebar.close', undefined, IconCloseOutlineRegular],
+      ['contextMenu.icon', 'sidebar.closeOthers', undefined, CloseOthersIcon],
+      ['contextMenu.icon', 'sidebar.closeLeft', undefined, CloseLeftIcon],
+      ['contextMenu.icon', 'sidebar.closeRight', undefined, CloseRightIcon],
+      ['contextMenu.icon', 'sidebar.closeAll', undefined, CloseAllIcon],
       ['contextMenu.content', 'tab', undefined, TabMenuContent],
       ['rightbar', undefined, undefined, RightbarRoot],
       ['rightbar.session', undefined, 'sidebarRight', RightbarSeat],
@@ -150,6 +157,10 @@ describe('ui-sidebar-right apply', () => {
       ['sidebar.right.pane.tab', GUIDE_ID, 'sidebarRight', GuideBody],
       ['sidebar.right.pane.tab.title', GUIDE_ID, undefined, GuideTitle],
     ])
+    expect(zh['menu.pin']).toBe('固定到工作区')
+    expect(zh['menu.unpin']).toBe('取消工作区固定')
+    expect(en['menu.pin']).toBe('Pin to workspace')
+    expect(en['menu.unpin']).toBe('Unpin from workspace')
     // The panel declares the extension seats; the guide declares its chain child.
     expect(Object.keys(seat('rightbar.session').children as object)).toEqual([
       'sidebar.right.pane.tab', 'sidebar.right.pane.tab.title',
@@ -436,7 +447,7 @@ describe('ui-sidebar-right apply', () => {
     expect(dictionaries.size).toBe(0)
     await ctx.plugin({ inject: [...inject], apply }).await()
     expect(ctx.sidebarRightTabs.get('guide')?.id).toBe(GUIDE_ID)
-    expect(registered).toHaveLength(7)
+    expect(registered).toHaveLength(13)
   })
 })
 
@@ -474,8 +485,8 @@ it('closes captured pane tabs and rechecks tabs moved or closed while their menu
   const target = (tab: typeof first) => ({ kind: 'tab', value: { sessionId: SESSION, paneId, tab } }) as const
   const right = h.menus.resolve(target(first))
   expect(right.source.getSnapshot().map(action => [action.id, action.icon !== undefined])).toEqual([
-    ['sidebar.close/close', true], ['sidebar.close/others', false], ['sidebar.close/left', false],
-    ['sidebar.close/right', false], ['sidebar.close/all', false],
+    ['sidebar.close/close', true], ['sidebar.close/others', true], ['sidebar.close/left', true],
+    ['sidebar.close/right', true], ['sidebar.close/all', true],
   ])
   h.ctx.sidebarRight.closeIn(SESSION, second.id)
   right.select('sidebar.close/right')

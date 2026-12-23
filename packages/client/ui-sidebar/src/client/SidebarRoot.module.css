@@ -606,22 +606,19 @@
   z-index: 30;
   display: flex;
   align-items: center;
+  gap: 2px;
   height: 28px;
   box-sizing: border-box;
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  border: none;
   border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-bg-layer-1);
+  background: transparent;
   -webkit-app-region: no-drag;
-}
-
-.root:not(.collapsed) .captionActions:has(.toggle[data-with-new-session]) {
-  width: calc(var(--dsh-windows-sidebar-width) - var(--dsh-workbench-inset));
 }
 
 .root .captionActions .toggle,
 .root .captionActions :where(:scope, *) .newSession {
   width: 28px;
-  height: 100%;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: var(--dsw-radius-sm);
@@ -631,26 +628,28 @@
   -webkit-app-region: no-drag;
 }
 
-.root .captionActions .toggle[data-with-new-session] {
-  border-radius: var(--dsw-radius-sm) 0 0 var(--dsw-radius-sm);
-}
-
-.captionActions .toggle[data-with-new-session]::after {
-  content: '';
-  position: absolute;
-  inset: 6px 0 6px auto;
-  width: 1px;
-  background: var(--dsw-alias-border-l2);
-}
-
 .root .captionActions :where(:scope, *) .newSession {
-  border-radius: 0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0;
-  padding-inline: 6px;
+  container-type: normal;
+  flex: none;
+  width: auto;
+  padding-inline: 8px;
   color: var(--dsw-alias-label-primary);
 }
 
+.root.collapsed .captionActions :where(:scope, *) .newSession {
+  width: 28px;
+  height: 28px;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.captionActions :where(:scope, *) .newSessionLabelMask {
+  flex: none;
+}
+
 .captionActions :where(:scope, *) .newSessionContent {
-  justify-content: flex-start;
+  width: auto;
+  justify-content: center;
 }
 
 .captionActions :where(:scope, *) .newSessionLabel {
@@ -671,6 +670,18 @@
     background: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-primary);
   }
+}
+
+.root:not(.collapsed):has(.captionActions) {
+  padding-top: 0;
+}
+
+.root:not(.collapsed):has(.captionActions) .scrollRegion {
+  margin-top: 0;
+}
+
+.root:not(.collapsed):has(.captionActions) .scrollArea {
+  grid-template-rows: 3px max-content 2px max-content;
 }
 
 .scrollRegion {

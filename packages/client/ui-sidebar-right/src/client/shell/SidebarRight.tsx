@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, RefObject, ReactNode } from 'react'
 import type { ContextMenuTarget } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
-import { IconPanelLeftOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconPanelLeftOutlineRegular, IconPinFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -214,6 +214,11 @@ function TabSlot({
     ? <span key={id} className={css.tabTitle} data-sidebar-right-tab={tab.id}
       data-sidebar-right-occurrence={id} data-tab-disposition={disposition}>
       {content}
+      {disposition === 'pinned' && (
+        <span className={css.pinGlyph} aria-hidden="true" data-sidebar-right-tab-pin>
+          <IconPinFillRegular size={11} />
+        </span>
+      )}
     </span>
     : <div key={id} className={css.tabBody} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</div>
 }

@@ -1,5 +1,6 @@
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconCloseOutlineRegular, IconPinFillRegular, IconPinOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+import { CloseAllIcon, CloseLeftIcon, CloseOthersIcon, CloseRightIcon } from './shell/tab-menu-icons.tsx'
 import { TabMenuContent } from './shell/TabMenuContent.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 /**
@@ -140,9 +141,34 @@ export function apply(ctx: ClientContext): void {
       closeWithFocus: (sessionId, paneId, close) => { closeWithPaneFocus(document, sessionId, paneId, close) },
     },
   )
-  ctx.effect(() => ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
-    name: 'contextMenu.icon', key: 'sidebar.close',
-  }, IconCloseOutlineRegular)), 'sidebar: menu icon')
+  ctx.effect(() => ctx.slots.inject('contextMenu.icon', function* () {
+    for (const [key, Icon] of Object.entries({
+      'sidebar.pin': IconPinOutlineRegular,
+      'sidebar.unpin': IconPinFillRegular,
+      'sidebar.close': IconCloseOutlineRegular,
+      'sidebar.closeOthers': CloseOthersIcon,
+      'sidebar.closeLeft': CloseLeftIcon,
+      'sidebar.closeRight': CloseRightIcon,
+      'sidebar.closeAll': CloseAllIcon,
+    })) yield ctx.slots.register({ name: 'contextMenu.icon', key }, Icon)
+  }), 'sidebar: menu icon')
+  ctx.effect(() => ctx.contextMenus.register({
+    id: 'sidebar.pin', target: 'tab', order: 10,
+    resolve: ({ sessionId, paneId, tab }) => {
+      const tabId = tab.id
+      const current = () => controller.menuTabs(sessionId, paneId, tabId)
+      const pinned = controller.pinState(sessionId, tabId)
+      if (pinned === undefined) return []
+      return [{
+        id: 'pin',
+        icon: { key: pinned ? 'sidebar.unpin' : 'sidebar.pin' },
+        label: t(pinned ? 'menu.unpin' : 'menu.pin'),
+        run: () => {
+          if (current().close) controller.setPinned(sessionId, tabId, !pinned)
+        },
+      }]
+    },
+  }), 'sidebar: pin action')
   ctx.effect(() => ctx.contextMenus.register({
     id: 'sidebar.close', target: 'tab', order: 100,
     resolve: ({ sessionId, paneId, tab }) => {
@@ -160,14 +186,11 @@ export function apply(ctx: ClientContext): void {
       }
       const closeOthers = () => { closeSide('left'); closeSide('right') }
       return [
-        ...pinned === undefined ? [] : [{ id: 'pin', label: t(pinned ? 'menu.unpin' : 'menu.pin'), run: () => {
-          if (current().close) controller.setPinned(sessionId, tabId, !pinned)
-        } }],
-        { id: 'close', commandId: 'page.close' as ShortcutCommandId, icon: { key: 'sidebar.close' }, label: t('menu.close'), disabled: !tabs.close, run: close },
-        { id: 'others', label: t('menu.closeOthers'), disabled: !hasOthers, run: closeOthers },
-        ...tabs.left.length === 0 ? [] : [{ id: 'left', label: t('menu.closeLeft'), run: () => { closeSide('left') } }],
-        ...tabs.right.length === 0 ? [] : [{ id: 'right', label: t('menu.closeRight'), run: () => { closeSide('right') } }],
-        ...hasOthers && !pinned ? [{ id: 'all', label: t('menu.closeAll'), run: () => { closeOthers(); close() } }] : [],
+        { id: 'close', separatorBefore: true, commandId: 'page.close' as ShortcutCommandId, icon: { key: 'sidebar.close' }, label: t('menu.close'), disabled: !tabs.close, run: close },
+        { id: 'others', icon: { key: 'sidebar.closeOthers' }, label: t('menu.closeOthers'), disabled: !hasOthers, run: closeOthers },
+        ...tabs.left.length === 0 ? [] : [{ id: 'left', icon: { key: 'sidebar.closeLeft' }, label: t('menu.closeLeft'), run: () => { closeSide('left') } }],
+        ...tabs.right.length === 0 ? [] : [{ id: 'right', icon: { key: 'sidebar.closeRight' }, label: t('menu.closeRight'), run: () => { closeSide('right') } }],
+        ...hasOthers && !pinned ? [{ id: 'all', icon: { key: 'sidebar.closeAll' }, label: t('menu.closeAll'), run: () => { closeOthers(); close() } }] : [],
       ]
     },
   }), 'sidebar: menu actions')

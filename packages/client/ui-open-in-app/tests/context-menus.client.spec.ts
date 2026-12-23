@@ -10,6 +10,7 @@ import { OpenInAppPathController } from '../src/client/open-path.ts'
 import { OpenInAppController } from '../src/client/controller.ts'
 import { registerFileMenus } from '@deepseek-ai/dsh-client-ui-file-actions/src/client/context-menus.tsx'
 import { registerContextMenus } from '../src/client/context-menus.tsx'
+import type { PaneId, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -30,7 +31,7 @@ it('offers image actions on file targets, copies absolute paths, and keeps save 
     applications: async () => ({ ok: true as const, value: [] }),
     open: async () => ({ ok: true as const, value: { opened: true as const } }),
   }, workspaceFiles: {
-    stat: async () => ({ ok: true as const, value: { absolutePath: '/workspace/original.svg' } }),
+    stat: async (_sessionId: SessionId, path: string) => ({ ok: true as const, value: { absolutePath: `/workspace/${path}` } }),
     readBytes: async () => ({ ok: true as const, value: { data: [...new TextEncoder().encode('<svg/>')] } }),
   } }
   ctx.provide('remote', remote as never)
@@ -54,6 +55,43 @@ it('offers image actions on file targets, copies absolute paths, and keeps save 
     ])
     copying.select('open-in-app.file/copyPath')
     expect(writeText).toHaveBeenCalledWith('/workspace/original.svg')
+    const fileTab = {
+      kind: 'tab' as const,
+      value: {
+        sessionId: id,
+        paneId: brandString<PaneId>('pane-1'),
+        tab: { id: brandString<TabId>('tab-1'), kind: 'text', contentId: `dsh-resource://file/session/${id}/docs/original.svg`, title: 'original.svg' },
+      },
+    }
+    const tabMenu = registry.resolve(fileTab)
+    await tabMenu.ready
+    expect(tabMenu.source.getSnapshot().map(action => [action.id, action.icon !== undefined])).toEqual([
+      ['open-in-app.tab/copyFileName', true],
+      ['open-in-app.tab/copyAbsolutePath', true],
+      ['open-in-app.tab/copyRelativePath', true],
+      ['open-in-app.tab/reveal', true],
+    ])
+    tabMenu.select('open-in-app.tab/copyFileName')
+    expect(writeText).toHaveBeenLastCalledWith('original.svg')
+    const tabPath = registry.resolve(fileTab)
+    await tabPath.ready
+    tabPath.select('open-in-app.tab/copyAbsolutePath')
+    expect(writeText).toHaveBeenLastCalledWith('/workspace/docs/original.svg')
+    const tabRelative = registry.resolve(fileTab)
+    await tabRelative.ready
+    tabRelative.select('open-in-app.tab/copyRelativePath')
+    expect(writeText).toHaveBeenLastCalledWith('docs/original.svg')
+    const guideTab = registry.resolve({
+      kind: 'tab' as const,
+      value: {
+        sessionId: id,
+        paneId: brandString<PaneId>('pane-1'),
+        tab: { id: brandString<TabId>('tab-g'), kind: 'guide', contentId: 'sidebar://guide', title: 'Start' },
+      },
+    })
+    await guideTab.ready
+    expect(guideTab.source.getSnapshot()).toEqual([])
+    guideTab.dispose()
     const downloading = registry.resolve(file)
     await downloading.ready
     downloading.select('file-actions.file/download')
