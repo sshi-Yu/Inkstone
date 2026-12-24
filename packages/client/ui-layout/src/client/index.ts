@@ -70,6 +70,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * key hosts the Conversation; other keys receive no Session binding.
      */
     'main': { kind: 'keyed'; scope: 'root' }
+    /** Wrap the resident main panel without changing its identity when the right panel covers the frame. */
+    'shell.main.frame': { kind: 'hoc'; scope: 'session-maybe'; owner: MainFrameOwnerProps }
     /**
      * The right column: a track the centre makes room for, or nothing. OCCUPIED
      * by the right Sidebar, which uses the resolved column width in normal
@@ -139,6 +141,12 @@ export interface SidebarOwnerProps {
   animating: boolean
 }
 
+/** Presentation of the resident main panel. */
+export interface MainFrameOwnerProps {
+  /** True while the right panel covers the main panel. */
+  readonly rightbarFullscreen: boolean
+}
+
 /** Right column owner share: resolved normal geometry and opening eligibility. */
 export interface RightbarOwnerProps {
   /** Resolved normal panel width in px, not the saved preference; zero if it cannot fit. */
@@ -203,6 +211,7 @@ export function apply(ctx: ClientContext): void {
       children: {
         'sidebar': { kind: 'single', scope: 'root' },
         'main': { kind: 'keyed', scope: 'root' },
+        'shell.main.frame': { kind: 'hoc', scope: 'session-maybe' },
         'rightbar': { kind: 'single', scope: 'root' },
         'shell.bottom': { kind: 'single', scope: 'root' },
         'shell.overlay': { kind: 'list', scope: 'root' },

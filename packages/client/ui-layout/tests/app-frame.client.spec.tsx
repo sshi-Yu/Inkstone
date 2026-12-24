@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { contextMenuHook, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 /** Frame interactions with a real store and explicitly driven browser measurements. */
-import type { GlobalStandardProps, RenderOpts } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { GlobalStandardProps, HocRenderOpts, RenderOpts } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { allowAllAccess, bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,13 +64,14 @@ function resize(width: number): void {
   })
 }
 
-function mountFrame(windowWidth = frameWidth, content?: AppFrameProps['renderSlot']) {
+function mountFrame(windowWidth = frameWidth) {
   vi.stubGlobal('innerWidth', windowWidth)
   const instance = createLayoutStore().create()
-  const slotCalls: { key: string; props: object; options: RenderOpts | undefined }[] = []
-  const renderSlot: AppFrameProps['renderSlot'] = (key, owner, options) => {
+  const slotCalls: { key: string; props: object; options: RenderOpts | HocRenderOpts | undefined }[] = []
+  const renderSlot: AppFrameProps['renderSlot'] = (key: string, owner: object, options?: RenderOpts | HocRenderOpts) => {
     slotCalls.push({ key, props: owner, options })
-    return content?.(key, owner, options) ?? <div data-testid={`${key}-content`} data-entry-key={options?.entryKey} />
+    if (key === 'shell.main.frame') return options && 'children' in options ? options.children : null
+    return <div data-testid={`${key}-content`} data-entry-key={options?.entryKey} />
   }
   const useSessions: AppFrameProps['useSessions'] = sel => sel({
     ids: selectedSession === undefined ? [] : [selectedSession],
@@ -94,6 +95,7 @@ function mountFrame(windowWidth = frameWidth, content?: AppFrameProps['renderSlo
   })
   const element = () => (
     <AppFrame
+      SessionProvider={({ children }) => children}
       useStore={useStore}
       actions={instance.actions}
       renderSlot={renderSlot}
@@ -240,6 +242,19 @@ describe('AppFrame', () => {
     expect(sidebarOwner()).toEqual({ collapsed: false, width: 240, drawer: false, animating: false })
     expect(rightOwner()).toEqual({ width: 672, viewportWidth: 1920, canShow: true })
     expect(slotCalls.find(c => c.key === 'main')).toEqual({ key: 'main', props: {}, options: { entryKey: 'conversation' } })
+  })
+
+  it('keeps the same main subtree while reporting fullscreen to its frame', () => {
+    const { instance, slotCalls, getByTestId } = mountFrame()
+    const main = getByTestId('main-content')
+    const presentation = () => slotCalls.findLast(call => call.key === 'shell.main.frame')?.props
+    expect(presentation()).toEqual({ rightbarFullscreen: false })
+    act(() => { instance.actions.openRightbar(true, true) })
+    expect(presentation()).toEqual({ rightbarFullscreen: true })
+    expect(getByTestId('main-content')).toBe(main)
+    act(() => { instance.actions.closeRightbar() })
+    expect(presentation()).toEqual({ rightbarFullscreen: false })
+    expect(getByTestId('main-content')).toBe(main)
   })
 
   it('renders the column and bottom outlets without a current Session', () => {

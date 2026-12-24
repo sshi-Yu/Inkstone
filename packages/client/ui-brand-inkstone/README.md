@@ -27,6 +27,10 @@ This plugin supplies the Ink seal, river landscape and workbench colours for Web
 
 The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inkstone` and disables `ui-brand-official`. Enable only one brand at a time. The default `DSH_CLIENT_TITLE` is `Ink`. Chinese displays 墨 and other languages display Ink. The sidebar and document title preserve other build titles verbatim.
 
+In a fullscreen preview, click the bottom bar to open the current conversation and focus its editor. The preview remains interactive. The chevron minimizes the conversation to a draft summary; the close button reduces the bar to an icon. Drag the top grip to move the window or double-click it to recenter. The browser remembers the presentation and position, not the draft, in `ink.preview.chat.v1`. Leaving fullscreen returns the same editor to the main column.
+
+Toggle the conversation with Ctrl+J on Desktop or Ctrl+Alt+J in supported browsers (Command instead of Ctrl on macOS). Escape minimizes an idle conversation when no inner control consumes the key. Running turns keep their stop shortcut.
+
 -----
 
 <a id="understand-the-implementation"></a>

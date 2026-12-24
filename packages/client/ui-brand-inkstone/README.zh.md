@@ -27,6 +27,10 @@ kind: "package-reference"
 
 [Web 应用组合](../../bundle/web-app/README.zh.md)启用 `ui-brand-inkstone`，停用 `ui-brand-official`。同一时间只启用一个品牌。`DSH_CLIENT_TITLE` 默认为 `Ink`，中文界面显示“墨”，其他语言显示 Ink。侧栏和页面标题原样显示其他自定义构建名称。
 
+全屏预览时，点击底部输入条即可展开当前对话并聚焦原输入框，预览区仍可操作。点击向下箭头收起对话并显示草稿摘要，点击关闭按钮将输入条缩成图标。拖动顶部手柄可移动窗口，双击手柄可恢复居中。浏览器在 `ink.preview.chat.v1` 中只记录显示状态和位置，不保存草稿。退出全屏后，原输入框回到主栏。
+
+桌面端按 Ctrl+J 切换悬浮对话，支持此快捷键的浏览器中按 Ctrl+Alt+J（macOS 使用 Command 代替 Ctrl）。对话空闲且内部控件未处理 Escape 时，按 Escape 可收起对话。任务运行时保留原有的停止快捷键。
+
 -----
 
 <a id="understand-the-implementation"></a>
