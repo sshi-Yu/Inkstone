@@ -59,7 +59,7 @@ describe('desktop package target', () => {
       .toThrow(/at most one target/u)
   })
 
-  it('restricts Inkstone to local unsigned Windows builds with an offline version', () => {
+  it('restricts Ink to local unsigned Windows builds with an offline version', () => {
     expect(parseDesktopPackageInvocation(['--inkstone', '--unsigned', '--dir'], 'win32', 'x64'))
       .toMatchObject({ inkstone: true, unsigned: true, directory: true, target: { name: 'win-x64' } })
     expect(() => parseDesktopPackageInvocation(['--inkstone'], 'win32', 'x64')).toThrow('win-x64 --unsigned')

@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-如需用本插件替换 [Inkstone](../ui-brand-inkstone/README.zh.md)，请在 Web 应用组合中停用 `ui-brand-inkstone` 并启用 `ui-brand-official`。`official` 客户端构建还会注册 DeepSeek 侧栏图形。
+如需用本插件替换 [Ink](../ui-brand-inkstone/README.zh.md)，请在 Web 应用组合中停用 `ui-brand-inkstone` 并启用 `ui-brand-official`。`official` 客户端构建还会注册 DeepSeek 侧栏图形。
 
 ### 选择 profile
 

@@ -57,16 +57,16 @@ describe('installer preparation preserves application dependencies', () => {
       publish: [{ provider: 'generic', url: 'https://download.deepseek.com/dsh-desk/feeds/linux-x64/', channel }] })
   })
 
-  it('uses per-user NSIS without Harness protocol, update metadata or cleanup scripts for Inkstone Preview', async () => {
+  it('uses per-user NSIS without Harness protocol, update metadata or cleanup scripts for Ink Preview', async () => {
     execute.mockClear()
     write.mockClear()
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     const env = { DSH_DESKTOP_APP_ID: 'Inkstone.Preview', DSH_DESKTOP_UNSIGNED: '1' }
     const config = createElectronBuilderConfig(env, 'win32', 'x64')
     expect(config).toMatchObject({
-      appId: 'Inkstone.Preview', productName: 'Inkstone Preview', protocols: [], publish: null,
-      extraMetadata: { name: 'inkstone-preview', dshDesktopAppId: 'Inkstone.Preview', productName: 'Inkstone Preview',
-        author: { name: 'Inkstone Preview' }, description: 'Inkstone desktop preview for Windows' },
+      appId: 'Inkstone.Preview', productName: 'Ink Preview', protocols: [], publish: null,
+      extraMetadata: { name: 'inkstone-preview', dshDesktopAppId: 'Inkstone.Preview', productName: 'Ink Preview',
+        author: { name: 'Ink Preview' }, description: 'Ink desktop preview for Windows' },
       nsis: { perMachine: false, allowElevation: false, deleteAppDataOnUninstall: false, createDesktopShortcut: true,
         createStartMenuShortcut: true, differentialPackage: false, runAfterFinish: false },
       win: { forceCodeSigning: false, target: ['nsis'] },
@@ -81,7 +81,7 @@ describe('installer preparation preserves application dependencies', () => {
       to: 'lib/native/win32-x64',
       filter: ['shared-texture-hop.node', 'shared-texture-ingress.node', 'frame-forwarding.node', 'frame-forwarding.json', 'frame-forwarding.LICENSE'],
     })
-    expect(config.artifactName).toBe('inkstone-preview-${version}-${os}-${arch}-unsigned.${ext}')
+    expect(config.artifactName).toBe('ink-preview-${version}-${os}-${arch}-unsigned.${ext}')
     expect(config.win.icon).toBe(config.extraResources.find(resource => resource.to === 'tray.ico')?.from)
     expect(await config.beforeBuild()).toBe(true)
     expect(execute).not.toHaveBeenCalled()

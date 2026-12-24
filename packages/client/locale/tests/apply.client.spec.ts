@@ -130,11 +130,11 @@ describe('locale apply', () => {
     const locale = b.ctx.get('locale') as LocaleRuntime
     const translate = locale.bind('common')
     locale.setLocale('zh')
-    expect(translate('brand.inkstone')).toBe('砚台')
+    expect(translate('brand.inkstone')).toBe('墨')
     expect(setItem).toHaveBeenLastCalledWith('dsh.boot.language:/workspace/', 'zh')
     setItem.mockImplementation(() => { throw new DOMException('unavailable', 'SecurityError') })
     locale.setLocale('en')
-    expect(translate('brand.inkstone')).toBe('Inkstone')
+    expect(translate('brand.inkstone')).toBe('Ink')
   })
 
   it('provides the service with base + settings dictionaries and registers the row (declaration before or after apply)', async () => {

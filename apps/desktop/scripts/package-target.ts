@@ -430,7 +430,7 @@ async function main(): Promise<void> {
   }
   if (success && invocation.inkstone) {
     const paths = desktopTargetBuildPaths(target.name, environment)
-    console.log(`Inkstone Preview: ${paths.unsignedArtifacts}`)
+    console.log(`Ink Preview: ${paths.unsignedArtifacts}`)
   }
 }
 

@@ -224,7 +224,7 @@ async function qualify() {
     const locale = resolveDesktopLocale(app.getLocale())
     const messages = process.platform === 'win32' ? inkstoneDevelopmentLocale(locale).messages : locale.messages
     if (process.platform === 'win32') {
-      assert.equal(messages.aboutProduct, locale.id === 'zh-CN' ? '砚台' : 'Inkstone')
+      assert.equal(messages.aboutProduct, locale.id === 'zh-CN' ? '墨' : 'Ink')
       assert.equal(await mainWindow.webContents.executeJavaScript("!!document.querySelector('[data-windows-caption]')"), true)
       await waitFor(() => trayMenu?.getMenuItemById('dsh-settings-open')?.enabled, 'workspace tray shortcuts')
     }
@@ -245,7 +245,7 @@ async function qualify() {
         return welcome?.naturalWidth > 0 && welcome.src.includes('/dsh-client-ui-brand-inkstone/assets/')
           && actions?.querySelector('button[data-sidebar-toggle]') && actions.querySelectorAll('button').length === 2
           && !document.querySelector('[data-slot="sidebar.brand.mark"]')
-      })()`), 'Inkstone home artwork and Windows sidebar controls')
+      })()`), 'Ink home artwork and Windows sidebar controls')
       const motion = await mainWindow.webContents.executeJavaScript(`(() => {
         const style = getComputedStyle(document.body)
         const press = style.getPropertyValue('--dsh-duration-press').trim()
@@ -253,7 +253,7 @@ async function qualify() {
         return CSS.supports('transition-duration', press) && CSS.supports('transition', transition)
           && transition.includes('transform ' + press) && !transition.includes('var(')
       })()`)
-      assert.equal(motion, true, 'Inkstone icon transitions resolve from the active theme')
+      assert.equal(motion, true, 'Ink icon transitions resolve from the active theme')
     }
     await waitFor(async () => !await fixture.host.updateTasks('inspect'), 'workspace startup API requests to settle')
     console.log('workspace qualification: startup API requests settled')

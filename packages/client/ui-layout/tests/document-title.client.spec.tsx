@@ -41,16 +41,16 @@ describe('DocumentTitle', () => {
     const initial = document.documentElement.lang
     try {
       document.documentElement.lang = 'zh-CN'
-      const view = render(<DocumentTitle {...props} productTitle="砚台" />)
-      act(() => { sessions.update((state) => { state.byId[sessionId]!.title = 'Inkstone notes' }) })
-      expect(document.title).toBe('Inkstone notes — 砚台')
+      const view = render(<DocumentTitle {...props} productTitle="墨" />)
+      act(() => { sessions.update((state) => { state.byId[sessionId]!.title = 'Ink notes' }) })
+      expect(document.title).toBe('Ink notes — 墨')
       expect(manifest.getAttribute('href')).toBe('./manifest.zh.webmanifest')
-      expect(apple.content).toBe('砚台')
+      expect(apple.content).toBe('墨')
       document.documentElement.lang = 'en'
-      view.rerender(<DocumentTitle {...props} productTitle="Inkstone" />)
-      expect(document.title).toBe('Inkstone notes — Inkstone')
+      view.rerender(<DocumentTitle {...props} productTitle="Ink" />)
+      expect(document.title).toBe('Ink notes — Ink')
       expect(manifest.getAttribute('href')).toBe('./manifest.webmanifest')
-      expect(apple.content).toBe('Inkstone')
+      expect(apple.content).toBe('Ink')
     } finally {
       document.documentElement.lang = initial
       manifest.remove()

@@ -1,4 +1,4 @@
-/** Windows integrations owned by the Inkstone desktop shell. */
+/** Windows integrations owned by the Ink desktop shell. */
 import { join, resolve } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainEvent, type MenuItemConstructorOptions } from 'electron'
 import { DESKTOP_IPC, SCHEME } from '../ipc.ts'

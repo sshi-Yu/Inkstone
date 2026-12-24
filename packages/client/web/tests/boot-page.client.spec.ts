@@ -31,9 +31,9 @@ function pacedBoot() {
 
 describe('BootPage', () => {
   it.each([
-    ['en-US', 'zh', 'Inkstone', '砚台', '正在加载插件…'],
-    ['zh-CN', 'en', 'Inkstone', 'Inkstone', 'Loading plugins…'],
-    ['zh-Hant', 'invalid', 'Inkstone', '砚台', '正在加载插件…'],
+    ['en-US', 'zh', 'Ink', '墨', '正在加载插件…'],
+    ['zh-CN', 'en', 'Ink', 'Ink', 'Loading plugins…'],
+    ['zh-Hant', 'invalid', 'Ink', '墨', '正在加载插件…'],
     ['zh-CN', 'zh', 'Private workspace', 'Private workspace', '正在加载插件…'],
   ])('shows the startup brand for %s with saved language %s and build %s', (browser, saved, title, expected, loading) => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue(browser)
@@ -64,10 +64,10 @@ describe('BootPage', () => {
   })
 
   it('moves one ferry on first activation only and retains progress across reloads', () => {
-    document.title = 'Inkstone'
+    document.title = 'Ink'
     const { el, page } = mount()
     page.setTotal(2)
-    expect(el.textContent).toContain('Inkstone')
+    expect(el.textContent).toContain('Ink')
     expect(el.textContent).toContain('0 / 2')
     const stage = el.querySelector<HTMLElement>('[role="progressbar"]')!
     expect(stage.getAttribute('aria-valuemax')).toBe('2')

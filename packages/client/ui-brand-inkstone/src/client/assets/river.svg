@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="480" viewBox="0 0 1200 480">
-  <title>Inkstone · 留白成河</title>
+  <title>Ink · 留白成河</title>
   <style>
     #night { color: #203a37; --mist: #faf9f2; --far: #a7b7ab; --mid: #59796e; --shore: #294b44; --sun: #d84d2c; --light: #ffebb5; --birds: #223c37; --stars: 0; }
     #night:target { color: #0a2027; --mist: #1a3037; --far: #65868a; --mid: #395f69; --shore: #173a43; --sun: #faebc6; --light: #ffc178; --birds: #acc7c3; --stars: .78; }

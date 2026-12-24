@@ -35,7 +35,7 @@ export const de = {
   'expand': 'Ausklappen',
   'back': 'Zurück',
   'brand.localBuild': 'Lokaler DSH-Build',
-  'brand.inkstone': 'Inkstone',
+  'brand.inkstone': 'Ink',
   'workspace.defaultName': 'Standardarbeitsbereich',
   'unknown': 'Unbekannt',
   'none': 'Keine',

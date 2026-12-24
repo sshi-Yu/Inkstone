@@ -1,4 +1,4 @@
-# Inkstone · 三栏工作台设计稿
+# Ink · 三栏工作台设计稿
 
 [开发路线](roadmap.md) · [打开交互稿](workbench.html) · [标识初稿](files/mark-v1.svg) · [标识精修稿](files/mark-v2.svg) · [落日飞鸟](files/sunset-birds.svg)
 

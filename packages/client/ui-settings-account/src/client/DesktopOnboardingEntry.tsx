@@ -29,7 +29,7 @@ export function DesktopOnboardingEntry({ useOnboarding, useAccount, useMediaQuer
   const Portal = useDocumentPortal()
   const locale = props.t('onboardingArtworkLocale')
   const translate = props.t
-  const product = process.env.DSH_CLIENT_TITLE === 'Inkstone' ? translate('brand.inkstone') : process.env.DSH_CLIENT_TITLE
+  const product = process.env.DSH_CLIENT_TITLE === 'Ink' ? translate('brand.inkstone') : process.env.DSH_CLIENT_TITLE
   const original = translate('onboardingBrand')
   const onboardingCopy = useCallback<DesktopOnboardingProps['t']>((key) => {
     const text = translate(key)

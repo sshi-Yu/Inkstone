@@ -1,5 +1,5 @@
 ---
-description: "Web 和 Desktop 客户端的 Inkstone 侧栏标识、欢迎插画和工作台配色。"
+description: "Web 和 Desktop 客户端的 Ink 侧栏标识、欢迎插画和工作台配色。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-本插件为 Web 和 Desktop 客户端提供 Inkstone 砚山标识、山水插画和工作台配色。独立空白对话页根据主题显示日景或月夜。点击插画会短暂显示涟漪，启用减少动态效果时不显示。此交互不改变工作区选择、草稿或模型请求。
+本插件为 Web 和 Desktop 客户端提供 Ink 砚山标识、山水插画和工作台配色。独立空白对话页根据主题显示日景或月夜。点击插画会短暂显示涟漪，启用减少动态效果时不显示。此交互不改变工作区选择、草稿或模型请求。
 
 ## 目录
 
@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-[Web 应用组合](../../bundle/web-app/README.zh.md)启用 `ui-brand-inkstone`，停用 `ui-brand-official`。同一时间只启用一个品牌。`DSH_CLIENT_TITLE` 默认为 `Inkstone`，中文界面显示“砚台”，其他语言显示 Inkstone。侧栏和页面标题原样显示其他自定义构建名称。
+[Web 应用组合](../../bundle/web-app/README.zh.md)启用 `ui-brand-inkstone`，停用 `ui-brand-official`。同一时间只启用一个品牌。`DSH_CLIENT_TITLE` 默认为 `Ink`，中文界面显示“墨”，其他语言显示 Ink。侧栏和页面标题原样显示其他自定义构建名称。
 
 -----
 

@@ -1,5 +1,5 @@
 ---
-description: "Inkstone sidebar identity, welcome artwork and workbench colours for Web and Desktop."
+description: "Ink sidebar identity, welcome artwork and workbench colours for Web and Desktop."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This plugin supplies the Inkstone seal, river landscape and workbench colours for Web and Desktop. The standalone blank conversation shows the landscape in daylight or moonlight. Clicking it adds temporary ripples unless reduced motion is enabled. The interaction leaves workspace selection, drafts and model requests unchanged.
+This plugin supplies the Ink seal, river landscape and workbench colours for Web and Desktop. The standalone blank conversation shows the landscape in daylight or moonlight. Clicking it adds temporary ripples unless reduced motion is enabled. The interaction leaves workspace selection, drafts and model requests unchanged.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ This plugin supplies the Inkstone seal, river landscape and workbench colours fo
 <a id="use-this-package"></a>
 ## Use this package
 
-The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inkstone` and disables `ui-brand-official`. Enable only one brand at a time. The default `DSH_CLIENT_TITLE` is `Inkstone`. Chinese displays 砚台 and other languages display Inkstone. The sidebar and document title preserve other build titles verbatim.
+The [Web app composition](../../bundle/web-app/README.md) enables `ui-brand-inkstone` and disables `ui-brand-official`. Enable only one brand at a time. The default `DSH_CLIENT_TITLE` is `Ink`. Chinese displays 墨 and other languages display Ink. The sidebar and document title preserve other build titles verbatim.
 
 -----
 

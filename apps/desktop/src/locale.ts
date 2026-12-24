@@ -1809,7 +1809,7 @@ export interface DesktopLocale {
  */
 export function inkstoneDevelopmentLocale(locale: DesktopLocale): DesktopLocale {
   const { messages } = locale
-  const aboutProduct = locale.id === 'zh-CN' ? '砚台' : 'Inkstone'
+  const aboutProduct = locale.id === 'zh-CN' ? '墨' : 'Ink'
   const renamed = (label: string): string => locale.id === 'zh-CN'
     ? label.replace(' DeepSeek Harness', aboutProduct).replace('DeepSeek Harness ', aboutProduct)
     : label.replace(messages.aboutProduct, aboutProduct)

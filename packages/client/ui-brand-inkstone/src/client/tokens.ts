@@ -1,4 +1,4 @@
-/** Reversible Inkstone color and motion values for the shared Web and Desktop workbench. */
+/** Reversible Ink color and motion values for the shared Web and Desktop workbench. */
 import type { ThemeTokenModes, ThemeTokenOverrides } from '@deepseek-ai/dsh-client-ui-theme/client'
 import ferry from './assets/ferry.svg'
 import river from './assets/river.svg'
@@ -11,7 +11,7 @@ function artwork(url: string): ThemeTokenModes {
   return { light: `url("${url}")`, dark: `url("${url}#night")` }
 }
 
-/** Values applied by the Inkstone layer in each color scheme. */
+/** Values applied by the Ink layer in each color scheme. */
 export const inkstoneTokens = {
   '--dsh-brand-ferry': artwork(ferry),
   '--dsh-appearance-light': shared(`url("${river}") center / cover no-repeat #f7f6f0`),

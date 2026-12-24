@@ -1,5 +1,5 @@
 /**
- * Render the Windows executable, shortcut, taskbar and tray artwork from the Inkstone seals.
+ * Render the Windows executable, shortcut, taskbar and tray artwork from the Ink seals.
  *
  * The tray shows the icon at 16 logical pixels, so Windows picks one of the
  * bundled bitmaps by display scale. Each size is rasterized from the vector

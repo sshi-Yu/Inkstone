@@ -40,7 +40,7 @@ describe('desktop locale dictionaries', () => {
   it.each(SHIPPED_LOCALE_IDS)('keeps the Windows checkout distinct from the installed app in %s', (id) => {
     const installed = resolveDesktopLocale(id)
     const { messages } = inkstoneDevelopmentLocale(installed)
-    const name = id === 'zh' ? '砚台' : 'Inkstone'
+    const name = id === 'zh' ? '墨' : 'Ink'
     expect(messages.aboutProduct).toBe(name)
     for (const key of ['openApplication', 'aboutMenu', 'quitApplication', 'quitTitle', 'hideApplication',
       'startupFailed', 'welcomeBrand', 'welcomeTitle', 'welcomeTaglineBrand', 'updateTitle'] as const) {
@@ -48,8 +48,8 @@ describe('desktop locale dictionaries', () => {
       if (id !== 'zh') expect(messages[key].replace(name, 'DeepSeek Harness')).toBe(installed.messages[key])
     }
     if (id === 'zh') expect(messages).toMatchObject({
-      aboutMenu: '关于砚台', openApplication: '打开砚台', quitApplication: '退出砚台', quitTitle: '退出砚台？',
-      startupFailed: '砚台无法使用', updateTitle: '砚台更新',
+      aboutMenu: '关于墨', openApplication: '打开墨', quitApplication: '退出墨', quitTitle: '退出墨？',
+      startupFailed: '墨无法使用', updateTitle: '墨更新',
     })
     expect(installed.messages.aboutProduct).toBe('DeepSeek Harness')
   })

@@ -52,7 +52,7 @@ const operations = {
 describe('desktop welcome window', () => {
   it('uses the same Chinese product name in the preview window and its isolated renderer', () => {
     const options = welcomeWindowOptions('win32', inkstoneDevelopmentLocale(resolveDesktopLocale('zh')))
-    expect(options.title).toBe('砚台')
+    expect(options.title).toBe('墨')
     expect(options.webPreferences?.additionalArguments).toEqual(['--dsh-welcome-locale=zh-CN', '--inkstone-welcome'])
   })
 

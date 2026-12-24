@@ -40,11 +40,11 @@
   },
   "win32:zh-CN:checkout": {
     "menu": [
-      { "label": "关于砚台" },
+      { "label": "关于墨" },
       { "type": "separator" }
     ],
     "options": {
-      "applicationName": "砚台",
+      "applicationName": "墨",
       "applicationVersion": "1.0.0",
       "version": "",
       "copyright": "",
@@ -53,11 +53,11 @@
   },
   "win32:en-US:checkout": {
     "menu": [
-      { "label": "About Inkstone" },
+      { "label": "About Ink" },
       { "type": "separator" }
     ],
     "options": {
-      "applicationName": "Inkstone",
+      "applicationName": "Ink",
       "applicationVersion": "1.0.0",
       "version": "",
       "copyright": "",

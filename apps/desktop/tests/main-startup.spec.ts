@@ -990,7 +990,7 @@ describe('desktop main startup', () => {
     )
     const refreshed = applicationMenuItems()
     if (platform === 'win32' && !packaged) {
-      const name = nextLocale === 'zh' ? '砚台' : 'Inkstone'
+      const name = nextLocale === 'zh' ? '墨' : 'Ink'
       expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith(name)
       expect(harness.app.setAboutPanelOptions).toHaveBeenLastCalledWith(expect.objectContaining({ applicationName: name }))
       expect(harness.windows[0]!.setAppDetails).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -1031,9 +1031,9 @@ describe('desktop main startup', () => {
     ;(about!.click as () => void)()
     await vi.advanceTimersByTimeAsync(0)
     const zh = locale === 'zh-CN'
-    const product = windows && !packaged ? (zh ? '砚台' : 'Inkstone') : 'DeepSeek Harness'
+    const product = windows && !packaged ? (zh ? '墨' : 'Ink') : 'DeepSeek Harness'
     expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
-      type: 'info', title: zh ? (product === '砚台' ? '关于砚台' : `关于 ${product}`) : `About ${product}`, message: product,
+      type: 'info', title: zh ? (product === '墨' ? '关于墨' : `关于 ${product}`) : `About ${product}`, message: product,
       showAppIcon: windows,
       detail: zh ? '版本 V1.0.0' : 'Version V1.0.0', buttons: [zh ? '确定' : 'OK'], cancelId: 0,
     }))
@@ -1501,7 +1501,7 @@ describe('desktop main startup', () => {
       expect(setIcon).toHaveBeenCalledExactlyOnceWith(join('desktop-test-app', 'resources', 'tray-windows.ico'))
       expect(setAppDetails).toHaveBeenCalledWith(expect.objectContaining({
         appId: 'Inkstone.Development', appIconPath: join('desktop-test-app', 'resources', 'tray-windows.ico'), appIconIndex: 0,
-        relaunchDisplayName: 'Inkstone',
+        relaunchDisplayName: 'Ink',
       }))
     }
   })
@@ -1542,7 +1542,7 @@ describe('desktop main startup', () => {
     expect(harness.app.setAsDefaultProtocolClient).not.toHaveBeenCalled()
     expect(harness.app.setAppUserModelId).toHaveBeenCalledExactlyOnceWith('Inkstone.Preview')
     expect(harness.windows[0]!.options).toHaveProperty('webPreferences.additionalArguments', ['--inkstone-preview'])
-    expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith('Inkstone')
+    expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith('Ink')
     const labels = trayMenuItems().map(item => item.label)
     expect(labels).not.toContain(en.checkUpdatesMenu)
     expect(labels).not.toContain(en.cliCommandMenu)
@@ -1573,7 +1573,7 @@ describe('desktop main startup', () => {
     expect(window.options).not.toHaveProperty('webPreferences.additionalArguments')
     expect(harness.handlers.has(DESKTOP_IPC.windowsMenu)).toBe(false)
     const items = trayMenuItems()
-    const product = packaged ? 'DeepSeek Harness' : 'Inkstone'
+    const product = packaged ? 'DeepSeek Harness' : 'Ink'
     const icon = packaged ? join('desktop-test-resources', 'tray.ico') : join('desktop-test-app', 'resources', 'tray-windows.ico')
     expect(harness.trays[0]!.image).toMatchObject({ path: icon })
     expect(harness.trays[0]!.setToolTip).toHaveBeenLastCalledWith(product)

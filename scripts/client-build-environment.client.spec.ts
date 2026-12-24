@@ -162,7 +162,7 @@ describe('client build environment', () => {
     })
     expect(clientBuildProcessEnvironment(parent, local)).toEqual(local)
     const preview = resolveClientBuildEnvironment(parent, 'inkstone')
-    expect(preview).toEqual({ ...local, DSH_CLIENT_TITLE: 'Inkstone' })
+    expect(preview).toEqual({ ...local, DSH_CLIENT_TITLE: 'Ink' })
     expect(clientBuildProcessEnvironment(parent, preview)).toEqual(preview)
     expect(resolveClientBuildEnvironment({ ...parent, DSH_BUILD_CLIENT_PROFILE: 'local' })).toEqual(local)
     expect(resolveClientBuildEnvironment({ ...parent, ...local }, 'official')).toEqual({
@@ -194,7 +194,7 @@ describe('client build environment', () => {
     })).toEqual({
       DSH_CLIENT_COMMIT_HASH: COMMIT_HASH.slice(0, 7),
       DSH_CLIENT_EXTRA: 'preserved',
-      DSH_CLIENT_TITLE: 'Inkstone',
+      DSH_CLIENT_TITLE: 'Ink',
       DSH_CLIENT_VERSION: '1.2.3-rc.4',
     })
     expect(officialClientBuildEnvironment(fixtureRoot)).toEqual({
@@ -254,7 +254,7 @@ describe('client build environment', () => {
       DSH_CLIENT_GIT_DIRTY: 'true',
     })).toEqual({
       DSH_CLIENT_COMMIT_HASH: COMMIT_HASH.slice(0, 7),
-      DSH_CLIENT_TITLE: 'Inkstone',
+      DSH_CLIENT_TITLE: 'Ink',
       DSH_CLIENT_VERSION: '2.0.0',
     })
   })

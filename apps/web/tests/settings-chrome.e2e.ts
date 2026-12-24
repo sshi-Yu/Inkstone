@@ -858,7 +858,7 @@ describe('web e2e: settings modal and General preferences', () => {
       expect(await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')).toBe(title)
       expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe(href)
     }
-    if (inkstone) await checkProduct('砚台', './manifest.zh.webmanifest')
+    if (inkstone) await checkProduct('墨', './manifest.zh.webmanifest')
     // The Language selector pill shows the active locale's own name.
     const selector = zhDialog.getByRole('button', { name: '中文' })
     expect(await selector.getAttribute('aria-haspopup')).toBe('menu')
@@ -871,7 +871,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await enDialog.waitFor({ timeout: 10_000 })
     // ...and the attribute follows that switch, in the assembled app.
     await expect.poll(() => page.evaluate(() => document.documentElement.lang), { timeout: 5_000 }).toBe('en')
-    if (inkstone) await checkProduct('Inkstone', './manifest.webmanifest')
+    if (inkstone) await checkProduct('Ink', './manifest.webmanifest')
     expect(await enDialog.getByRole('button', { name: 'General' }).getAttribute('aria-current')).toBe('true')
     await enDialog.getByText(`Current version: ${version}`, { exact: true }).waitFor()
     await expect.poll(() => enDialog.getByText('Appearance', { exact: true }).count(), { timeout: 5_000 }).toBe(1)
@@ -911,7 +911,7 @@ describe('web e2e: settings modal and General preferences', () => {
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'English' }).click()
     await page.getByRole('menuitem', { name: '中文' }).click()
     await page.getByRole('dialog', { name: '设置' }).waitFor({ timeout: 10_000 })
-    if (inkstone) await checkProduct('砚台', './manifest.zh.webmanifest')
+    if (inkstone) await checkProduct('墨', './manifest.zh.webmanifest')
     expect(await page.evaluate(() => localStorage.getItem('dsh.locale'))).toBeNull()
     await expect.poll(async () => readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8'), { timeout: 5_000 })
       .toContain('preference: zh')

@@ -11,7 +11,7 @@ interface BootCopy {
 
 const labels = {
   en: { loading: 'Loading plugins…', activated: 'Activated plugins', failed: 'Failed to load plugins' },
-  zh: { inkstone: '砚台', loading: '正在加载插件…', activated: '已激活插件', failed: '插件加载失败' },
+  zh: { inkstone: '墨', loading: '正在加载插件…', activated: '已激活插件', failed: '插件加载失败' },
   ja: { loading: 'プラグインを読み込み中…', activated: '有効なプラグイン', failed: 'プラグインの読み込みに失敗しました' },
   es: { loading: 'Cargando complementos…', activated: 'Complementos activados', failed: 'No se pudieron cargar los complementos' },
   fr: { loading: 'Chargement des extensions…', activated: 'Extensions activées', failed: 'Échec du chargement des extensions' },
@@ -84,8 +84,8 @@ export class BootPage {
     this.stage.dataset.startupScene = ''
     this.wordmark.dataset.startupTitle = ''
     const title = document.title.trim() || 'HARNESS'
-    this.wordmark.textContent = title === 'Inkstone' ? this.copy.inkstone ?? title : title
-    if (title === 'Inkstone') document.title = this.wordmark.textContent
+    this.wordmark.textContent = title === 'Ink' ? this.copy.inkstone ?? title : title
+    if (title === 'Ink') document.title = this.wordmark.textContent
     this.status.dataset.startupStatus = ''
     this.stage.setAttribute('role', 'progressbar')
     this.stage.setAttribute('aria-label', this.copy.loading)

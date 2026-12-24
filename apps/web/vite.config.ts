@@ -26,16 +26,16 @@ function clientDocumentTitle(): Plugin {
   return {
     name: 'dsh-client-document-title',
     async generateBundle() {
-      if (product !== 'Inkstone') return
+      if (product !== 'Ink') return
       const base = JSON.parse(await readFile(src('./public/manifest.webmanifest'), 'utf8')) as Record<string, unknown>
-      for (const [fileName, name] of [['manifest.webmanifest', product], ['manifest.zh.webmanifest', '砚台']] as const) {
+      for (const [fileName, name] of [['manifest.webmanifest', product], ['manifest.zh.webmanifest', '墨']] as const) {
         this.emitFile({ type: 'asset', fileName, source: JSON.stringify({ ...base, name, short_name: name }, null, 2) + '\n' })
       }
     },
     transformIndexHtml(html) {
       const page = html.replace('<title>DSH Local Build</title>', () => `<title>${title}</title>`)
-      if (product !== 'Inkstone') return page
-      return page.replace('name="apple-mobile-web-app-title" content="DSH"', 'name="apple-mobile-web-app-title" content="Inkstone"')
+      if (product !== 'Ink') return page
+      return page.replace('name="apple-mobile-web-app-title" content="DSH"', 'name="apple-mobile-web-app-title" content="Ink"')
         .replace('rel="manifest"', 'rel="manifest" data-inkstone=""')
     },
   }

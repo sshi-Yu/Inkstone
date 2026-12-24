@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 export const INKSTONE_PREVIEW_ID = 'Inkstone.Preview'
 
 /** Stable Windows installation and executable name, independent of interface language. */
-export const INKSTONE_PREVIEW_PRODUCT = 'Inkstone Preview'
+export const INKSTONE_PREVIEW_PRODUCT = 'Ink Preview'
 
 /**
  * Keep preview sessions and Chromium state outside the checkout's migration paths.

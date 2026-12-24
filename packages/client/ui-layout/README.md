@@ -25,7 +25,7 @@ This package provides the Web GUI's three-column AppFrame, edge-column widths, a
 <a id="use-this-package"></a>
 ## Use this package
 
-In Inkstone builds, the window title and Web installation name follow the interface language. Chinese displays 砚台. A selected session can prefix the window title, but its name stays out of the installation metadata.
+In Ink builds, the window title and Web installation name follow the interface language. Chinese displays 墨. A selected session can prefix the window title, but its name stays out of the installation metadata.
 
 Desktop Mod+B toggles the left sidebar through the same layout action used by its controls. The shortcut remains available inside the navigation drawer, is unavailable behind other modal dialogs, and yields to terminal input.
 

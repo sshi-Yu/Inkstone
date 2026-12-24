@@ -49,11 +49,11 @@ const changes = [
   { key: 'spec', label: '布局说明.md', lines: ['  ## 窗口布局', '− 顶部设置独立窗口操作栏。', '+ 让窗口按钮跟随最右侧可见区域。', '+ 收起预览时，保留标签和阅读位置。'] },
 ]
 const examples = {
-  writing: ['用一句话介绍 Inkstone 这款个人 AI 工作台。', '一个从对话开始的个人工作台：需要时，把手边的文件和改动放到对话旁边。', 'brand'],
+  writing: ['用一句话介绍 Ink 这款个人 AI 工作台。', '一个从对话开始的个人工作台：需要时，把手边的文件和改动放到对话旁边。', 'brand'],
   review: ['帮我检查这次工作台设计有哪些改动。', '有两处变更值得对照：小尺寸标识的留白，以及收起预览时窗口按钮的位置。可以在审查页逐项查看。', 'review'],
   brief: ['整理这次布局讨论的重点。', '保留中间的对话底板，侧栏和预览分别做成卡片。用顶部标签切换内容，文件树按需出现。', 'spec'],
 }
-const projects = ['Inkstone', '个人空间', '阅读与写作']
+const projects = ['Ink', '个人空间', '阅读与写作']
 const threads = [
   { title: '工作台布局讨论', project: 0, time: '今天', turns: [examples.brief] },
   { title: '标识与首页插画', project: 0, time: '今天', turns: [['想看一下新标识和原稿的差别。', '精修稿保留两笔墨与一轮朱日，放宽了两笔之间的留白。可以在品牌手册里切换两个版本。', 'brand']] },
@@ -140,12 +140,12 @@ function renderSidebar() {
 
 function brandSheet() {
   return `<article>
-    <div class="folio">Inkstone / Identity</div>
+    <div class="folio">Ink / Identity</div>
     <div class="heading"><h2>品牌手册</h2><div class="switch" role="group" aria-label="标识版本">
       <button data-do="logo" data-key="original">初稿</button><button data-do="logo" data-key="refined">精修稿</button>
     </div></div>
     <div class="proof">
-      <div class="lockup"><img class="mark" alt="墨色标识"><span class="word">Inkstone</span></div>
+      <div class="lockup"><img class="mark" alt="墨色标识"><span class="word">Ink</span></div>
       <div class="specimens">${[16,24,32].map(size => `<span><img class="mark inverse" width="${size}" height="${size}" alt="反白标识">${size}px</span>`).join('')}</div>
     </div>
     <p id="markNote"></p>
@@ -178,7 +178,7 @@ function reviewSheet() {
       <button data-do="open" data-key="${change.key}" aria-label="预览${change.label}" title="打开文件">${icon('file')}</button>
       <button data-do="checked" data-key="${change.key}"></button></div><div id="diff-${change.key}">${lines}</div></section>`
   }).join('')
-  return `<article class="review"><div class="folio">Inkstone / Review</div><h2>审查变更</h2>
+  return `<article class="review"><div class="folio">Ink / Review</div><h2>审查变更</h2>
     <div class="stats"><span>2 个文件　<span class="plus">+4</span>　<span class="minus">−2</span></span><span id="reviewCount"></span></div>
     ${diffs}<p>示例变更，仅在此原型中标记，不修改项目文件。</p></article>`
 }
@@ -196,13 +196,13 @@ function syncReview() {
 function sheetContent(key) {
   if (key === 'brand') return brandSheet()
   if (key === 'review') return reviewSheet()
-  if (key === 'spec') return `<article><div class="folio">Inkstone / Workspace</div><h2>布局说明</h2>
+  if (key === 'spec') return `<article><div class="folio">Ink / Workspace</div><h2>布局说明</h2>
     <h3>左侧 · 项目与会话</h3><p>在项目之间切换，或打开最近的对话。侧栏收起后，常用操作仍留在窄栏。</p>
     <h3>中间 · 对话</h3><p>聊天内容与窗口底色相连。新对话留出安静的输入区域，发送后输入框落在底部。</p>
     <h3>右侧 · 预览</h3><p>在同一排标签中查看文档、图形和变更。打开文件树可以连续浏览，不必离开对话。</p>
     <h3>窗口操作</h3><p>只保留一组窗口按钮。收起预览后，它们回到对话区右上角；再次展开时回到预览卡片。</p></article>`
   const page = pages[key]
-  return `<article><div class="folio">Inkstone / Artwork</div><h2>${page.title}</h2><p>${page.file} · SVG · ${page.size}</p>
+  return `<article><div class="folio">Ink / Artwork</div><h2>${page.title}</h2><p>${page.file} · SVG · ${page.size}</p>
     <figure><img class="${key === 'birds' ? 'wide' : ''}" data-file="${page.file}" alt="${page.title}"></figure>
     <div class="row">${option('cite',key,'reference','引用到对话')}${option('open','brand','file','品牌手册')}</div></article>`
 }
@@ -309,11 +309,11 @@ function renderChat() {
   element('conversation').classList.toggle('empty', !thread)
   element('welcome').hidden = element('prompts').hidden = Boolean(thread)
   element('messages').hidden = !thread
-  draft.placeholder = thread ? '继续对话…' : '把想法交给 Inkstone…'
+  draft.placeholder = thread ? '继续对话…' : '把想法交给 Ink…'
   element('turns').innerHTML = (thread?.turns ?? []).map(([prompt,answer,key,refs = []]) => {
     const references = refs.map(ref => `<small>${pages[ref].file}</small>`).join('')
     const link = key ? option('open',key,pages[key].icon,pages[key].title) : ''
-    return `<div class="ask">${references}${text(prompt)}</div><div class="answer"><div class="answerTitle"><img class="mark" alt="" width="24" height="24"><span class="word">Inkstone</span></div><p>${answer}</p>${link}</div>`
+    return `<div class="ask">${references}${text(prompt)}</div><div class="answer"><div class="answerTitle"><img class="mark" alt="" width="24" height="24"><span class="word">Ink</span></div><p>${answer}</p>${link}</div>`
   }).join('')
   renderSidebar()
   themedImages()
@@ -469,7 +469,7 @@ function action(kind,key,trigger) {
     case 'maximize': document.body.classList.toggle('maximized'); arrange(); notify('已切换模拟窗口边距'); break
     case 'minimize': case 'close':
       frame.hidden = true
-      element('restTitle').textContent = kind === 'close' ? 'Inkstone 已隐藏到托盘' : 'Inkstone 已最小化到任务栏'
+      element('restTitle').textContent = kind === 'close' ? 'Ink 已隐藏到托盘' : 'Ink 已最小化到任务栏'
       element('rest').hidden = false
       element('rest').querySelector('button').focus()
       break

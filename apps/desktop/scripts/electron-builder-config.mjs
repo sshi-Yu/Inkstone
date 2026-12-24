@@ -70,7 +70,7 @@ export function createElectronBuilderConfig(
   const packagesWindows = resolvedPlatform === 'win32'
   const preview = appId === INKSTONE_PREVIEW_ID
   if (preview && (!packagesWindows || resolvedArch !== 'x64' || !unsigned)) {
-    throw new Error('desktop package: Inkstone Preview requires an unsigned Windows x64 build')
+    throw new Error('desktop package: Ink Preview requires an unsigned Windows x64 build')
   }
   const windowsIcon = fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url))
   const policy = preview || (!packagesWindows && unsigned) ? undefined : resolveDesktopPolicyEnvironment(env)
@@ -131,7 +131,7 @@ export function createElectronBuilderConfig(
     extraMetadata: {
       dshDesktopAppId: appId,
       ...preview ? { name: 'inkstone-preview', productName: INKSTONE_PREVIEW_PRODUCT,
-        author: { name: INKSTONE_PREVIEW_PRODUCT }, description: 'Inkstone desktop preview for Windows' }
+        author: { name: INKSTONE_PREVIEW_PRODUCT }, description: 'Ink desktop preview for Windows' }
         : { dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env) },
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
@@ -141,7 +141,7 @@ export function createElectronBuilderConfig(
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    artifactName: `${preview ? 'inkstone-preview' : 'deepseek-harness'}-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: `${preview ? 'ink-preview' : 'deepseek-harness'}-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,

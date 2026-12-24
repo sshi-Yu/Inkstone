@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 36 36" role="img" aria-labelledby="title">
-  <title id="title">Inkstone · 初稿</title>
+  <title id="title">Ink · 初稿</title>
   <style>#night:target { color: #eeefe9; --sun: #f08064; }</style>
   <g id="night" color="#222523" fill="currentColor">
     <circle cx="25.8" cy="6.8" r="3.5" fill="var(--sun, #bd4932)"/>

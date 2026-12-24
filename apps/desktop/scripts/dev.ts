@@ -105,7 +105,7 @@ async function main(): Promise<void> {
   const { values } = parseArgs({ options: {
     'skip-build': { type: 'boolean', default: false }, inkstone: { type: 'boolean', default: false },
   } })
-  if (values.inkstone && process.platform !== 'win32') throw new Error('Inkstone preview requires Windows')
+  if (values.inkstone && process.platform !== 'win32') throw new Error('Ink preview requires Windows')
   if (!values['skip-build']) {
     await runPackageScript('build:artifacts', REPOSITORY_ROOT)
     await runPackageScript('build', APP_ROOT)

@@ -1,4 +1,4 @@
-/** Committed browser and launcher artwork against the Inkstone seals. */
+/** Committed browser and launcher artwork against the Ink seals. */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

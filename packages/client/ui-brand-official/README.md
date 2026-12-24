@@ -25,7 +25,7 @@ This optional package supplies a click-triggered pixel whale on the blank home a
 <a id="use-this-package"></a>
 ## Use this package
 
-To use this plugin in place of [Inkstone](../ui-brand-inkstone/README.md), disable `ui-brand-inkstone` and enable `ui-brand-official` in the Web app composition. An `official` client build also registers the DeepSeek sidebar artwork.
+To use this plugin in place of [Ink](../ui-brand-inkstone/README.md), disable `ui-brand-inkstone` and enable `ui-brand-official` in the Web app composition. An `official` client build also registers the DeepSeek sidebar artwork.
 
 ### Choosing the profile
 

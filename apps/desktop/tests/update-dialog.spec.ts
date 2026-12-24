@@ -104,7 +104,7 @@ it('attaches within its owner and resizes below the Windows caption without a na
 
 it('only requests the application tile while About occupies the shared dialog', async () => {
   const dialog = setup()
-  const about = dialog.show(undefined, { showAppIcon: true, message: 'Inkstone' })
+  const about = dialog.show(undefined, { showAppIcon: true, message: 'Ink' })
   expect(dialog.invoke(UPDATE_DIALOG_IPC.status)).toMatchObject({ showAppIcon: true })
   const next = dialog.show()
   expect((await about).response).toBe(1)

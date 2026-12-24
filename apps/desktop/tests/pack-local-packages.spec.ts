@@ -35,7 +35,7 @@ function fixture(profile: 'local' | 'official' | 'inkstone' = 'local'): string {
   }))
   write(root, 'packages/client/probe/lib/index.js', 'export const probe = true\n')
   write(root, 'packages/client/probe/lib/client.js', 'export const client = true\n')
-  write(root, 'apps/web/dist/index.html', profile === 'inkstone' ? '<title>Inkstone</title>\n' : '<title>DSH Local Build</title>\n')
+  write(root, 'apps/web/dist/index.html', profile === 'inkstone' ? '<title>Ink</title>\n' : '<title>DSH Local Build</title>\n')
   writeClientBuildRecord(root, resolveClientBuildEnvironment(metadata, profile))
   return root
 }
@@ -82,7 +82,7 @@ it.each(['local', 'inkstone'] as const)('packs %s client artifacts without a rel
   expect(existsSync(join(root, 'packed', PUBLISH_ORDER_FILE))).toBe(false)
 }, testTimeout)
 
-it('rejects ordinary local artifacts when staging the Inkstone preview', async () => {
+it('rejects ordinary local artifacts when staging the Ink preview', async () => {
   const root = fixture()
   const result = await pack(root, false, ['--inkstone'])
   expect(result.code).not.toBe(0)

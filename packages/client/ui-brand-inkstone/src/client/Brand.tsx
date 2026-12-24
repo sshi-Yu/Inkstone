@@ -67,7 +67,7 @@ export function InkstoneMark({ size, useTheme }: SidebarBrandMarkOwnerProps & Ap
  */
 export function InkstoneName({ t }: PropsLocale<'common'>) {
   const title = process.env.DSH_CLIENT_TITLE
-  return <span className={css.name}>{title === 'Inkstone' ? t('brand.inkstone') : title ?? t('brand.localBuild')}</span>
+  return <span className={css.name}>{title === 'Ink' ? t('brand.inkstone') : title ?? t('brand.localBuild')}</span>
 }
 
 /**

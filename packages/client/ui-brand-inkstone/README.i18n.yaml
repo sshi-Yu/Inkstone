@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-brand-inkstone/README.md
 /:
-  en: 8afe0a0b387fdae9
-  zh: e0fe0232b6fc95b2
+  en: 36fe81b3eef9864f
+  zh: 4cb838e6a9e12b96
 /deepseek-ai-dsh-client-ui-brand-inkstone:
   en: 3eaefaaa7743f9d2
   zh: 70ada1400d7aedbe
 /deepseek-ai-dsh-client-ui-brand-inkstone/summary:
-  en: 282f7f1bdcb1b560
-  zh: 5f74a3fff7f913ac
+  en: f57dc0458b802f49
+  zh: 3fd60cd8aca6a918
 /deepseek-ai-dsh-client-ui-brand-inkstone/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-brand-inkstone/use-this-package:
-  en: d5fe8b6cd7d17b70
-  zh: 16a871022596c115
+  en: 9090932563508e5c
+  zh: c19b3440b2281110
 /deepseek-ai-dsh-client-ui-brand-inkstone/understand-the-implementation:
   en: 38d82f452f6add00
   zh: ea27ded86b4914ce

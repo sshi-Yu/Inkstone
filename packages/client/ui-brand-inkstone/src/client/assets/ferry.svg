@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60">
-  <title>Inkstone · 行舟</title>
+  <title>Ink · 行舟</title>
   <style>#night:target { color: #ece9d8; --window: #223940; --lamp: #ffab76; }</style>
   <g id="night" transform="translate(60 44)" color="#162f30" fill="currentColor">
     <path d="M-44-9Q-32-3-7-4Q31-3 44-11L34-2Q29 1-26 0Q-36-1-44-9Z M-26-4Q-26-19-18-20H-5Q3-20 6-4Z"/>
