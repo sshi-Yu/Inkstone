@@ -592,7 +592,7 @@ describe('FilesBody', () => {
     expect(tabActions.openResource).toHaveBeenCalledExactlyOnceWith(address, { disposition: 'preview' })
     expect(instance.getSnapshot().byPane[PANE]?.open).toBe(true)
     fireEvent.keyDown(file, { key: 'Enter', ctrlKey: true })
-    expect(tabActions.openResource).toHaveBeenLastCalledWith(address, { disposition: 'pinned' })
+    expect(tabActions.openResource).toHaveBeenLastCalledWith(address, { disposition: 'keep' })
     expect(view.container.querySelector('[data-files-navigator]')).not.toBeNull()
     const other = view.container.querySelector(`[data-files-path="${ROOT}/pipe"]`)!
     expect(other.querySelector('button')).toBeNull()

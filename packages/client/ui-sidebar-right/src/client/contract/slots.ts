@@ -154,8 +154,8 @@ export interface SidebarRightTabActions {
    * @param options - placement, an explicit host, and the resource's navigation parameters.
    */
   openResource(address: string, options?: SidebarRightTabPlacement & {
-    /** Reuse a temporary preview or keep this resource in the project. */
-    readonly disposition?: 'preview' | 'pinned'
+    /** Reuse a temporary preview, keep it as a regular Session tab, or pin this resource to the workspace. */
+    readonly disposition?: 'preview' | 'keep' | 'pinned'
     readonly params?: SidebarRightResourceParams
     readonly destination?: SidebarRightDestination
   }): void

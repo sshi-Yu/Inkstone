@@ -243,7 +243,7 @@ export function apply(ctx: ClientContext): void {
         } }
       },
     }
-    const injected: Omit<SidebarRightInjected, 'keyedHooks' | 'occurrence' | 'closeTab' | 'pinTab' | 'restorePins' | 'measureRoom' | 'hooks'> = {
+    const injected: Omit<SidebarRightInjected, 'keyedHooks' | 'occurrence' | 'closeTab' | 'keepTab' | 'restorePins' | 'measureRoom' | 'hooks'> = {
       // Only the on-screen Session's seat reports to the frame. A seat that leaves with its Session
       // reports after the registration has presented the next one, and that report is dropped.
       syncPresentation(sessionId, { shown, track, fullscreen }) {
@@ -282,7 +282,7 @@ export function apply(ctx: ClientContext): void {
             contextMenuTarget: ctx.contextMenus.active, shortcuts: ctx.shortcuts.catalog, tabTypes, flash: controller.flashOf(sessionId),
           },
           measureRoom: (canSplitPane) => { measure(sessionId, canSplitPane) },
-          pinTab: (tabId) => { controller.setPinned(sessionId, tabId, true) },
+          keepTab: (tabId) => { controller.keepTab(sessionId, tabId) },
           restorePins: () => { controller.restorePins(sessionId) },
           closeTab: (tabId) => {
             try { controller.closeIn(sessionId, tabId) }

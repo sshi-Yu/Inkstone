@@ -202,8 +202,11 @@ it('browses workspace files in tabs that share one pane tree', async () => {
   await page.mouse.up()
   await expect.poll(() => edge.getAttribute('aria-valuenow')).toBe('300')
 
-  await tabs.filter({ hasText: 'a.txt' }).dblclick()
-  await tabs.locator('[data-tab-disposition="pinned"]').waitFor()
+  const aTab = tabs.filter({ hasText: 'a.txt' })
+  await aTab.dblclick()
+  await expect.poll(() => aTab.locator('[data-sidebar-right-tab]').getAttribute('data-tab-disposition')).toBeNull()
+  expect(await aTab.locator('[data-sidebar-right-tab]').evaluate(node => getComputedStyle(node).fontStyle)).toBe('normal')
+  expect(await aTab.locator('[data-sidebar-right-tab-pin]').count()).toBe(0)
   await column.locator(`[data-dockkit-tab="${pageTab}"]`).click()
   await navigator.getByRole('button', { name: 'b.txt', exact: true }).click()
   await column.locator(`[data-dockkit-tab="${pageTab}"]`).hover()

@@ -158,8 +158,8 @@ export interface SidebarRightPlacement {
 
 /** How a caller wants a resource opened. */
 export interface SidebarRightOpenResourceOptions extends SidebarRightPlacement {
-  /** Use the target pane's temporary slot or keep the resource open across project Sessions. */
-  readonly disposition?: 'preview' | 'pinned'
+  /** Use the target pane's temporary slot, keep the tab open in this Session, or pin the resource across project Sessions. */
+  readonly disposition?: 'preview' | 'keep' | 'pinned'
   /** Name the opening type instead of letting the registry rank claims; its `canOpen` still applies. */
   readonly kind?: string
   /** The resource's navigation parameters, typed by resource type; delivered as `navigation.params`. */
@@ -445,6 +445,15 @@ export class SidebarRightController implements ISidebarRight {
   }
 
   /**
+   * Promote a temporary preview tab to a regular Session tab without pinning it to the workspace.
+   * @param sessionId - owning Session.
+   * @param tabId - committed tab.
+   */
+  keepTab(sessionId: SessionId, tabId: TabId): void {
+    if (this.disposition(sessionId, tabId) === 'preview') this.mark(sessionId, tabId, undefined)
+  }
+
+  /**
    * Keep an open resource or return it to a regular Session tab.
    * @param sessionId - owning Session.
    * @param tabId - committed tab.
@@ -579,8 +588,13 @@ export class SidebarRightController implements ISidebarRight {
     const committed = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]?.layout
     const landed = committed && findContentTab(committed, claim.contentId, claim.kind)
     if (landed === undefined) return
-    if (existing === undefined) this.mark(sessionId, landed, 'preview')
-    if (options.disposition === 'pinned') this.setPinned(sessionId, landed, true)
+    if (options.disposition === 'preview') {
+      if (existing === undefined) this.mark(sessionId, landed, 'preview')
+    } else if (options.disposition === 'keep') {
+      this.keepTab(sessionId, landed)
+    } else {
+      this.setPinned(sessionId, landed, true)
+    }
   }
 
   /** Settle a claimed resource in an explicit host: one store intent, no close handler, and a flash only for a reveal. */

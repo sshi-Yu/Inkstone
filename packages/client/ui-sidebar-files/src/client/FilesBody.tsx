@@ -41,9 +41,9 @@ export function FilesBody(props: FilesBodyProps): ReactNode {
   } = props
   const { tab, panel } = useTabInfo()
   const { getTriggerProps } = useContextMenu()
-  const onOpen = useCallback((address: string, pinned = false): void => {
+  const onOpen = useCallback((address: string, keep = false): void => {
     actions.shown(panel.id, true)
-    tab.actions.openResource(address, { disposition: pinned ? 'pinned' : 'preview' })
+    tab.actions.openResource(address, { disposition: keep ? 'keep' : 'preview' })
   }, [tab.actions, panel.id, actions])
   useEffect(
     () => tab.actions.bindCommands({ refresh: () => { refresh(panel.id) } }),
