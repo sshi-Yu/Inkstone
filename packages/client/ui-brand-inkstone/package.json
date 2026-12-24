@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-brand-inkstone",
-  "description": "Inkstone sidebar identity, welcome artwork and workbench palette",
-  "version": "0.3.0-rc.4",
+  "description": "Ink sidebar identity, welcome artwork and workbench palette",
+  "version": "0.4.0-alpha.1",
   "publishConfig": { "access": "public" },
   "repository": {
     "type": "git",

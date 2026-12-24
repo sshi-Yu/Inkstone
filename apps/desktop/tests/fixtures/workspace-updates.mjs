@@ -46,6 +46,8 @@ updater.logger = null
 updater.httpExecutor = new DesktopUpdateHttpExecutor(interactive ? 600_000 : 10_000)
 updater.disableDifferentialDownload = true
 updater.disableWebInstaller = true
+// The loopback fixture serves an NSIS payload and a Windows channel file on every host.
+updater._testOnlyOptions = { platform: 'win32' }
 updater.setFeedURL({ provider: 'generic', url: server.url, channel: 'nightly' })
 updater.quitAndInstall = (...args) => { fixture.installations.push(args) }
 fixture.updater = updater
@@ -258,6 +260,24 @@ async function qualify() {
     await waitFor(composerReady, 'interactive workspace after startup')
     assert.equal(mainWindow.isVisible(), true, 'Workspace qualification requires a visible application window')
     await screenshot(mainWindow, 'workspace.png')
+    if (process.argv.includes('--confirmation-race')) {
+      const available = await fixture.coordinator.check(true)
+      assert.equal(available.phase, 'available')
+      const ready = await fixture.coordinator.download(available.version)
+      assert.equal(ready.phase, 'ready')
+      const queryStart = fixture.taskQueries.length
+      const installation = fixture.coordinator.install(ready.version)
+      const confirmation = desktopUpdateReadyConfirmation(messages, ready.version, process.platform)
+      const dialog = await dialogWith(confirmation.message)
+      assert.equal((await control('queue')).queued, 1)
+      await clickText(dialog, messages.installAndRestart)
+      await waitFor(() => fixture.installations.length === 1, 'installer handoff after one approval')
+      assert.equal((await installation).phase, 'installing')
+      const queries = fixture.taskQueries.slice(queryStart).map(({ action, active }) => [action, active])
+      assert.deepEqual(queries, [['inspect', null], ['lock', 'session']])
+      await writeFile(join(root, 'result.json'), JSON.stringify({ queries, handoffs: fixture.installations.length }))
+      return
+    }
     assert.equal(await composerReady(), true, 'Workspace must remain interactive during capture')
     const menu = process.platform === 'win32' ? trayMenu.items : Menu.getApplicationMenu().items[0].submenu.items
     if (process.platform === 'win32') {
@@ -354,18 +374,10 @@ async function qualify() {
     await screenshot(ready, 'install-confirmation.png')
     cases.push('sidebar-retry-direct-download-and-separate-install-dialog')
 
+    await press(ready, `document.getElementById('close')`)
+    await waitFor(() => fixture.coordinator.state.phase === 'ready', 'deferred idle install')
     assert.equal((await control('queue')).queued, 1)
-    await clickText(ready, messages.installAndRestart)
-    await waitFor(() => fixture.coordinator.state.phase === 'error', 'task-change protection')
-    assert.equal(fixture.coordinator.state.message, messages.updateTasksChanged)
-    assert.equal(fixture.installations.length, 0)
-    assert.equal((await control('status')).queued, 1)
-    const changed = await dialogWith(messages.updateTasksChanged)
-    await screenshot(changed, 'new-task-refusal.png')
-    await clickText(changed, messages.updateAcknowledge)
-    cases.push('new-task-during-idle-confirmation-refuses-install-and-preserves-work')
-
-    await press(mainWindow, retryButton)
+    await press(mainWindow, `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(messages.installAndRestart)})`)
     const warning = await dialogWith(messages.updateActiveTasks)
     await screenshot(warning, 'active-task-warning.png')
     await clickText(warning, messages.updateLater)
