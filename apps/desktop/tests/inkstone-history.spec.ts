@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { importInkstoneHistory } from '../scripts/import-inkstone-history.ts'
 
-describe('Inkstone history import', () => {
+describe('Ink history import', () => {
   let root: string
   let source: string
   let target: string
@@ -15,7 +15,7 @@ describe('Inkstone history import', () => {
 
   function generation(version: number) {
     const header = { type: 'session', version, id: 'example', createdAt: 1, isSeeded: false, delegationDepth: 0 }
-    const message = { id: 'sample', role: 'user', content: [{ type: 'text', text: '你好，砚台' }], source: { kind: 'user' } }
+    const message = { id: 'sample', role: 'user', content: [{ type: 'text', text: '你好，墨' }], source: { kind: 'user' } }
     const events = [
       { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
       { type: 'step/start', seq: 1, time: 2, data: { turn: 1, step: 1 } },
@@ -57,6 +57,18 @@ describe('Inkstone history import', () => {
     }
     await expect(importInkstoneHistory(source, target, true)).rejects.toThrow('already exist')
     expect(await readFile(join(target, folder, current))).toEqual(generation(4))
+  })
+
+  it('leaves deletion residue in the backup untouched even when validation rejects it', async () => {
+    const residue = join(source, 'sessions', '_no-cwd', 'old~deleting-0123456789ab')
+    await mkdir(residue)
+    const bytes = generation(4)
+    await writeFile(join(residue, current), bytes)
+    for (const apply of [false, true]) {
+      await expect(importInkstoneHistory(source, target, apply)).rejects.toThrow('unreadable')
+      expect(await readFile(join(residue, current))).toEqual(bytes)
+    }
+    expect(await readdir(target)).toEqual([])
   })
 
   it('refuses nested profiles, active desktop operations and redirected directories', async () => {

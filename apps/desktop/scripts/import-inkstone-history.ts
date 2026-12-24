@@ -4,6 +4,7 @@ import { parseSessionFormatLogFilename } from '@deepseek-ai/dsh-session-format'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { constants } from 'node:fs'
 import { copyFile, lstat, mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { inkstonePreviewState } from '../src/inkstone/preview.ts'
@@ -92,7 +93,7 @@ async function verifySessions(root: string, expected: number) {
  * Check a trusted, offline backup and optionally publish a complete copy without rewriting generations.
  * @param sourceHome - Backup of the original Harness home.
  * @param previewHome - Independent preview home, with no sessions directory.
- * @param apply - Publish the verified copy when true; otherwise read only.
+ * @param apply - Publish the verified copy when true; otherwise verify a disposable copy.
  * @returns Counts of sessions and physical generations checked.
  */
 export async function importInkstoneHistory(sourceHome: string, previewHome: string, apply: boolean) {
@@ -105,19 +106,19 @@ export async function importInkstoneHistory(sourceHome: string, previewHome: str
   const counts = { sessions: initial.sessions, generations: initial.files.size }
   let staging: string | undefined
   try {
-    if (apply) {
-      await mkdir(target, { recursive: true, mode: 0o700 })
-      staging = await mkdtemp(join(target, '.import-'))
-      for (const file of initial.files.keys()) {
-        const destination = join(staging, file)
-        await mkdir(dirname(destination), { recursive: true, mode: 0o700 })
-        await copyFile(join(root, file), destination, constants.COPYFILE_EXCL)
-      }
+    const parent = apply ? target : tmpdir()
+    if (contains(source, parent)) throw new Error('Choose a temporary directory outside the backup.')
+    if (apply) await mkdir(target, { recursive: true, mode: 0o700 })
+    staging = await mkdtemp(join(parent, '.import-'))
+    for (const file of initial.files.keys()) {
+      const destination = join(staging, file)
+      await mkdir(dirname(destination), { recursive: true, mode: 0o700 })
+      await copyFile(join(root, file), destination, constants.COPYFILE_EXCL)
     }
-    await verifySessions(staging ?? root, initial.sessions)
+    await verifySessions(staging, initial.sessions)
     if (!isDeepStrictEqual(initial, await inventory(root))) throw new Error('Backup changed during import. Use an offline copy.')
     await checkHomes(source, target)
-    if (staging) {
+    if (apply) {
       await rename(staging, join(target, 'sessions'))
       staging = undefined
     }
