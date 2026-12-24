@@ -1,15 +1,15 @@
 /** Window-local bottom-docked geometry, clamping, resizing and magnetic snapping for fullscreen chat. */
 
 /** Presentation mode of the floating conversation above a fullscreen preview. */
-export type ChatMode = 'compact' | 'expanded' | 'hidden'
+export type ChatMode = 'compact' | 'expanded'
 
-/** Horizontal edge the floating panel anchors to across viewport resizes. */
-export type HorizontalAnchor = 'left' | 'right'
+/** Horizontal reference the floating surface anchors its center to across viewport resizes. */
+export type HorizontalAnchor = 'left' | 'center' | 'right'
 
 /** Top and side handles driving an interactive resize gesture from the bottom-docked edge. */
 export type ResizeEdge = 'n' | 'e' | 'w' | 'ne' | 'nw'
 
-/** Persisted layout preference; the floating panel stays docked to the bottom edge. */
+/** The panel and its collapsed launcher share bottom-docked horizontal placement. */
 export interface ChatPreference {
   readonly mode: ChatMode
   readonly anchor: HorizontalAnchor
@@ -35,9 +35,9 @@ export interface PanelRect {
 }
 
 /** Minimum horizontal distance in px from any preview viewport edge. */
-export const EDGE_MARGIN = 16
+export const EDGE_MARGIN = 40
 
-/** Resting inset in px when docked to the bottom edge or snapped to a horizontal corner. */
+/** Resting inset in px from the bottom edge. */
 export const DEFAULT_MARGIN = 20
 
 /** Distance in px from the resting left/right edge within which a released drag snaps cleanly. */
@@ -47,16 +47,16 @@ export const SNAP_THRESHOLD = 28
 export const BOTTOM_TETHER_MAX_LIFT = 28
 
 /** Default expanded panel width in px on wide viewports. */
-export const DEFAULT_PANEL_WIDTH = 528
+export const DEFAULT_PANEL_WIDTH = 720
 
 /** Default expanded panel height ceiling in px. */
-export const DEFAULT_PANEL_HEIGHT = 640
+export const DEFAULT_PANEL_HEIGHT = 760
 
 /** Minimum interactive width in px when viewport room permits. */
-export const MIN_PANEL_WIDTH = 360
+export const MIN_PANEL_WIDTH = 720
 
 /** Maximum interactive width in px. */
-export const MAX_PANEL_WIDTH = 760
+export const MAX_PANEL_WIDTH = 1014
 
 /** Minimum interactive height in px when viewport room permits. */
 export const MIN_PANEL_HEIGHT = 380
@@ -64,11 +64,11 @@ export const MIN_PANEL_HEIGHT = 380
 /** Maximum interactive height in px. */
 export const MAX_PANEL_HEIGHT = 860
 
-/** Default window preference: compact input capsule and expanded panel anchored at bottom-left. */
+/** Default window preference: output capsule and expanded panel centered at the bottom. */
 export const DEFAULT_CHAT_PREFERENCE: ChatPreference = {
   mode: 'compact',
-  anchor: 'left',
-  insetX: DEFAULT_MARGIN,
+  anchor: 'center',
+  insetX: 0,
   width: null,
   height: null,
 }
@@ -108,30 +108,21 @@ function sizeLimits(bounds: ViewportBounds): { minW: number; maxW: number; minH:
  */
 export function readChatPreference(value: unknown): ChatPreference {
   if (!value || typeof value !== 'object') return DEFAULT_CHAT_PREFERENCE
-  const mode = ownField(value, 'mode')
-  if (mode !== 'compact' && mode !== 'expanded' && mode !== 'hidden') return DEFAULT_CHAT_PREFERENCE
+  const rawMode = ownField(value, 'mode')
+  if (rawMode !== 'compact' && rawMode !== 'expanded' && rawMode !== 'hidden') return DEFAULT_CHAT_PREFERENCE
+  const mode: ChatMode = rawMode === 'hidden' ? 'compact' : rawMode
   const rawAnchor = ownField(value, 'anchor')
-  const hasGeometry = rawAnchor === 'left' || rawAnchor === 'right'
-  const anchor: HorizontalAnchor = hasGeometry ? rawAnchor : 'left'
+  const hasGeometry = rawAnchor === 'left' || rawAnchor === 'center' || rawAnchor === 'right'
+  const anchor: HorizontalAnchor = hasGeometry ? rawAnchor : 'center'
   return {
     mode,
     anchor,
-    insetX: hasGeometry ? finiteNonNegative(ownField(value, 'insetX'), DEFAULT_MARGIN) : DEFAULT_MARGIN,
+    insetX: !hasGeometry || anchor === 'center'
+      ? 0
+      : Math.max(EDGE_MARGIN, finiteNonNegative(ownField(value, 'insetX'), EDGE_MARGIN)),
     width: hasGeometry ? finiteDimension(ownField(value, 'width'), MIN_PANEL_WIDTH, MAX_PANEL_WIDTH) : null,
     height: hasGeometry ? finiteDimension(ownField(value, 'height'), MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT) : null,
   }
-}
-
-/**
- * Check whether the user has moved or resized the floating panel away from its resting bottom-left default.
- * @param preference - Current layout preference.
- * @returns True when a reset control should be offered.
- */
-export function isCustomLayout(preference: ChatPreference): boolean {
-  return preference.anchor !== DEFAULT_CHAT_PREFERENCE.anchor
-    || preference.insetX !== DEFAULT_CHAT_PREFERENCE.insetX
-    || preference.width !== null
-    || preference.height !== null
 }
 
 /**
@@ -142,14 +133,17 @@ export function isCustomLayout(preference: ChatPreference): boolean {
  */
 export function resolvePanelRect(preference: ChatPreference, bounds: ViewportBounds): PanelRect {
   const { minW, maxW, minH, maxH } = sizeLimits(bounds)
-  const defaultH = Math.min(DEFAULT_PANEL_HEIGHT, Math.round(bounds.height * 0.72))
+  const defaultH = Math.min(DEFAULT_PANEL_HEIGHT, Math.round(bounds.height - bounds.topClearance - DEFAULT_MARGIN))
   const width = Math.round(clamp(preference.width ?? DEFAULT_PANEL_WIDTH, minW, maxW))
   const height = Math.round(clamp(preference.height ?? defaultH, minH, maxH))
   const minLeft = bounds.start + EDGE_MARGIN
   const maxLeft = Math.max(minLeft, bounds.width - EDGE_MARGIN - width)
-  const rawLeft = preference.anchor === 'left'
-    ? bounds.start + preference.insetX
-    : bounds.width - preference.insetX - width
+  const rawCenter = preference.anchor === 'center'
+    ? bounds.start + (bounds.width - bounds.start) / 2
+    : preference.anchor === 'left'
+      ? bounds.start + preference.insetX
+      : bounds.width - preference.insetX
+  const rawLeft = rawCenter - width / 2
   const dockedTop = Math.max(bounds.topClearance, bounds.height - DEFAULT_MARGIN - height)
   return {
     left: Math.round(clamp(rawLeft, minLeft, maxLeft)),
@@ -170,7 +164,7 @@ export function dampedBottomLift(upwardTravel: number): number {
 }
 
 /**
- * Translate a panel horizontally along the bottom rail with a subtle damped upward pull while dragging.
+ * Translate a bottom-docked panel or launcher horizontally along the bottom rail with a subtle damped upward pull while dragging.
  * @param origin - Clamped rectangle captured when the drag began.
  * @param dx - Total horizontal pointer delta in CSS pixels.
  * @param dy - Total vertical pointer delta in CSS pixels (negative pulls upward against the bottom tether).
@@ -238,8 +232,8 @@ export function resizePanelRect(
 }
 
 /**
- * Commit a panel rectangle into a bottom-docked, anchor-relative preference with horizontal edge snap.
- * @param rect - Final panel rectangle in frame coordinates.
+ * Commit a panel or launcher rectangle into a bottom-docked, anchor-relative preference with horizontal edge snap.
+ * @param rect - Final surface rectangle in frame coordinates.
  * @param bounds - Current preview viewport bounds.
  * @param current - Existing preference whose mode and optional responsive size are preserved.
  * @param options - Whether to apply horizontal magnetic snap and whether to keep existing size settings.
@@ -251,24 +245,44 @@ export function commitPanelRect(
   current: ChatPreference,
   options: { readonly snap: boolean; readonly preserveSize: boolean },
 ): ChatPreference {
-  const distLeft = Math.max(EDGE_MARGIN, Math.round(rect.left - bounds.start))
-  const distRight = Math.max(EDGE_MARGIN, Math.round(bounds.width - (rect.left + rect.width)))
+  const availWidth = Math.max(0, bounds.width - bounds.start)
+  const viewportCenter = bounds.start + availWidth / 2
+  const minLeft = bounds.start + EDGE_MARGIN
+  const maxLeft = Math.max(minLeft, bounds.width - EDGE_MARGIN - rect.width)
+  let left = clamp(Math.round(rect.left), minLeft, maxLeft)
 
-  let anchor: HorizontalAnchor = distLeft <= distRight ? 'left' : 'right'
-  let insetX = anchor === 'left' ? distLeft : distRight
+  const distLeft = left - bounds.start
+  const distRight = bounds.width - (left + rect.width)
+  const center = left + rect.width / 2
 
-  if (options.snap) {
-    if (distLeft <= DEFAULT_MARGIN + SNAP_THRESHOLD && distLeft <= distRight) {
+  let anchor: HorizontalAnchor
+  let insetX: number
+
+  if (options.snap && Math.abs(center - viewportCenter) <= SNAP_THRESHOLD) {
+    anchor = 'center'
+    insetX = 0
+  } else {
+    if (options.snap) {
+      if (distLeft <= EDGE_MARGIN + SNAP_THRESHOLD && distLeft <= distRight) {
+        left = minLeft
+      } else if (distRight <= EDGE_MARGIN + SNAP_THRESHOLD) {
+        left = maxLeft
+      }
+    }
+    const snappedCenter = Math.round(left + rect.width / 2)
+    const centerFromLeft = Math.max(EDGE_MARGIN, snappedCenter - bounds.start)
+    const centerFromRight = Math.max(EDGE_MARGIN, bounds.width - snappedCenter)
+    if (centerFromLeft <= centerFromRight) {
       anchor = 'left'
-      insetX = DEFAULT_MARGIN
-    } else if (distRight <= DEFAULT_MARGIN + SNAP_THRESHOLD) {
+      insetX = centerFromLeft
+    } else {
       anchor = 'right'
-      insetX = DEFAULT_MARGIN
+      insetX = centerFromRight
     }
   }
 
   return {
-    mode: current.mode,
+    ...current,
     anchor,
     insetX,
     width: options.preserveSize ? current.width : Math.round(rect.width),

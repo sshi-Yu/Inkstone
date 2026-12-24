@@ -1,20 +1,13 @@
 /** Fullscreen preview bottom-docked floating conversation over the resident main panel. */
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
-  type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent,
+  type CSSProperties, type KeyboardEvent, type PointerEvent,
 } from 'react'
+import type { ChatNode, ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {
   HocShare, HostObservable, InjectFace, PropsLocale, PropsRuntime, SlotMap,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
-import {
-  Button,
-  IconChevronDownOutlineRegular,
-  IconCloseOutlineRegular,
-  IconPanelLeftOutlineRegular,
-  IconRefreshOutlineRegular,
-  StateDot,
-  Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { InkstoneMark } from '../Brand.tsx'
 import {
   commitPanelRect,
@@ -22,7 +15,7 @@ import {
   DEFAULT_MARGIN,
   DEFAULT_PANEL_WIDTH,
   dragPanelRect,
-  isCustomLayout,
+  EDGE_MARGIN,
   resizePanelRect,
   type ChatPreference,
   type PanelRect,
@@ -42,43 +35,30 @@ type ChatProps =
   & PropsLocale<'ink.chat'>
   & InjectFace<ChatInjected>
 
-type Gesture =
-  | {
-    readonly kind: 'drag'
-    readonly pointerId: number
-    readonly bounds: ViewportBounds
-    readonly target: HTMLElement
-    readonly startY: number
-    lastX: number
-    rect: PanelRect
-    moved: boolean
-  }
-  | {
-    readonly kind: 'resize'
-    readonly edge: ResizeEdge
-    readonly pointerId: number
-    readonly bounds: ViewportBounds
-    readonly target: HTMLElement
-    readonly startX: number
-    readonly startY: number
-    readonly origin: PanelRect
-    rect: PanelRect
-    moved: boolean
-  }
+type Interaction =
+  | { readonly kind: 'drag' }
+  | { readonly kind: 'resize'; readonly edge: ResizeEdge }
+  | { readonly kind: 'launcher' }
 
-interface LiveLayout {
-  readonly kind: 'drag' | 'resize'
+type Gesture = Interaction & {
+  readonly pointerId: number
+  readonly bounds: ViewportBounds
+  readonly target: HTMLElement
+  readonly startX: number
+  readonly startY: number
+  readonly origin: PanelRect
+  moved: boolean
+}
+
+interface LiveGesture {
+  readonly kind: 'drag' | 'resize' | 'launcher'
   readonly rect: PanelRect
   readonly viewportHeight: number
 }
 
-interface PendingDraftInsert {
-  readonly mode: 'append' | 'replace'
-  readonly text: string
-}
-
 const CLOSE_DURATION_MS = 190
 const SNAP_DURATION_MS = 220
+const DRAG_THRESHOLD = 4
 
 const OVERLAY_SELECTOR = [
   '[role="menu"]',
@@ -134,12 +114,47 @@ function measureSurface(surface: HTMLElement): { bounds: ViewportBounds; rect: P
   }
 }
 
-function placeCaretAtEnd(editor: HTMLElement, selectAll: boolean): void {
+function latestOutput(chat: ChatSnapshot | undefined) {
+  const turn = chat?.navigation.items().at(-1)?.turn
+  if (!chat || turn === undefined) return
+  const keys = chat.locations.getTurn(turn)
+  for (let index = keys.length - 1; index >= 0; index--) {
+    const key = keys[index]
+    if (key === undefined) continue
+    const node = chat.nodes.get(key) as ChatNode | undefined
+    if (node?.kind !== 'assistant-step' || node.visibility !== 'visible') continue
+    for (let blockIndex = node.data.blocks.length - 1; blockIndex >= 0; blockIndex--) {
+      const block = node.data.blocks[blockIndex]
+      if (block?.kind === 'text' && block.text.trim() !== '') return block
+    }
+  }
+}
+
+function gestureLayout(current: Gesture, event: PointerEvent<HTMLElement>): LiveGesture {
+  const dx = event.clientX - current.startX
+  const dy = event.clientY - current.startY
+  const { origin, bounds } = current
+  if (current.kind === 'launcher') {
+    current.moved ||= Math.hypot(dx, dy) >= DRAG_THRESHOLD
+    return {
+      kind: 'launcher',
+      rect: dragPanelRect(origin, dx, dy, bounds),
+      viewportHeight: bounds.height,
+    }
+  }
+  current.moved ||= dx !== 0 || dy !== 0
+  const rect = current.kind === 'drag'
+    ? dragPanelRect(origin, dx, dy, bounds)
+    : resizePanelRect(origin, current.edge, dx, dy, bounds)
+  return { kind: current.kind, rect, viewportHeight: bounds.height }
+}
+
+function placeCaretAtEnd(editor: HTMLElement): void {
   const selection = editor.ownerDocument.getSelection()
   if (selection === null) return
   const range = editor.ownerDocument.createRange()
   range.selectNodeContents(editor)
-  if (!selectAll) range.collapse(false)
+  range.collapse(false)
   selection.removeAllRanges()
   selection.addRange(range)
 }
@@ -150,33 +165,31 @@ function placeCaretAtEnd(editor: HTMLElement, selectAll: boolean): void {
  * @returns The unchanged main outlet or its bottom-docked floating presentation above the preview.
  */
 export function FloatingChat({
-  children, rightbarFullscreen, sessionId, useSession, useSessions, useInput, usePanelInfo, useTheme,
+  children, rightbarFullscreen, sessionId, useSession, useSessions, useConversation, usePanelInfo, useTheme,
   useChatPreference, saveChat, t,
 }: ChatProps) {
   const conversation = usePanelInfo(panel => panel.activePanelId === null)
   const active = rightbarFullscreen && conversation && sessionId !== undefined
   const preference = useChatPreference(value => value)
   const expanded = active && preference.mode === 'expanded'
-  const hidden = preference.mode === 'hidden'
-  const draft = useInput(input => active && !expanded ? input.draft.slice(0, 160) : '') ?? ''
-  const trimmedDraft = draft.trim()
+  const output = useConversation(snapshot => active && !expanded ? latestOutput(snapshot.views.get('chat')) : undefined)
   const running = useSession(session => active && session.running)
   const sessionTitle = useSessions(snapshot => (
     expanded ? snapshot.byId[sessionId]?.title?.trim() ?? '' : ''
   ))
 
   const panel = useRef<HTMLDivElement>(null)
-  const launcherRef = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
+  const launcherRef = useRef<HTMLButtonElement>(null)
   const focusRequested = useRef(false)
-  const pendingInsert = useRef<PendingDraftInsert | null>(null)
+  const dragged = useRef(false)
   const gesture = useRef<Gesture | null>(null)
   const frameId = useRef<number | null>(null)
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const wasExpanded = useRef(expanded)
 
-  const [live, setLive] = useState<LiveLayout | null>(null)
+  const [live, setLive] = useState<LiveGesture | null>(null)
+  const movingLauncher = live?.kind === 'launcher'
   const [snapping, setSnapping] = useState(false)
   const [closing, setClosing] = useState(false)
 
@@ -239,29 +252,20 @@ export function FloatingChat({
     }
   }, [active, clearClosing, expanded])
 
-  useEffect(() => {
-    if (!expanded) stopGesture()
-  }, [expanded, stopGesture])
+  useEffect(() => stopGesture, [active, expanded, sessionId, stopGesture])
 
   const change = useCallback((mode: ChatPreference['mode'], requestFocus = true) => {
     focusRequested.current = requestFocus
     saveChat({ ...preference, mode })
   }, [preference, saveChat])
 
-  const open = useCallback(() => { change('expanded', true) }, [change])
   const minimize = useCallback(() => { change('compact', true) }, [change])
   const minimizeSilently = useCallback(() => { change('compact', false) }, [change])
-  const hide = useCallback(() => { change('hidden', true) }, [change])
-
-  const dock = useCallback(() => {
-    const button = panel.current?.ownerDocument.querySelector<HTMLButtonElement>('[data-sidebar-right-mode="push"]')
-    button?.click()
-  }, [])
 
   const reset = useCallback(() => {
     triggerSnap()
-    saveChat({ ...DEFAULT_CHAT_PREFERENCE, mode: preference.mode })
-  }, [preference.mode, saveChat, triggerSnap])
+    saveChat({ ...preference, ...DEFAULT_CHAT_PREFERENCE, mode: preference.mode })
+  }, [preference, saveChat, triggerSnap])
 
   // Auto-minimize when the user clicks outside the expanded floating panel (ignoring portalled overlays).
   useEffect(() => {
@@ -289,43 +293,13 @@ export function FloatingChat({
       : null
     if (editor && !editor.closest('[inert]') && editor.checkVisibility()) {
       editor.focus({ preventScroll: true })
-      const pending = pendingInsert.current
-      pendingInsert.current = null
-      if (pending !== null) {
-        placeCaretAtEnd(editor, pending.mode === 'replace')
-        editor.dispatchEvent(new InputEvent('beforeinput', {
-          inputType: 'insertText',
-          data: pending.text,
-          bubbles: true,
-          cancelable: true,
-        }))
-      } else {
-        placeCaretAtEnd(editor, false)
-      }
+      placeCaretAtEnd(editor)
       return
     }
-    pendingInsert.current = null
-    toggle.current?.focus({ preventScroll: true })
-  }, [active, expanded, hidden])
+    launcherRef.current?.focus({ preventScroll: true })
+  }, [active, expanded])
 
-  const onCompactInputChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const nextValue = event.target.value
-    if (nextValue === draft) return
-    pendingInsert.current = nextValue.startsWith(draft)
-      ? { mode: 'append', text: nextValue.slice(draft.length) }
-      : { mode: 'replace', text: nextValue }
-    open()
-  }
-
-  const onCompactInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      open()
-    }
-  }
-
-  const scheduleLive = useCallback((next: LiveLayout) => {
+  const scheduleLive = useCallback((next: LiveGesture) => {
     if (frameId.current !== null) cancelAnimationFrame(frameId.current)
     frameId.current = requestAnimationFrame(() => {
       frameId.current = null
@@ -333,98 +307,47 @@ export function FloatingChat({
     })
   }, [])
 
-  const onDragStart = (event: PointerEvent<HTMLDivElement>): void => {
-    const surface = panel.current
+  const startGesture = (event: PointerEvent<HTMLElement>, interaction: Interaction): void => {
+    const surface = interaction.kind === 'launcher' ? event.currentTarget : panel.current
     if (surface === null || event.button !== 0 || gesture.current !== null) return
     const { bounds, rect } = measureSurface(surface)
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     setSnapping(false)
+    dragged.current = false
     gesture.current = {
-      kind: 'drag',
-      pointerId: event.pointerId,
-      bounds,
-      target: event.currentTarget,
-      startY: event.clientY,
-      lastX: event.clientX,
-      rect,
-      moved: false,
-    }
-    setLive({ kind: 'drag', rect, viewportHeight: bounds.height })
-  }
-
-  const onResizeStart = (edge: ResizeEdge) => (event: PointerEvent<HTMLDivElement>): void => {
-    const surface = panel.current
-    if (surface === null || event.button !== 0 || gesture.current !== null) return
-    const { bounds, rect } = measureSurface(surface)
-    event.preventDefault()
-    event.stopPropagation()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    setSnapping(false)
-    gesture.current = {
-      kind: 'resize',
-      edge,
+      ...interaction,
       pointerId: event.pointerId,
       bounds,
       target: event.currentTarget,
       startX: event.clientX,
       startY: event.clientY,
       origin: rect,
-      rect,
       moved: false,
     }
-    setLive({ kind: 'resize', rect, viewportHeight: bounds.height })
+    if (interaction.kind !== 'launcher') setLive(gestureLayout(gesture.current, event))
   }
 
-  const onGestureMove = (event: PointerEvent<HTMLDivElement>): void => {
+  const onGestureMove = (event: PointerEvent<HTMLElement>): void => {
     const current = gesture.current
     if (current === null || current.pointerId !== event.pointerId) return
-    if (current.kind === 'drag') {
-      const stepDx = event.clientX - current.lastX
-      const totalDy = event.clientY - current.startY
-      if (stepDx === 0 && totalDy === 0 && !current.moved) return
-      current.lastX = event.clientX
-      current.rect = dragPanelRect(current.rect, stepDx, totalDy, current.bounds)
-      current.moved = true
-      scheduleLive({ kind: 'drag', rect: current.rect, viewportHeight: current.bounds.height })
-      return
-    }
-    const dx = event.clientX - current.startX
-    const dy = event.clientY - current.startY
-    if (dx === 0 && dy === 0) return
-    current.rect = resizePanelRect(current.origin, current.edge, dx, dy, current.bounds)
-    current.moved = true
-    scheduleLive({ kind: 'resize', rect: current.rect, viewportHeight: current.bounds.height })
+    const next = gestureLayout(current, event)
+    if (current.moved) scheduleLive(next)
   }
 
-  const onGestureEnd = (event: PointerEvent<HTMLDivElement>): void => {
+  const onGestureEnd = (event: PointerEvent<HTMLElement>): void => {
     const current = gesture.current
     if (current === null || current.pointerId !== event.pointerId) return
-    let finalRect = current.rect
-    let moved = current.moved
-    if (current.kind === 'drag') {
-      const stepDx = event.clientX - current.lastX
-      const totalDy = event.clientY - current.startY
-      if (stepDx !== 0 || totalDy !== 0) {
-        finalRect = dragPanelRect(current.rect, stepDx, totalDy, current.bounds)
-        moved = true
-      }
-    } else {
-      const dx = event.clientX - current.startX
-      const dy = event.clientY - current.startY
-      if (dx !== 0 || dy !== 0) {
-        finalRect = resizePanelRect(current.origin, current.edge, dx, dy, current.bounds)
-        moved = true
-      }
-    }
-    const { kind, bounds } = current
+    const final = gestureLayout(current, event)
     stopGesture()
-    if (!moved) return
-    const next = commitPanelRect(finalRect, bounds, preference, {
-      snap: kind === 'drag',
-      preserveSize: kind === 'drag',
+    if (!current.moved) return
+    if (final.kind === 'launcher') dragged.current = true
+    const snappingDrag = final.kind === 'drag' || final.kind === 'launcher'
+    const next = commitPanelRect(final.rect, current.bounds, preference, {
+      snap: snappingDrag,
+      preserveSize: snappingDrag,
     })
-    if (kind === 'drag') triggerSnap()
+    if (snappingDrag) triggerSnap()
     saveChat(next)
   }
 
@@ -444,14 +367,22 @@ export function FloatingChat({
 
   const panelVisible = expanded || (active && closing)
   const panelPhase = expanded ? 'open' : (active && closing ? 'closing' : undefined)
-  const customLayout = isCustomLayout(preference)
+  const launcherStyle = {
+    '--ink-inset-x': `${preference.insetX}px`,
+    '--ink-edge-margin': `${EDGE_MARGIN}px`,
+    ...(movingLauncher ? {
+      '--ink-live-left': `${live.rect.left}px`,
+      '--ink-live-bottom': `${Math.max(DEFAULT_MARGIN, live.viewportHeight - live.rect.top - live.rect.height)}px`,
+    } : {}),
+  } as CSSProperties
 
   const panelStyle = panelVisible
     ? {
       '--ink-inset-x': `${preference.insetX}px`,
       '--ink-pref-w': `${preference.width ?? DEFAULT_PANEL_WIDTH}px`,
+      '--ink-edge-margin': `${EDGE_MARGIN}px`,
       ...(preference.height !== null ? { '--ink-pref-h': `${preference.height}px` } : {}),
-      ...(live !== null ? {
+      ...(live !== null && !movingLauncher ? {
         '--ink-live-left': `${live.rect.left}px`,
         '--ink-live-bottom': `${Math.max(DEFAULT_MARGIN, live.viewportHeight - live.rect.top - live.rect.height)}px`,
         '--ink-live-w': `${live.rect.width}px`,
@@ -460,25 +391,7 @@ export function FloatingChat({
     } as CSSProperties
     : undefined
 
-  const launcherIcon = running
-    ? <StateDot state="ongoing" size={hidden ? 16 : 14} />
-    : <InkstoneMark size={hidden ? 20 : 18} useTheme={useTheme} />
-
-  const emblemButton = (
-    <button
-      ref={toggle}
-      data-ink-chat-toggle=""
-      type="button"
-      className={css.emblemButton}
-      aria-label={t('open')}
-      aria-expanded={false}
-      onClick={open}
-    >
-      <span className={css.icon} data-running={running || undefined} data-draft={Boolean(trimmedDraft) || undefined}>
-        {launcherIcon}
-      </span>
-    </button>
-  )
+  const preview = output?.text.trim().slice(0, 256) || (running ? t('running') : t('open'))
 
   return (
     <div className={css.frame}>
@@ -488,7 +401,7 @@ export function FloatingChat({
         data-ink-chat={active ? preference.mode : undefined}
         data-ink-panel={panelPhase}
         data-ink-anchor={panelVisible ? preference.anchor : undefined}
-        data-ink-interacting={expanded && live !== null ? live.kind : undefined}
+        data-ink-interacting={expanded && live !== null && !movingLauncher ? live.kind : undefined}
         data-ink-snapping={expanded && snapping ? '' : undefined}
         data-window-drag-exclude={expanded || undefined}
         style={panelStyle}
@@ -500,7 +413,7 @@ export function FloatingChat({
               className={css.dragArea}
               data-ink-chat-grip=""
               title={t('move')}
-              onPointerDown={onDragStart}
+              onPointerDown={(event) => { startGesture(event, { kind: 'drag' }) }}
               onPointerMove={onGestureMove}
               onPointerUp={onGestureEnd}
               onPointerCancel={stopGesture}
@@ -513,32 +426,6 @@ export function FloatingChat({
               </span>
               <span className={css.title}>{sessionTitle || t('title')}</span>
             </div>
-            <div className={css.actions}>
-              {customLayout && (
-                <Tooltip label={t('reset')} portal>
-                  <Button size="sm" className={css.barButton} aria-label={t('reset')} onClick={reset}>
-                    <IconRefreshOutlineRegular size={14} />
-                  </Button>
-                </Tooltip>
-              )}
-              <Tooltip label={t('dock')} portal>
-                <Button size="sm" className={css.barButton} aria-label={t('dock')} onClick={dock}>
-                  <IconPanelLeftOutlineRegular size={15} />
-                </Button>
-              </Tooltip>
-              <Tooltip label={t('minimize')} portal>
-                <Button
-                  ref={expanded ? toggle : undefined}
-                  data-ink-chat-toggle={expanded ? '' : undefined}
-                  size="sm"
-                  className={css.barButton}
-                  aria-label={t('minimize')}
-                  onClick={minimize}
-                >
-                  <IconChevronDownOutlineRegular size={15} />
-                </Button>
-              </Tooltip>
-            </div>
           </div>
         )}
         <div className={css.resident} inert={active && !expanded}>{children}</div>
@@ -547,7 +434,7 @@ export function FloatingChat({
             key={edge}
             className={[css.resizeHandle, className].filter(Boolean).join(' ')}
             data-ink-chat-resize={edge}
-            onPointerDown={onResizeStart(edge)}
+            onPointerDown={(event) => { startGesture(event, { kind: 'resize', edge }) }}
             onPointerMove={onGestureMove}
             onPointerUp={onGestureEnd}
             onPointerCancel={stopGesture}
@@ -556,38 +443,43 @@ export function FloatingChat({
         ))}
       </div>
       {active && (
-        <div
+        <button
           ref={launcherRef}
+          type="button"
           className={css.launcher}
-          data-ink-launcher={expanded ? 'away' : (hidden ? 'hidden' : 'compact')}
-          inert={expanded || undefined}
+          style={launcherStyle}
+          data-ink-chat-toggle=""
+          data-ink-launcher={expanded ? 'away' : 'compact'}
+          data-ink-anchor={preference.anchor}
+          data-ink-running={running || undefined}
+          data-ink-interacting={movingLauncher ? 'drag' : undefined}
+          data-ink-snapping={!expanded && snapping ? '' : undefined}
+          data-window-drag-exclude=""
+          tabIndex={expanded ? -1 : 0}
+          aria-label={t('open')}
+          aria-description={preview}
+          aria-expanded={expanded}
           aria-hidden={expanded || undefined}
+          onPointerDown={(event) => { startGesture(event, { kind: 'launcher' }) }}
+          onPointerMove={onGestureMove}
+          onPointerUp={onGestureEnd}
+          onPointerCancel={stopGesture}
+          onLostPointerCapture={stopGesture}
+          onClick={(event) => {
+            if (event.detail !== 0 && dragged.current) return
+            change(expanded ? 'compact' : 'expanded')
+          }}
         >
-          {hidden ? <Tooltip label={t('open')} portal>{emblemButton}</Tooltip> : emblemButton}
-          <div className={css.compactBody} inert={hidden || undefined} aria-hidden={hidden || undefined}>
-            <input
-              type="text"
-              className={css.compactInput}
-              data-ink-chat-input=""
-              aria-label={t('inputLabel')}
-              value={draft}
-              placeholder={running ? t('running') : t('placeholder')}
-              onClick={open}
-              onChange={onCompactInputChange}
-              onKeyDown={onCompactInputKeyDown}
-            />
-            <Tooltip label={t('hide')} portal>
-              <button
-                type="button"
-                className={css.hideButton}
-                aria-label={t('hide')}
-                onClick={hide}
-              >
-                <IconCloseOutlineRegular size={13} />
-              </button>
-            </Tooltip>
-          </div>
-        </div>
+          <span className={css.icon} aria-hidden="true">
+            <InkstoneMark size={16} useTheme={useTheme} />
+          </span>
+          <span className={css.output} data-ink-chat-output="">{preview}</span>
+          {running && (
+            <span className={css.status} data-ink-chat-loading="" aria-hidden="true">
+              <StateDot state="ongoing" size={14} />
+            </span>
+          )}
+        </button>
       )}
     </div>
   )
