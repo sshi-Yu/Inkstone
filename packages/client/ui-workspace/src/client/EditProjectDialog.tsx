@@ -189,7 +189,9 @@ function ProjectForm({
   // An untouched field shows the localized label of an automatically titled Workspace, so either spelling is the title it has.
   const titleChanged = trimmed !== project.title && trimmed !== shownTitle
   const foldersChanged = !sameResources(folders, listedFolders)
-  const blocked = saving || trimmed === ''
+  const main = folders[0]?.path
+  const invalidMain = main !== undefined && main !== listedFolders[0]?.path && unavailable.has(main)
+  const blocked = saving || trimmed === '' || invalidMain
 
   const close = useCallback((): void => {
     if (!saving) settleEditProject()
@@ -308,6 +310,7 @@ function ProjectForm({
           )}
         </div>
         {foldersEditable && <p className={css.hint}>{t('project.field.foldersHint')}</p>}
+        {invalidMain && error === null && <div className={css.error} role="alert">{t('project.error.foldersUnavailable')}</div>}
         {error !== null && (
           <div className={css.error} role="alert">{errorText(error, folders.some(folder => unavailable.has(folder.path)), t)}</div>
         )}

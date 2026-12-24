@@ -543,6 +543,19 @@ describe('EditProjectDialog', () => {
         expect(b.saveProject.mock.calls).toStrictEqual([[beta, { resources: dirs('/home/u/docs') }]])
       })
 
+      it('does not save an unavailable folder as main after the previous main folder is removed', async () => {
+        const b = await bench()
+        await b.runtime.workspaces.setUnavailableDirectories(['/home/u/notes'])
+        b.ask(beta)
+        fireEvent.click(button('移除 docs'))
+        expect(button('保存').disabled).toBe(true)
+        expect(screen.getByRole('alert').textContent).toContain('不可用')
+        expect(b.saveProject).not.toHaveBeenCalled()
+        await b.runtime.workspaces.setUnavailableDirectories([])
+        fireEvent.click(button('保存'))
+        expect(b.saveProject.mock.calls).toStrictEqual([[beta, { resources: dirs('/home/u/notes') }]])
+      })
+
       it('is asked about again when the window comes back to the front, so a restored folder loses its tag', async () => {
         const b = await bench()
         await b.runtime.workspaces.setUnavailableDirectories(['/home/u/notes'])
