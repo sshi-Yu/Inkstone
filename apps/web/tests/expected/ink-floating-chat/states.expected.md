@@ -1,0 +1,4 @@
+compact
+expanded
+hidden
+compact
