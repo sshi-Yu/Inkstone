@@ -124,13 +124,11 @@
 }
 
 /* macOS fullscreen: the panel reaches the window's top-left corner, where the
-   hiddenInset traffic lights (x 16..~68) float over the first pane's tab
-   strip. Widen that strip's start inset (dockkit publishes the variable);
-   the second Grid column sits clear of the lights and uses the ordinary inset. */
+   hiddenInset traffic lights (x 16..~68) and collapsed sidebar controls float
+   over the first pane's tab strip. Widen that strip's start inset; the second
+   Grid column sits clear of them and uses the ordinary inset. */
 :global([data-platform='darwin']) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-host='dock'][data-dockkit-column='0']) {
-  /* Lights end near x 68; 88 leaves the same 20px of air the conversation
-     header's leading controls keep after them (ui-sidebar HeaderLeadingControls). */
-  --dsh-dockkit-strip-inline-start: 88px;
+  --dsh-dockkit-strip-inline-start: var(--dsh-frame-leading-clearance, 88px);
 }
 
 :global([data-platform='darwin']) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-host='dock'][data-dockkit-column='1']) {
@@ -138,9 +136,9 @@
 }
 
 /* Window fullscreen hides the traffic lights (html[data-fullscreen], desktop
-   preload); the first pane's strip keeps only the ordinary inset. */
+   preload); keep room only for collapsed sidebar controls when mounted. */
 :global([data-platform='darwin'][data-fullscreen]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-host='dock'][data-dockkit-column='0']) {
-  --dsh-dockkit-strip-inline-start: 10px;
+  --dsh-dockkit-strip-inline-start: var(--dsh-frame-leading-clearance, 10px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -219,15 +217,15 @@
   --dsh-file-type-icon-color: var(--dsw-alias-label-secondary);
 }
 
-/* Keep docked preview tabs at one uniform width so long names truncate calmly in the middle. */
+/* Keep docked preview tabs at one uniform definite width so flex-shrink strip boxes expand to fill all available room. */
 .panel :global([data-dockkit-strip-tabs]) {
   --dsh-dockkit-tab-max: 160px;
 }
 
 .panel :global([data-dockkit-strip-tabs]) :global([data-dockkit-tab]) {
-  width: min(100%, 160px);
+  width: 160px;
   min-width: 0;
-  max-width: min(100%, 160px);
+  max-width: 160px;
 }
 
 .panel :global([data-dockkit-strip-tabs]) :global([data-dockkit-tab-title]):has([data-tab-disposition='pinned']) {
@@ -238,7 +236,7 @@
   border-left: none;
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] .panelBody {
+:global([data-windows-caption]) .panel .panelBody {
   margin: 0;
   border-radius: 0;
   background: transparent;
@@ -246,7 +244,7 @@
   overflow: visible;
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'][data-sidebar-right-open] .panelBody {
+:global([data-windows-caption]) .panel[data-sidebar-right-open] .panelBody {
   box-shadow: none;
 }
 
@@ -256,7 +254,14 @@
   border-left: none;
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-pane-body]) {
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-host='dock'] > [data-dockkit-pane]),
+:global([data-windows-caption]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-empty]) {
+  background: var(--dsw-alias-bg-document-preview);
+  border-left: none;
+  border-radius: 0;
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-pane-body]) {
   position: relative;
   z-index: 0;
   margin: 0 var(--dsh-workbench-inset) var(--dsh-workbench-inset) 0;
@@ -268,21 +273,29 @@
   overflow: hidden;
 }
 
+:global([data-windows-caption][data-sidebar-collapsed]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'] [data-dockkit-pane-body]) {
+  margin-left: var(--dsh-workbench-inset);
+}
+
 /* Pure-base Chrome fusion: inactive tabs float quietly on the frame, while the
    active tab rises flush into the preview sheet below with concave inverted
    corners, a whisper-soft top-arch highlight, and a subtle vermilion mark. */
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-strip-tabs]) {
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-tabs]) {
   align-items: flex-end;
-  padding: 2px 10px 0;
+  padding: 0 10px 0 10px;
   margin-inline: 0 -10px;
   overflow-y: hidden;
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab]) {
+:global([data-windows-caption]) .panel :global([data-dockkit-strip-tabs] > div:not([data-dockkit-tab])) {
+  margin-bottom: var(--dsh-caption-control-bottom, 6px);
+}
+
+:global([data-windows-caption]) .panel :global([data-dockkit-tab]) {
   position: relative;
-  height: 30px;
-  margin-bottom: 2px;
-  border-radius: 9px 9px 0 0;
+  height: 28px;
+  margin-bottom: var(--dsh-caption-control-bottom, 6px);
+  border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-tertiary);
   background: transparent;
   box-shadow: none;
@@ -293,32 +306,34 @@
     transform var(--dsh-duration-normal, 180ms) var(--dsh-ease-out, ease-out);
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab-close]) {
+:global([data-windows-caption]) .panel :global([data-dockkit-tab-close]) {
   top: 0;
   bottom: 0;
   margin-block: auto;
 }
 
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true'] [data-dockkit-tab-close]) {
+  bottom: var(--dsh-caption-control-bottom, 6px);
+}
+
 @media (hover: hover) {
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='false']:hover) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='false']:hover) {
     color: var(--dsw-alias-label-primary);
     background: var(--dsw-alias-interactive-bg-hover);
-    border-radius: var(--dsw-radius-sm);
-    margin-bottom: 4px;
-    height: 28px;
   }
 
   /* Hide hairlines flanking a hovered tab, matching Chrome's calm tab bar. */
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab]:hover + div::before),
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global(div:has(+ [data-dockkit-tab]:hover)::before) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-tab]:hover + div::before),
+  :global([data-windows-caption]) .panel :global(div:has(+ [data-dockkit-tab]:hover)::before) {
     background: transparent;
   }
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true']) {
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true']) {
   z-index: 3;
-  height: 33px;
+  height: calc(28px + var(--dsh-caption-control-bottom, 6px));
   margin-bottom: 0;
+  padding-bottom: var(--dsh-caption-control-bottom, 6px);
   border-radius: 10px 10px 0 0;
   color: var(--dsw-alias-label-primary);
   font-weight: 500;
@@ -345,8 +360,8 @@
     inset 0 0.5px 0 var(--dsw-alias-border-l2);
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true'])::before,
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true'])::after {
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true'])::before,
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true'])::after {
   content: '';
   position: absolute;
   top: auto;
@@ -360,27 +375,27 @@
   transition: none;
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true'])::before {
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true'])::before {
   left: -10px;
   right: auto;
   background: radial-gradient(circle at 0 0, transparent 9.25px, var(--dsw-alias-border-l2) 9.75px, var(--dsw-alias-bg-layer-1) 10.25px);
 }
 
-:global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true'])::after {
+:global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true'])::after {
   right: -10px;
   left: auto;
   background: radial-gradient(circle at 100% 0, transparent 9.25px, var(--dsw-alias-border-l2) 9.75px, var(--dsw-alias-bg-layer-1) 10.25px);
 }
 
 @starting-style {
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true']) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true']) {
     opacity: 0.72;
     transform: translateY(2px);
   }
 }
 
 @media (hover: hover) {
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab][aria-selected='true']:hover) {
+  :global([data-windows-caption]) .panel :global([data-dockkit-tab][aria-selected='true']:hover) {
     background-color: var(--dsw-alias-bg-layer-1);
     color: var(--dsw-alias-label-primary);
   }
@@ -389,7 +404,7 @@
 :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]) {
   width: 28px;
   height: 28px;
-  margin-bottom: 4px;
+  margin-bottom: var(--dsh-caption-control-bottom, 6px);
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-tertiary);
   background: transparent;
@@ -438,7 +453,7 @@
   align-items: center;
   justify-content: center;
   height: 28px;
-  margin-bottom: 4px;
+  margin-bottom: var(--dsh-caption-control-bottom, 6px);
   padding: 0;
   box-sizing: border-box;
   border: none;
@@ -454,7 +469,7 @@
   gap: 0;
   height: 28px;
   margin-left: 0;
-  margin-bottom: 4px;
+  margin-bottom: var(--dsh-caption-control-bottom, 6px);
   padding: 0;
   box-sizing: border-box;
   border: none;
@@ -476,7 +491,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pinGlyph,
   .iconButton,
-  :global([data-windows-caption]) .panel[data-sidebar-right-panel='push'] :global([data-dockkit-tab]),
+  :global([data-windows-caption]) .panel :global([data-dockkit-tab]),
   :global([data-windows-caption]) .panel :global([data-dockkit-add-tab]),
   :global([data-windows-caption]) .panel :global([data-dockkit-split-button]),
   :global([data-windows-caption]) .panel :global([data-dockkit-split-control]),
@@ -500,6 +515,7 @@
   z-index: 2;
   align-items: flex-end;
   gap: 4px;
+  --dsh-caption-control-bottom: max(4px, calc((var(--dsh-windows-caption-height) - 28px) / 2));
   height: var(--dsh-windows-caption-height);
   margin-bottom: -1px;
   padding: 0 0 0 max(6px, var(--dsh-preview-caption-start));
